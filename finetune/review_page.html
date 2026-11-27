@@ -1,0 +1,312 @@
+<title>Sahayak Use-Case Tree</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one reading column; use cases as collapsible ledger sections, branches indented with a rule, review controls inline per branch */
+:root {
+  --bg: #f6f7f5; --surface: #ffffff; --fg: #1d2420; --muted: #5d6862; --line: #d9dfdb;
+  --accent: #0f6b5c; --accent-soft: #e2f0ec; --ok: #1f7a3a; --ok-soft: #e3f3e7; --warn: #a35a00; --warn-soft: #fbeedb;
+  --bar: #9cc9bd;
+  --display: "Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121614; --surface: #1a201d; --fg: #e4ebe7; --muted: #9aa8a1; --line: #2e3833;
+  --accent: #5cc4ad; --accent-soft: #19302a; --ok: #6fd18a; --ok-soft: #17301f; --warn: #f0a94b; --warn-soft: #33261a;
+  --bar: #2f6b5c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121614; --surface: #1a201d; --fg: #e4ebe7; --muted: #9aa8a1; --line: #2e3833;
+  --accent: #5cc4ad; --accent-soft: #19302a; --ok: #6fd18a; --ok-soft: #17301f; --warn: #f0a94b; --warn-soft: #33261a;
+  --bar: #2f6b5c; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--body); }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 24px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: 1.9rem; letter-spacing: -0.01em; }
+.lede { color: var(--muted); max-width: 68ch; margin: 6px 0 0; }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 22px; font-family: var(--mono); font-size: 0.85rem; color: var(--muted); }
+.stats b { color: var(--fg); font-weight: 500; font-variant-numeric: tabular-nums; }
+.finding { background: var(--accent-soft); border-radius: 10px; padding: 14px 16px; max-width: 75ch; }
+.finding strong { color: var(--accent); }
+.progress { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; }
+.meter { flex: 1 1 200px; height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .3s; }
+.status-line { color: var(--muted); font-size: 0.85rem; }
+section.uc { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+section.uc > details > summary { list-style: none; cursor: pointer; padding: 16px; display: grid; gap: 6px; }
+section.uc > details > summary::-webkit-details-marker { display: none; }
+section.uc > details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.uc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.uc-head h2 { font-size: 1.2rem; }
+.chev { font-family: var(--mono); color: var(--muted); width: 1ch; }
+details[open] > summary .chev { transform: rotate(90deg); display: inline-block; }
+.count { font-family: var(--mono); font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; max-width: 420px; }
+.bar i { display: block; height: 100%; background: var(--bar); }
+.desc { color: var(--muted); margin: 0; max-width: 72ch; }
+.uc-body { padding: 0 16px 16px; display: grid; gap: 14px; }
+.sub { border-left: 2px solid var(--line); padding-left: 14px; display: grid; gap: 10px; }
+.sub h3 { font-size: 1rem; }
+.leaf { display: grid; gap: 6px; padding: 10px 12px; border-radius: 8px; background: var(--bg); }
+.leaf-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.leaf-head strong { font-weight: 600; }
+.examples { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.9rem; }
+.examples a { font-family: var(--mono); color: var(--accent); text-decoration: none; }
+.examples a:hover, .examples a:focus-visible { text-decoration: underline; }
+.examples .oc { color: var(--muted); }
+.more { font-size: 0.85rem; color: var(--muted); }
+.code { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); word-break: break-all; }
+.chip { font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; font-weight: 600; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+.chip.change { background: var(--warn-soft); color: var(--warn); }
+.chip.none { background: var(--line); color: var(--muted); }
+.review { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: inherit; font-size: 0.85rem; border-radius: 7px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--fg); padding: 5px 11px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button[disabled] { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.form { display: grid; gap: 8px; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; background: var(--surface); }
+.form label { display: grid; gap: 3px; font-size: 0.8rem; color: var(--muted); }
+input, textarea { font: inherit; font-size: 0.9rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 8px; width: 100%; box-sizing: border-box; }
+textarea { min-height: 54px; resize: vertical; }
+.saved-note { font-size: 0.85rem; color: var(--muted); }
+.saved-note b { color: var(--fg); font-weight: 500; }
+.flags { display: grid; gap: 10px; }
+.flag { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+.flag p { margin: 0; max-width: 80ch; }
+.note-box { font-size: 0.85rem; color: var(--muted); max-width: 75ch; }
+@media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Sahayak Use-Case Tree</h1>
+    <p class="lede">Built only from what was said in real RM calls transcribed by Sarvam. No issue types were given in
+      advance. Review each branch: approve it, or mark it for a change with the name or note you want.</p>
+  </header>
+  <div class="stats" id="stats"></div>
+  <div class="finding" id="finding"></div>
+  <div>
+    <div class="progress"><span id="progress-text">Loading your saved review…</span><div class="meter"><i id="meter"></i></div></div>
+    <div class="status-line" id="status-line"></div>
+  </div>
+  <main id="tree" style="display:grid;gap:14px"></main>
+  <section>
+    <h2 style="font-size:1.2rem;margin-bottom:6px">Placements to double-check</h2>
+    <p class="note-box">The model was unsure about these calls. Say where each should go, if it should move.</p>
+    <div class="flags" id="flags" style="margin-top:10px"></div>
+  </section>
+</div>
+
+<script>
+const DATA = __DATA__;
+const reviews = {};
+let db = null, canWrite = false;
+const total = DATA.use_cases.reduce((n, u) => n + 1 + u.subs.length + u.subs.reduce((m, s) => m + s.leaves.length, 0), 0);
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function header() {
+  const st = document.getElementById("stats");
+  const nSub = DATA.use_cases.reduce((n, u) => n + u.subs.length, 0);
+  const nLeaf = DATA.use_cases.reduce((n, u) => n + u.subs.reduce((m, s) => m + s.leaves.length, 0), 0);
+  [["calls", DATA.calls], ["use-case instances", DATA.instances], ["use cases", DATA.use_cases.length],
+   ["sub-cases", nSub], ["sub-sub-cases", nLeaf]].forEach(([k, v]) => {
+    const s = el("span"); const b = el("b", null, String(v)); s.append(b, " " + k); st.append(s);
+  });
+  const top = DATA.use_cases[0];
+  const f = document.getElementById("finding");
+  const strong = el("strong", null, top.label);
+  f.append(strong, ` is the largest use case: ${top.calls} of ${DATA.calls} calls. The agent's current 11 issue types
+    have no branch for it, which is why most recordings were labelled "unknown" or "general".`);
+}
+
+function chip(id) {
+  const r = reviews[id];
+  if (!r || !r.status) return el("span", "chip none", "Not reviewed");
+  return r.status === "approve" ? el("span", "chip ok", "Approved") : el("span", "chip change", "Needs change");
+}
+
+function reviewBlock(id, label) {
+  const box = el("div");
+  const row = el("div", "review");
+  const chipSlot = el("span"); chipSlot.dataset.chip = id; chipSlot.append(chip(id));
+  const approve = el("button", null, "Approve"); approve.type = "button";
+  const change = el("button", null, "Needs change"); change.type = "button";
+  row.append(chipSlot, approve, change);
+  const saved = el("div", "saved-note"); saved.dataset.saved = id;
+  const form = el("div", "form"); form.hidden = true;
+  const l1 = el("label", null, "Rename to (leave empty to keep the name)");
+  const rename = el("input"); rename.id = "rename-" + id; rename.placeholder = label;
+  l1.append(rename);
+  const l2 = el("label", null, "What should change? Merge, split, move, or anything else");
+  const note = el("textarea"); note.id = "note-" + id;
+  l2.append(note);
+  const actions = el("div", "review");
+  const save = el("button", "primary", "Save change request"); save.type = "button";
+  const cancel = el("button", null, "Cancel"); cancel.type = "button";
+  actions.append(save, cancel);
+  form.append(l1, l2, actions);
+  box.append(row, saved, form);
+  approve.addEventListener("click", () => write(id, { status: "approve", rename: "", note: "" }));
+  change.addEventListener("click", () => {
+    const r = reviews[id] || {};
+    rename.value = r.rename || ""; note.value = r.note || "";
+    form.hidden = false; rename.focus();
+  });
+  cancel.addEventListener("click", () => { form.hidden = true; });
+  save.addEventListener("click", async () => {
+    const ok = await write(id, { status: "change", rename: rename.value.trim(), note: note.value.trim() });
+    if (ok) form.hidden = true;
+  });
+  box.dataset.reviewFor = id;
+  return box;
+}
+
+function renderSaved(id) {
+  const slot = document.querySelector(`[data-chip="${CSS.escape(id)}"]`);
+  if (slot) { slot.replaceChildren(chip(id)); }
+  const s = document.querySelector(`[data-saved="${CSS.escape(id)}"]`);
+  if (!s) return;
+  s.replaceChildren();
+  const r = reviews[id];
+  if (r && r.status === "change") {
+    if (r.rename) { s.append("Rename to: "); s.append(el("b", null, r.rename)); s.append(". "); }
+    if (r.note) { s.append("Note: " + r.note); }
+  }
+}
+
+function flagSaved(id) {
+  const s = document.querySelector(`[data-saved="${CSS.escape(id)}"]`);
+  if (!s) return;
+  s.replaceChildren();
+  const r = reviews[id];
+  if (r && r.note) s.append("Your decision: ", el("b", null, r.note));
+}
+
+function render() {
+  const max = DATA.use_cases[0]?.count || 1;
+  const root = document.getElementById("tree");
+  DATA.use_cases.forEach((u, idx) => {
+    const sec = el("section", "uc");
+    const det = el("details"); if (idx === 0) det.open = true;
+    const sum = el("summary");
+    const head = el("div", "uc-head");
+    const chev = el("span", "chev", "›");
+    head.append(chev, el("h2", null, u.label), el("span", "count", `${u.count} instances · ${u.calls} calls`));
+    const bar = el("div", "bar"); const fill = el("i"); fill.style.width = (100 * u.count / max) + "%"; bar.append(fill);
+    sum.append(head, bar, el("p", "desc", u.description));
+    det.append(sum);
+    const body = el("div", "uc-body");
+    body.append(reviewBlock(u.id, u.label));
+    u.subs.forEach(s => {
+      const sub = el("div", "sub");
+      const sh = el("div", "leaf-head");
+      sh.append(el("h3", null, s.label), el("span", "count", `${s.count}`));
+      sub.append(sh, el("p", "desc", s.description), reviewBlock(s.id, s.label));
+      s.leaves.forEach(x => {
+        const leaf = el("div", "leaf");
+        const lh = el("div", "leaf-head");
+        lh.append(el("strong", null, x.label), el("span", "count", `${x.count}`), el("span", "code", x.id));
+        leaf.append(lh, el("p", "desc", x.description));
+        const ul = el("ul", "examples");
+        x.examples.slice(0, 3).forEach(e => {
+          const li = el("li");
+          const a = el("a", null, "#" + e.call); a.href = DATA.recordings_url + e.call; a.target = "_blank"; a.rel = "noopener";
+          li.append(a, " " + e.summary + " ", el("span", "oc", "Outcome: " + e.outcome));
+          ul.append(li);
+        });
+        leaf.append(ul);
+        if (x.examples.length > 3) leaf.append(el("div", "more", `+ ${x.examples.length - 3} more calls: ` +
+          x.examples.slice(3).map(e => "#" + e.call).join(", ")));
+        leaf.append(reviewBlock(x.id, x.label));
+        sub.append(leaf);
+      });
+      body.append(sub);
+    });
+    det.append(body); sec.append(det); root.append(sec);
+  });
+  const fl = document.getElementById("flags");
+  DATA.flags.forEach((t, i) => {
+    const id = "flag_" + (i + 1);
+    const card = el("div", "flag");
+    card.append(el("p", null, `${i + 1}. ${t}`));
+    const lab = el("label", null); lab.style.cssText = "display:grid;gap:3px;font-size:.8rem;color:var(--muted)";
+    lab.append("Your decision (e.g. keep, or move to …)");
+    const inp = el("input"); inp.id = "flag-input-" + id; lab.append(inp);
+    const row = el("div", "review");
+    const save = el("button", "primary", "Save decision"); save.type = "button";
+    row.append(save);
+    const saved = el("div", "saved-note"); saved.dataset.saved = id;
+    card.append(lab, row, saved);
+    save.addEventListener("click", async () => {
+      if (await write(id, { status: "flag", note: inp.value.trim() })) inp.value = "";
+    });
+    card.dataset.reviewFor = id;
+    fl.append(card);
+  });
+}
+
+function setControls() {
+  document.querySelectorAll("[data-review-for] button").forEach(b => { b.disabled = !canWrite; });
+}
+
+function progress() {
+  const done = Object.entries(reviews).filter(([k, r]) => !k.startsWith("flag_") && r.status).length;
+  document.getElementById("progress-text").textContent = `${done} of ${total} branches reviewed`;
+  document.getElementById("meter").style.width = (100 * done / total) + "%";
+}
+
+async function write(id, body) {
+  const line = document.getElementById("status-line");
+  if (!db) { line.textContent = "Saving needs you to be signed in to claude.ai. Your review was not saved."; return false; }
+  try {
+    await db.collection("reviews").doc(id).set({ ...body, node: id, at: Date.now() });
+    line.textContent = "Saved.";
+    return true;
+  } catch (e) {
+    line.textContent = e && e.code === "permission_denied"
+      ? "You can view this page but not save reviews. Ask the owner for edit access."
+      : "Could not save just now. Try again in a moment.";
+    return false;
+  }
+}
+
+header();
+render();
+setControls();
+progress();
+
+(async () => {
+  const line = document.getElementById("status-line");
+  const timer = setTimeout(() => { line.textContent = "Saved reviews are taking long to load; the tree is shown without them."; }, 10000);
+  db = await claude.use("db");
+  if (!db) {
+    clearTimeout(timer);
+    document.getElementById("progress-text").textContent = `0 of ${total} branches reviewed`;
+    line.textContent = "Sign in to claude.ai to save your review. You can still read the whole tree.";
+    return;
+  }
+  canWrite = true;
+  const user = await claude.use("user");
+  if (user) { const c = await user.can("data.write"); if (c === false) canWrite = false; }
+  setControls();
+  db.collection("reviews").onSnapshot(snap => {
+    clearTimeout(timer);
+    for (const k of Object.keys(reviews)) delete reviews[k];
+    snap.docs.forEach(d => { reviews[d.id] = d.data() || {}; });
+    document.querySelectorAll("[data-saved]").forEach(s => {
+      const id = s.dataset.saved; id.startsWith("flag_") ? flagSaved(id) : renderSaved(id);
+    });
+    document.querySelectorAll("[data-chip]").forEach(s => renderSaved(s.dataset.chip));
+    progress();
+    if (!canWrite) line.textContent = "You can view this page but not save reviews.";
+  }, () => { clearTimeout(timer); line.textContent = "Saved reviews could not be loaded. Reload the page to try again."; });
+})();
+</script>
