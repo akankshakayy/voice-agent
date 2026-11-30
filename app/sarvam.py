@@ -113,6 +113,21 @@ def transcribe(path: str, sleep=time.sleep) -> list[dict]:
     return lines_from(result)
 
 
+CLIP_API = "https://api.sarvam.ai/speech-to-text"
+CLIP_MODEL = os.environ.get("SARVAM_LIVE_MODEL", MODEL)
+
+
+def transcribe_clip(wav: bytes, lang: str = "hi-IN") -> str:
+    """One short live-call utterance (under 30 s) through Sarvam's real-time endpoint: no job, no speakers."""
+    import httpx
+    data = {"model": CLIP_MODEL, "language_code": lang if lang != "auto" else "unknown"}
+    if CLIP_MODEL.startswith("saaras"):
+        data["mode"] = MODE
+    r = httpx.post(CLIP_API, data=data, files={"file": ("turn.wav", wav, "audio/wav")}, timeout=30,
+                   headers={"api-subscription-key": os.environ.get("SARVAM_API_KEY", "")})
+    return (_check(r, "live transcription").get("transcript") or "").strip()
+
+
 def lines_from(result: dict) -> list[dict]:
     """Sarvam's output -> transcript lines. Speakers "0", "1"… become voices A, B… in order of first appearance."""
     entries = ((result.get("diarized_transcript") or {}).get("entries")) or []
