@@ -18,13 +18,13 @@ from urllib.parse import quote, urlparse
 # and from Docker environment. Local development uses .env files via python-dotenv,
 # but production relies on deployment-managed environment variables.
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile  # noqa: E402
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile, WebSocket  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
-from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, db, google_auth, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, tts, voiceprint  # noqa: E402
+from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, db, google_auth, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, voiceprint  # noqa: E402
 from .logging_config import setup_logging  # noqa: E402
 from .seed import seed_if_demo  # noqa: E402
 from .taxonomy import CATEGORIES, SLOT_LABELS, STT_CONFIDENCE_MIN, INTENT_CONFIDENCE_MIN, MAX_MISUNDERSTOOD  # noqa
@@ -1254,6 +1254,16 @@ async def speak(body: Speak):
     except Exception as e:
         raise HTTPException(502, f"tts failed: {e}")
     return Response(audio, media_type="audio/mpeg")
+
+
+@app.websocket("/telephony/knowlarity/{key}")
+async def knowlarity_stream(ws: WebSocket, key: str):
+    # Sign-in middleware covers HTTP only; the secret in the URL registered with Knowlarity is this socket's auth
+    if not telephony.key_ok(key):
+        await ws.close(code=1008)
+        return
+    await ws.accept()
+    await telephony.KnowlarityCall(ws).run()
 
 
 @app.post("/api/stt", dependencies=[Depends(allow(*STAFF))])

@@ -24,3 +24,12 @@ def test_auto_prefers_claude_code_when_cli_installed(monkeypatch):
     _env(monkeypatch, GROQ_API_KEY="x")
     monkeypatch.setattr(llm_engine.shutil, "which", lambda name: "/usr/bin/claude")
     assert llm_engine.provider() == "claude-code"
+
+
+def test_playbook_from_real_calls_is_in_the_instructions(monkeypatch):
+    from app import llm_engine
+    state = {"lang": "hi", "direction": "inbound", "purpose": "support"}
+    monkeypatch.delenv("AGENT_PLAYBOOK", raising=False)
+    assert "HOW REAL RMs HANDLE THESE CALLS" in llm_engine._system_prompt(state)[0]
+    monkeypatch.setenv("AGENT_PLAYBOOK", "off")
+    assert "HOW REAL RMs HANDLE THESE CALLS" not in llm_engine._system_prompt(state)[0]

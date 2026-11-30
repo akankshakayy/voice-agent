@@ -14,6 +14,16 @@ from contextlib import contextmanager
 from . import misheard, spoken
 from .taxonomy import CATEGORIES, SLOT_LABELS, INTENT_CONFIDENCE_MIN
 
+_PLAYBOOK_FILE = os.path.join(os.path.dirname(__file__), "playbook.md")
+
+
+def playbook() -> str:
+    """Built from real RM calls by finetune/build_playbook.py; AGENT_PLAYBOOK=off runs without it for comparison."""
+    if os.environ.get("AGENT_PLAYBOOK", "on").lower() == "off" or not os.path.exists(_PLAYBOOK_FILE):
+        return ""
+    with open(_PLAYBOOK_FILE, encoding="utf-8") as f:
+        return f.read()
+
 
 # Per-tier token accounting (estimate: ~4 chars per token)
 def _estimate_tokens(text: str) -> int:
@@ -142,6 +152,7 @@ YOUR JOB ON THIS CALL
 CATEGORIES
 {cats}
 
+{playbook()}
 DETAIL (SLOT) KEYS: {slot_keys}
 Record in `slots` EVERY detail the caller has stated anywhere in the call, starting with their very first
 message - e.g. "I deposited 10000 by NEFT, UTR 412398765432" -> amount=10000, payment_mode=NEFT,
