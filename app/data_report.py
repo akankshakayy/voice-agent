@@ -214,9 +214,17 @@ def run() -> dict:
         w.writeheader()
         w.writerows(rows)
     log.info("DATA_REPORT inventory %s", json.dumps(inv, ensure_ascii=False, default=str))
-    for x in rows:
-        if x["audio_s"] is not None and x["audio_s"] < SHORT_S or x["error"]:
-            log.info("DATA_REPORT rm_short %s", json.dumps(x, ensure_ascii=False))
+    # `eko-deploy logs` shows only the first 256 KB of a release's log, so the list goes out compact, 40 per line
+    devices = {d: i for i, d in enumerate(sorted({x["device"] for x in rows}), 1)}
+    log.info("DATA_REPORT rm_short_devices %s", json.dumps({i: d for d, i in devices.items()}))
+    log.info("DATA_REPORT rm_short_fields id|rm_id|device_no|date|audio_s|duration_sec|status|sent_to_prachi|"
+             "person_corrected_or_checked|error")
+    short = [x for x in rows if x["audio_s"] is not None and x["audio_s"] < SHORT_S or x["error"]]
+    for i in range(0, len(short), 40):
+        log.info("DATA_REPORT rm_short %s", ";".join(
+            f"{x['id']}|{x['rm_id']}|{devices[x['device']]}|{x['date']}|{x['audio_s']}|{x['duration_sec']}|"
+            f"{x['status']}|{x['sent_to_prachi'][0]}|{x['person_corrected_or_checked'][0]}|{x['error'][:40]}"
+            for x in short[i:i + 40]))
     log.info("DATA_REPORT done in %.0fs, saved in %s (%s)", time.time() - t0, reports_dir(), stamp)
     return inv
 
