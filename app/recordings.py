@@ -37,7 +37,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from . import call_metrics, db, integrations, llm_engine, misheard, report, sarvam, stt, telemetry, voiceprint
+from . import call_metrics, db, integrations, llm_chain, llm_engine, misheard, report, sarvam, stt, telemetry, voiceprint
 from .taxonomy import CATEGORIES, SLOT_LABELS
 
 log = logging.getLogger("eko.recordings")
@@ -55,11 +55,9 @@ SPEAKERS = ["rm", "csp", "other", "unknown"]
 RESOLUTIONS = ["resolved_on_call", "follow_up_promised", "escalated", "no_issue", "unclear"]
 
 
-class RateLimited(Exception):
-    """A free-tier limit was hit. The recording stays new and is tried again later."""
-    def __init__(self, message: str, wait: float = 60):
-        super().__init__(message)
-        self.wait = wait
+# A free-tier limit was hit: the recording stays new and is tried again later (quota=True: every free LLM is out
+# for the day, so the queue pauses until the first reset). Never counted as a failed try.
+RateLimited = llm_chain.RateLimited
 
 
 def storage_dir() -> str:
@@ -800,12 +798,12 @@ Then classify the call into one issue type:
 Use the call_review tool. Write summary and rm_handling in English."""
 
 
-def _review_input(segs: list[dict], rm_voice: str | None = None) -> str:
+def _review_input(segs: list[dict], rm_voice: str | None = None, max_chars: int = MAX_PROMPT_CHARS) -> str:
     lines, size = [], 0
     for i, s in enumerate(segs):
         voice = f" (voice {s['voice']})" if s.get("voice") else ""
         line = f"[{i}] {int(s['start'] // 60):02d}:{int(s['start'] % 60):02d}{voice} {s['text']}"
-        if size + len(line) > MAX_PROMPT_CHARS:
+        if size + len(line) > max_chars:
             lines.append(f"(transcript cut here: lines {i}-{len(segs) - 1} not shown, mark them unknown)")
             break
         lines.append(line)
@@ -864,6 +862,36 @@ def review_call(segs: list[dict], rm_voice: str | None = None) -> tuple[dict, st
     """rm_voice: the voice the RM's voiceprint picked. It overrides the AI's guess of which voice is the RM."""
     hint = misheard.hint()
     out, model = _ask(_review_prompt() + (f"\n\n{hint}" if hint else ""), _review_input(segs, rm_voice), REVIEW_TOOL)
+    return clean_review(out, segs, rm_voice), model
+
+
+# One request on the Gemini chain: the review plus the detailed summary (free quota is counted in requests)
+
+
+COMBINED_TOOL = {**REVIEW_TOOL, "description": "Return who spoke each line, what the call was about and its detailed "
+                                               "summary.",
+                 "parameters": {**REVIEW_TOOL["parameters"],
+                                "properties": {**REVIEW_TOOL["parameters"]["properties"],
+                                               "detailed_summary": {"type": "string",
+                                                                    "description": "The detailed Markdown summary."}},
+                                "required": REVIEW_TOOL["parameters"]["required"] + ["detailed_summary"]}}
+
+
+def review_and_summary(segs: list[dict], rm_voice: str | None = None) -> tuple[dict, str, str | None]:
+    """Review (and, on Gemini, the detailed summary) through the free chain. Returns (review, model, summary or None:
+    None when the chain fell through to Groq, whose summary is written the old way afterwards)."""
+    hint = misheard.hint()
+    system = _review_prompt() + report.SUMMARY_RULES + (f"\n\n{hint}" if hint else "")
+    out, model, _usage = llm_chain.structured(system, _review_input(segs, rm_voice, llm_chain.MAX_TRANSCRIPT_CHARS),
+                                              COMBINED_TOOL, groq_fallback=lambda: review_call(segs, rm_voice))
+    if not model.startswith("gemini:"):
+        return out, model, None                       # review_call already cleaned it
+    summary = (out.pop("detailed_summary", None) or "").strip() or None
+    return clean_review(out, segs, rm_voice), model, summary
+
+
+def clean_review(out: dict, segs: list[dict], rm_voice: str | None = None) -> dict:
+    """Make a model's review safe to store: one known speaker per line, voices decided as a whole, known values."""
     speakers = [s if s in SPEAKERS else "unknown" for s in (out.get("speakers") or [])]
     speakers = (speakers + ["unknown"] * len(segs))[:len(segs)]
     roles = {v: r for v, r in (out.get("voice_roles") or {}).items() if r in SPEAKERS}
@@ -885,7 +913,7 @@ def review_call(segs: list[dict], rm_voice: str | None = None) -> tuple[dict, st
         out["intent"] = "unknown"
     if out.get("resolution") not in RESOLUTIONS:
         out["resolution"] = "unclear"
-    return out, model
+    return out
 
 
 # ---------------------------------------------------------------- processing
@@ -1040,9 +1068,13 @@ def process_one(r: dict, backfill: bool = False):
     vp = _voiceprint(r, path, cache) if corrected is None else None
     rm_voice = (vp or {}).get("rm_voice")
     t3 = time.perf_counter()
+    summary_md = None
     with llm_engine.count_usage() as review_usage:
-        review, model = ((review_call(segs, rm_voice) if rm_voice else review_call(segs)) if llm_engine.provider()
-                         else ({}, None))
+        if llm_chain.enabled():
+            review, model, summary_md = review_and_summary(segs, rm_voice)
+        else:
+            review, model = ((review_call(segs, rm_voice) if rm_voice else review_call(segs)) if llm_engine.provider()
+                             else ({}, None))
     review_s = time.perf_counter() - t3
     speakers = ([s.get("speaker") or "unknown" for s in corrected] if corrected is not None
                 else review.get("speakers") or ["unknown"] * len(segs))
@@ -1059,7 +1091,11 @@ def process_one(r: dict, backfill: bool = False):
               slots_json=review.get("slots") or {}, sentiment=review.get("sentiment"),
               resolution=review.get("resolution"), rm_handling=review.get("rm_handling"),
               summary=review.get("summary"), model=model)
-    _write_summary(r["id"])
+    if summary_md:          # written in the same request as the review
+        db.update("recordings", r["id"], report_md=summary_md, agent_report_md=None, report_error=None,
+                  report_at=time.time(), report_s=round(review_s, 1), report_model=model, summary_usage_json={})
+    else:
+        _write_summary(r["id"])
     if backfill:
         return
     integrations.recording_processed(r["id"])
@@ -1067,7 +1103,7 @@ def process_one(r: dict, backfill: bool = False):
 
 def _write_summary(rec_id: int):
     """The full summary (app/report.py). A failure here never fails the recording: the page offers a retry."""
-    if not llm_engine.provider():
+    if not llm_engine.provider() and not llm_chain.enabled():
         return
     if (db.q("SELECT status FROM recordings WHERE id=?", (rec_id,), one=True) or {}).get("status") == "too_short":
         return
@@ -1099,6 +1135,10 @@ def process_pending(limit: int | None = None, sleep=time.sleep, now: float | Non
                     process_one(r)
                     done += 1
                 except RateLimited as e:
+                    if e.quota:                       # every free LLM is out for the day: pause until the reset
+                        pause_until(time.time() + e.wait, str(e))
+                        stopped = str(e)
+                        break
                     if attempt < RATE_LIMIT_RETRIES:
                         log.warning("%s; waiting %.0fs before recording %d", e, min(e.wait, 120), r["id"])
                         sleep(min(e.wait, 120))
@@ -1180,7 +1220,10 @@ def backfill_batch(limit: int | None = None, sleep=time.sleep) -> dict:
                 redone += 1
             except RateLimited as e:
                 stopped = str(e)
-                sleep(min(e.wait, 300))
+                if e.quota:
+                    pause_until(time.time() + e.wait, str(e))
+                else:
+                    sleep(min(e.wait, 300))
                 break
             except Exception as e:
                 if getattr(e, "status_code", None) in SARVAM_ACCOUNT_ERRORS:   # out of credits or a bad key
@@ -1215,6 +1258,20 @@ def due(now: datetime, last_day: str | None, daily_at: str | None = None) -> boo
     return now.strftime("%Y-%m-%d") != last_day and (now.hour, now.minute) >= (hh, mm)
 
 
+_paused = {"until": 0.0, "why": ""}
+
+
+def pause_until(when: float, why: str):
+    """Stop sending recordings to the LLMs until `when` (their free daily quota resets then). Nothing is failed."""
+    _paused.update(until=when, why=why)
+    log.warning("Recordings paused until %s: %s", datetime.fromtimestamp(when, TZ).strftime("%Y-%m-%d %H:%M"), why)
+
+
+def paused() -> float:
+    """Seconds left in a quota pause (0 = not paused)."""
+    return max(0.0, _paused["until"] - time.time())
+
+
 def processing_loop(stop: threading.Event):
     """Background thread (started by app.main). By default every recording is processed within seconds of
     its upload; a check every 5 minutes also picks up retries. With RECORDINGS_DAILY_AT set, it runs once a day
@@ -1222,7 +1279,7 @@ def processing_loop(stop: threading.Event):
     last_day, next_try, next_backfill = None, 0.0, time.time() + 60
     while not stop.is_set():
         if not DAILY_AT:
-            if time.time() >= next_try and _count_new():
+            if time.time() >= next_try and _count_new() and not paused():
                 try:
                     res = process_pending()
                     if res.get("processed") or res.get("stopped"):
@@ -1231,7 +1288,7 @@ def processing_loop(stop: threading.Event):
                 except Exception:
                     log.exception("Recordings run failed")
                     next_try = time.time() + 1800
-            if BACKFILL and time.time() >= next_backfill and not _count_new():
+            if BACKFILL and time.time() >= next_backfill and not _count_new() and not paused():
                 try:
                     res = backfill_batch()
                     if res.get("redone") or res.get("failed"):
@@ -1239,7 +1296,7 @@ def processing_loop(stop: threading.Event):
                 except Exception:
                     log.exception("Sarvam redo batch failed")
                 next_backfill = time.time() + BACKFILL_PAUSE_S
-            _arrived.wait(min(300, max(5, next_backfill - time.time())) if BACKFILL else 300)
+            _arrived.wait(max(5, min(300, next_backfill - time.time(), paused() or 300)) if BACKFILL else 300)
             _arrived.clear()
             continue
         now = datetime.now(TZ)
