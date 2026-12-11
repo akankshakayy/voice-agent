@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
-from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, db, google_auth, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, voiceprint  # noqa: E402
+from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, data_report, db, google_auth, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, voiceprint  # noqa: E402
 from .logging_config import setup_logging  # noqa: E402
 from .seed import seed_if_demo  # noqa: E402
 from .taxonomy import CATEGORIES, SLOT_LABELS, STT_CONFIDENCE_MIN, INTENT_CONFIDENCE_MIN, MAX_MISUNDERSTOOD  # noqa
@@ -75,6 +75,10 @@ async def lifespan(_app):
     threading.Thread(target=autogmap.upload_queue_worker, args=(stop,), daemon=True, name="autogmap-upload-worker").start()
     threading.Thread(target=prachi_sync.sync_loop, args=(stop,), daemon=True, name="prachi-sync").start()
     threading.Thread(target=recordings.prachi_loop, args=(stop,), daemon=True, name="prachi-handoff").start()
+    # Read-only inventory of the live data (docs/DATA_LOCATIONS.md), once a minute after start-up
+    report_timer = threading.Timer(60, data_report.run_safely)
+    report_timer.daemon = True
+    report_timer.start()
     yield
     stop.set()
     integrations.wake()
@@ -582,6 +586,17 @@ def recordings_page():
 @app.get("/harness", dependencies=[Depends(allow(*STAFF))])
 def harness_page():
     return FileResponse(os.path.join(STATIC, "harness.html"))
+
+
+@app.get("/api/admin/data-report", dependencies=[Depends(allow("admin"))])
+def latest_data_report():
+    """The newest read-only inventory saved by app/data_report.py."""
+    d = data_report.reports_dir()
+    names = sorted(n for n in os.listdir(d) if n.startswith("inventory-")) if os.path.isdir(d) else []
+    if not names:
+        raise HTTPException(404, "No data report yet")
+    with open(os.path.join(d, names[-1]), encoding="utf-8") as f:
+        return json.load(f)
 
 
 @app.get("/admin", dependencies=[Depends(allow("admin"))])
