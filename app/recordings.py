@@ -1118,21 +1118,26 @@ BACKFILL = os.environ.get("SARVAM_BACKFILL", "1") != "0"
 BACKFILL_BATCH = int(os.environ.get("SARVAM_BACKFILL_BATCH", "10"))        # recordings per batch
 BACKFILL_PAUSE_S = int(os.environ.get("SARVAM_BACKFILL_PAUSE_S", "600"))   # rest between batches
 BACKFILL_MAX_TRIES = 3
+SARVAM_ACCOUNT_ERRORS = (401, 402, 403)    # Sarvam's account, not the call: the batch stops and no try is counted
+_ACCOUNT_ERROR = re.compile(r"\((?:401|402|403)\)")
 
 
 def backfill_candidates(limit: int | None = None) -> list[dict]:
     """Old RM/DC recordings not yet transcribed by Sarvam with today's settings, newest calls first. Calls a person
     corrected or checked in any way are left alone (redoing them would throw away their work), and so are calls
-    whose audio is gone or that failed Sarvam BACKFILL_MAX_TRIES times."""
+    whose audio is gone or that failed Sarvam BACKFILL_MAX_TRIES times. Only small columns are read: sorting whole
+    rows (transcripts and all) overflowed the container's temp space ("database or disk is full")."""
     mark = json.dumps({"provider": sarvam.settings()}, ensure_ascii=False)[1:-1]     # '"provider": "sarvam|…"'
-    rows = db.q("""SELECT * FROM recordings WHERE status IN ('done', 'failed') AND COALESCE(mode, 'rm') IN ('rm', 'dc')
+    rows = db.q("""SELECT id, file_path, duration_sec, json_extract(stt_json, '$.backfill_tries') AS tries,
+                          json_extract(stt_json, '$.backfill_error') AS error
+                   FROM recordings WHERE status IN ('done', 'failed') AND COALESCE(mode, 'rm') IN ('rm', 'dc')
                    AND COALESCE(call_type, 'rm') != 'dc' AND (COALESCE(mode, 'rm') = 'rm' OR csp_id IS NOT NULL)
                    AND transcript_edited_at IS NULL AND checked_at IS NULL AND issue_checked_at IS NULL
                    AND edited_at IS NULL AND instr(COALESCE(stt_json, ''), ?) = 0
                    ORDER BY COALESCE(started_at, uploaded_at) DESC""", (mark,))
     out = []
     for r in rows:
-        tries = (json.loads(r.get("stt_json") or "null") or {}).get("backfill_tries", 0)
+        tries = 0 if _ACCOUNT_ERROR.search(r["error"] or "") else (r["tries"] or 0)   # tries lost to no credits
         if tries < BACKFILL_MAX_TRIES and os.path.exists(os.path.join(storage_dir(), r["file_path"])):
             out.append(r)
             if limit and len(out) >= limit:
@@ -1156,10 +1161,11 @@ def backfill_batch(limit: int | None = None, sleep=time.sleep) -> dict:
         return {"busy": True}
     redone, failed, stopped = 0, 0, None
     try:
-        for r in backfill_candidates(limit or BACKFILL_BATCH):
+        for c in backfill_candidates(limit or BACKFILL_BATCH):
             if _count_new():
                 stopped = "new uploads waiting"
                 break
+            r = db.q("SELECT * FROM recordings WHERE id=?", (c["id"],), one=True)
             try:
                 process_one(r, backfill=True)
                 redone += 1
@@ -1168,6 +1174,9 @@ def backfill_batch(limit: int | None = None, sleep=time.sleep) -> dict:
                 sleep(min(e.wait, 300))
                 break
             except Exception as e:
+                if getattr(e, "status_code", None) in SARVAM_ACCOUNT_ERRORS:   # out of credits or a bad key
+                    stopped = str(e)[:300]
+                    break
                 log.exception("Sarvam redo failed for recording %d", r["id"])
                 cache = json.loads(r.get("stt_json") or "null") or {}
                 cache.update(backfill_tries=cache.get("backfill_tries", 0) + 1, backfill_error=str(e)[:300])
