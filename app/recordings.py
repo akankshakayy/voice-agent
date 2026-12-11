@@ -1073,14 +1073,15 @@ _busy = threading.Lock()
 
 
 def process_pending(limit: int | None = None, sleep=time.sleep, now: float | None = None) -> dict:
-    """Transcribe and review every new recording that is due, oldest first. When a free-tier limit is hit the
+    """Transcribe and review every new recording that is due, newest call first. When a free-tier limit is hit the
     batch waits and retries a few times, then stops; whatever is left stays new for the next run."""
     if not _busy.acquire(blocking=False):
         return {"busy": True}
     try:
         if not sarvam.available():
             return {"processed": 0, "failed": 0, "left": _count_new(), "stopped": "SARVAM_API_KEY is not set"}
-        rows = db.q("SELECT * FROM recordings WHERE status='new' AND COALESCE(next_try_at, 0) <= ? ORDER BY uploaded_at"
+        rows = db.q("SELECT * FROM recordings WHERE status='new' AND COALESCE(next_try_at, 0) <= ?"
+                    " ORDER BY COALESCE(started_at, uploaded_at) DESC"
                     + (f" LIMIT {int(limit)}" if limit else ""), (now or time.time(),))
         done = failed = 0
         stopped = None
