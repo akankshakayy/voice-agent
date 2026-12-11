@@ -16,7 +16,7 @@ from datetime import datetime
 
 from . import db, recordings, stt
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("eko.data_report")
 SHORT_S = 5.0          # an RM recording with less real audio than this is "under 5 seconds"
 
 
