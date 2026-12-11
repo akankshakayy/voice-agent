@@ -182,6 +182,22 @@ def test_a_failed_redo_keeps_the_old_transcript_and_gives_up_after_three(monkeyp
     assert recordings.backfill_candidates() == []
 
 
+def test_no_sarvam_credits_stops_the_redo_without_using_up_tries(monkeypatch, tmp_path):
+    from app import db, recordings, sarvam
+    def no_credits(path):
+        raise sarvam.SarvamError("Sarvam upload failed (402): insufficient credits", 402)
+    _backfill_env(monkeypatch, tmp_path, no_credits)
+    rid = _old(tmp_path, "a.m4a")
+    for _ in range(5):
+        res = recordings.backfill_batch()
+        assert res["failed"] == 0 and "402" in res["stopped"]
+    old = _old(tmp_path, "b.m4a")                                     # gave up during an earlier credit outage
+    cache = json.loads(db.q("SELECT stt_json FROM recordings WHERE id=?", (old,), one=True)["stt_json"] or "null") or {}
+    cache.update(backfill_tries=3, backfill_error="Sarvam upload failed (402): no credits")
+    db.update("recordings", old, stt_json=cache)
+    assert {r["id"] for r in recordings.backfill_candidates()} == {rid, old}
+
+
 def test_new_uploads_go_before_the_redo(monkeypatch, tmp_path):
     from app import db, recordings
     _backfill_env(monkeypatch, tmp_path, lambda path: [])
