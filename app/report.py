@@ -15,7 +15,7 @@ import zipfile
 from datetime import datetime
 from xml.sax.saxutils import escape as xml_escape
 
-from . import db, llm_engine, misheard
+from . import db, llm_chain, llm_engine, misheard
 
 CHUNK_CHARS = 6000          # one part of the transcript per LLM call (fits a Groq free-tier minute)
 # gpt-oss takes 8k tokens a minute on Groq's free tier; qwen only 1k output tokens a minute, too few for notes
@@ -207,6 +207,42 @@ def summarize(rec: dict, sleep=time.sleep, retries: int = 8) -> tuple[str, str]:
     return md, model
 
 
+SUMMARY_RULES = """
+Also write detailed_summary: a detailed summary of the whole call for a reader who did not hear it, in plain English
+Markdown with exactly these sections (leave out a section only if there is nothing for it):
+## In short
+One paragraph of 3 to 8 sentences: who talked about what, why, and how it ended.
+## Topic by topic
+One ### heading per topic in order, with its time range, e.g. "### Refund for a failed transfer [01:10–02:45]" (no
+numbering). Under each, bullets of what was said and by whom (RM, CSP or Other, as you decided in speakers), with the
+reasons, steps and details given. Each bullet starts with its [mm:ss] time. Leave out filler.
+## Decisions
+## Action items
+Who will do what afterwards, and by when if said.
+## Numbers, names and IDs mentioned
+The exact value and what it refers to. Masked values like [PHONE] stay masked.
+## Open questions and unclear parts
+At most 8 bullets: real unanswered questions first, then only the unclear passages that matter.
+The transcript comes from speech-to-text: where a common word was clearly misheard, write the intended word, but never
+guess numbers, amounts, dates, IDs or names: copy them exactly or mark them unclear. Use only what was said."""
+SUMMARY_TOOL = {"name": "detailed_summary", "description": "Return the detailed summary of the call.",
+                "parameters": {"type": "object", "required": ["detailed_summary"],
+                               "properties": {"detailed_summary": {"type": "string",
+                                                                   "description": "The detailed Markdown summary."}}}}
+
+
+def summarize_with_chain(rec: dict) -> tuple[str, str]:
+    """One request on the free chain (Gemini first); Groq at the end of the chain writes it the old way, in parts."""
+    text = transcript_text(rec)
+    if not text.strip():
+        return "## In short\nNo speech was found in this recording.", ""
+    system = ("You summarise recorded phone calls of Eko Relationship Managers (RMs) with CSPs (retailers). Each line "
+              "is \"[mm:ss] Speaker: text\"." + SUMMARY_RULES.replace("Also write detailed_summary:", "Write detailed_summary:"))
+    out, model, _ = llm_chain.structured(system, "Transcript:\n" + text[:llm_chain.MAX_TRANSCRIPT_CHARS], SUMMARY_TOOL,
+                                         groq_fallback=lambda: (lambda md, m: ({"detailed_summary": md}, m))(*summarize(rec)))
+    return (out.get("detailed_summary") or "").strip(), model
+
+
 def make_summary(rec_id: int) -> dict:
     """Write the summary for one recording and store it (errors are stored too, for the page to show)."""
     from .recordings import get_recording
@@ -214,7 +250,7 @@ def make_summary(rec_id: int) -> dict:
     t0 = time.perf_counter()
     try:
         with llm_engine.count_usage() as used:
-            md, model = summarize(rec)
+            md, model = summarize_with_chain(rec) if llm_chain.enabled() else summarize(rec)
         db.update("recordings", rec_id, report_md=md, agent_report_md=None, report_error=None, report_at=time.time(),
                   report_s=round(time.perf_counter() - t0, 1), report_model=model, summary_usage_json=used)
     except Exception as e:
