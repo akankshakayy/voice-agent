@@ -1004,6 +1004,12 @@ def process_one(r: dict, backfill: bool = False):
 
     # A transcript a person corrected or checked is reviewed as it stands: transcribing again would undo their work
     corrected = json.loads(r["transcript_json"] or "[]") if r.get("transcript_edited_at") or r.get("checked_at") else None
+    # An RM recording with only a few seconds of real audio (the phone cut it short) isn't transcribed or reviewed
+    if mode == "rm" and corrected is None and MIN_AUDIO_S > 0 and os.path.exists(path):
+        secs = stt.real_audio_seconds(path)["audio_s"]
+        if secs is not None and secs < MIN_AUDIO_S:
+            mark_too_short(r, secs)
+            return
     if corrected is None and not os.path.exists(path):
         db.update("recordings", r["id"], status="failed", attempts=r["attempts"] + 1,
                   error="Audio file is missing on the server")
@@ -1062,6 +1068,8 @@ def process_one(r: dict, backfill: bool = False):
 def _write_summary(rec_id: int):
     """The full summary (app/report.py). A failure here never fails the recording: the page offers a retry."""
     if not llm_engine.provider():
+        return
+    if (db.q("SELECT status FROM recordings WHERE id=?", (rec_id,), one=True) or {}).get("status") == "too_short":
         return
     try:
         report.make_summary(rec_id)
@@ -1254,6 +1262,7 @@ LIST_COLS = """r.id, r.rm_id, m.name AS rm_name, r.csp_id, c.name AS csp_name, c
                r.duration_sec, r.direction, r.uploaded_at, r.status, r.error, r.attempts, r.is_csp_call, r.language,
                r.intent, r.sentiment, r.resolution, r.summary, r.orig_name, r.intent_confidence, r.stt_confidence,
                r.checked_at, r.issue_checked_at, r.stt_words, r.call_type, r.mode, r.dc_id, r.employee_id,
+               CASE WHEN r.status='too_short' THEN json_extract(r.stt_json, '$.too_short.audio_s') END AS short_audio_s,
                CASE WHEN r.transcript_json IS NOT NULL AND r.transcript_json NOT IN ('', '[]') THEN 1 ELSE 0 END AS has_transcript,
                CASE WHEN r.stt_words > 0 THEN ROUND(1.0 * r.stt_errors / r.stt_words, 4) END AS stt_wer,
                CASE WHEN r.token_id IS NULL THEN 'manual' ELSE 'phone' END AS source"""
@@ -1438,6 +1447,52 @@ def _draft_row(r: dict, lines: list[dict], cols: list[str], case_id: str) -> dic
                      + f"Whisper heard: {heard} | AI review of the whole call: "
                      f"{r['summary']} {r['slots_json'] or ''}")
     return row
+
+
+# ---------------------------------------------------------------- recordings cut short by the phone
+# RM recordings with less real audio than this are set aside: status 'too_short', out of every queue (Sarvam redo,
+# review, summary). Nothing is deleted or hidden; the page labels them. RECORDINGS_MIN_AUDIO_S=0 puts them all back.
+MIN_AUDIO_S = float(os.environ.get("RECORDINGS_MIN_AUDIO_S", "5"))
+
+
+def mark_too_short(r: dict, secs: float, quiet: bool = False):
+    """Set one recording aside. Its earlier status is kept in stt_json so it can be put back exactly."""
+    cache = json.loads(r.get("stt_json") or "null") or {}
+    prev = (cache.get("too_short") or {}).get("prev_status") if r["status"] == "too_short" else r["status"]
+    cache["too_short"] = {"audio_s": secs, "prev_status": prev, "at": time.time()}
+    db.update("recordings", r["id"], status="too_short", stt_json=cache, error=None, next_try_at=None)
+    (log.debug if quiet else log.info)("Recording %d has %.1f s of audio (phone says %s s): set aside as too short",
+                                        r["id"], secs, r.get("duration_sec"))
+
+
+def sweep_too_short() -> dict:
+    """At start-up: set aside RM recordings under MIN_AUDIO_S of real audio, and put back any set aside earlier that
+    no longer count as too short (the limit was lowered, or set to 0 to turn this off)."""
+    back = 0
+    for r in db.q("SELECT id, stt_json FROM recordings WHERE status='too_short'"):
+        cache = json.loads(r["stt_json"] or "null") or {}
+        info = cache.pop("too_short", None) or {}
+        if MIN_AUDIO_S <= 0 or (info.get("audio_s") or 0) >= MIN_AUDIO_S:
+            db.update("recordings", r["id"], status=info.get("prev_status") or "new", stt_json=cache or None)
+            back += 1
+    marked = 0
+    if MIN_AUDIO_S > 0:
+        rows = db.q("""SELECT id, file_path, status, stt_json, duration_sec FROM recordings
+                       WHERE COALESCE(mode, 'rm')='rm' AND COALESCE(call_type, 'rm') != 'dc'
+                         AND status IN ('new', 'done', 'failed')
+                         AND transcript_edited_at IS NULL AND checked_at IS NULL""")
+        for r in rows:
+            path = os.path.join(storage_dir(), r["file_path"] or "")
+            if not r["file_path"] or not os.path.exists(path):
+                continue
+            secs = stt.real_audio_seconds(path)["audio_s"]
+            if secs is not None and secs < MIN_AUDIO_S:
+                mark_too_short(r, secs, quiet=True)
+                marked += 1
+    if back or marked:
+        log.warning("Too-short recordings: %d set aside, %d put back (limit %.0f s of real audio)",
+                    marked, back, MIN_AUDIO_S)
+    return {"set_aside": marked, "put_back": back}
 
 
 def requeue_untranscribed() -> int:

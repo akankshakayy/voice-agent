@@ -126,7 +126,7 @@
       <button id="tabEmployee" class="tab-btn" onclick="setMode('employee')" style="background: none; border: none; color: var(--muted); padding: 8px 12px; cursor: pointer; border-bottom: 3px solid transparent;">Employee Calls <span id="employeeCount" class="small muted">(0)</span></button>
     </div>
     <div class="filters">
-      <select id="fStatus"><option value="">All statuses</option><option value="check">To check: least sure first</option><option value="done">Processed</option><option value="new">Waiting</option><option value="failed">Failed</option></select>
+      <select id="fStatus"><option value="">All statuses</option><option value="check">To check: least sure first</option><option value="done">Processed</option><option value="new">Waiting</option><option value="failed">Failed</option><option value="too_short">Too short (under 5 s of audio)</option></select>
       <select id="fCat"><option value="">All issue types</option></select>
       <select id="fRm" hidden><option value="">All RMs</option></select>
       <select id="fEmployee" hidden><option value="">All employees</option></select>
@@ -161,7 +161,7 @@
 <script src="static/common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const REC_STATUS = { new: ["Waiting", "b-info"], done: ["Processed", "b-ok"], failed: ["Failed", "b-bad"] };
+const REC_STATUS = { new: ["Waiting", "b-info"], done: ["Processed", "b-ok"], failed: ["Failed", "b-bad"], too_short: ["Too short", "b-warn"] };
 const RESOLUTION = { resolved_on_call: ["Solved on the call", "b-ok"], follow_up_promised: ["Follow-up promised", "b-info"],
   escalated: ["Escalated", "b-warn"], no_issue: ["No issue", ""], unclear: ["Outcome unclear", ""] };
 const MOOD = { positive: ["CSP happy", "b-ok"], neutral: ["CSP calm", ""], frustrated: ["CSP frustrated", "b-warn"], angry: ["CSP angry", "b-bad"] };
@@ -250,6 +250,7 @@ async function refresh() {
     ["Processed", c.done || 0, "transcript and summary ready", "--c2"],
     ["Waiting", c.new || 0, c.new ? "being processed" : "nothing waiting", "--c6"],
     ["Failed", c.failed || 0, c.failed ? "open one to see why" : "none", "--c4"],
+    ["Too short", c.too_short || 0, "under 5 s of audio, not processed", "--c4"],
     ["CSP calls", done.filter(r => r.is_csp_call).length, "of the processed ones", "--c5"],
     ["To check", ROWS.filter(needsCheck).length, "transcripts nobody checked yet", "--c3"],
   ].map(([l, v, s, t]) => `<div class="kpi" style="--tone:var(${t})"><div class="label">${l}</div><div class="value">${num(v)}</div><div class="sub">${s}</div></div>`).join("");
@@ -350,7 +351,7 @@ function render() {
       <td class="mono nowrap">${fmtDur(r.duration_sec)}</td>
       <td>${r.intent && r.intent !== "unknown" ? catChip(r.intent) : r.status === "done" ? '<span class="muted small">No issue</span>' : ""}
         ${r.summary ? `<div class="small muted sum">${esc(r.summary.slice(0, 110))}</div>` : ""}</td>
-      <td>${statusBadge(r)}${r.checked_at ? ' <span class="badge b-ok">✓ Checked</span>' : ""}
+      <td>${statusBadge(r)}${r.status === "too_short" ? ` <span class="muted small">${r.short_audio_s ?? "?"} s of audio</span>` : ""}${r.checked_at ? ' <span class="badge b-ok">✓ Checked</span>' : ""}
         ${st === "check" && sureness(r) != null ? `<div class="sure">Machine ${Math.round(sureness(r) * 100)}% sure</div>` : ""}</td>
       <td><span class="badge ${r.source === "phone" ? "b-accent" : ""}">${r.source === "phone" ? "Phone app" : "Added by hand"}</span></td></tr>`;
   }).join("")
@@ -390,6 +391,7 @@ async function openRec(id) {
       ${mood ? `<span class="badge ${mood[1]}">${mood[0]}</span>` : ""}
       ${r.is_csp_call === 0 ? '<span class="badge b-warn">Not a CSP work call</span>' : ""}</div>
     ${r.status === "new" ? `<div class="note">${r.attempts ? `Last try failed: ${esc(r.error || "")}. Trying again soon.` : "Being transcribed and summarised. This page updates by itself."}</div>` : ""}
+    ${r.status === "too_short" ? `<div class="note">Too short: the file holds only ${r.short_audio_s ?? "?"} s of audio${r.duration_sec ? ` (the phone says the call lasted ${fmtDur(r.duration_sec)})` : ""}. The phone cut the recording short, so it isn't transcribed, reviewed or summarised. Nothing was deleted.</div>` : ""}
     ${r.status === "failed" ? `<div class="note bad">Couldn't process this recording: ${esc(r.error || "unknown error")}</div>` : ""}
     ${r.transcript?.length ? `<div class="downloads">
       <a href="api/recordings/${r.id}/download/report.docx" download>⬇ Word document (summary + transcript)</a>

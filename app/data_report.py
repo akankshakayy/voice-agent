@@ -10,7 +10,6 @@ import logging
 import os
 import re
 import shutil
-import subprocess
 import time
 from datetime import datetime
 
@@ -131,51 +130,24 @@ def inventory() -> dict:
     return out
 
 
-_TIME = re.compile(r"time=(\d+):(\d+):(\d+(?:\.\d+)?)")
-_DUR = re.compile(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)")
-
-
-def _secs(hms) -> float | None:
-    return round(int(hms[0]) * 3600 + int(hms[1]) * 60 + float(hms[2]), 2) if hms else None
-
-
-def audio_seconds(path: str, ffmpeg: str) -> tuple[float | None, float | None, str]:
-    """(real audio seconds, seconds the file header claims, error). Real = the timestamp of the last audio packet,
-    found by copying the stream to nowhere (no decoding, fast). The header can claim the full call even when the
-    phone saved only a second or two, so it isn't trusted."""
-    try:
-        p = subprocess.run([ffmpeg, "-nostdin", "-hide_banner", "-i", path, "-map", "0:a:0", "-c", "copy",
-                            "-f", "null", "-"], capture_output=True, text=True, timeout=120)
-    except subprocess.TimeoutExpired:
-        return None, None, "timeout"
-    err = p.stderr or ""
-    times = _TIME.findall(err)
-    real = _secs(times[-1]) if times else None
-    dur = _DUR.search(err)
-    header = _secs(dur.groups()) if dur else None
-    if real is None and p.returncode:
-        return None, header, (err.strip().splitlines() or ["ffmpeg failed"])[-1][:200]
-    return real, header, ""
-
-
 def rm_audio_lengths() -> tuple[list[dict], dict]:
     """Every RM-mode recording with its measured audio length. Returns (rows, counts)."""
     ffmpeg = stt.ffmpeg()
     store = recordings.storage_dir()
     rows = db.q("""SELECT r.id, r.rm_id, m.name AS rm, r.device_id, r.started_at, r.uploaded_at, r.duration_sec,
                           r.size_bytes, r.status, r.file_path, r.prachi_api_sent_at, r.prachi_status,
-                          r.transcript_edited_at, r.checked_at, r.issue_checked_at, r.edited_at
+                          r.transcript_edited_at, r.checked_at, r.issue_checked_at, r.edited_at,
+                          r.direction, r.token_id, r.orig_name
                    FROM recordings r LEFT JOIN rms m ON m.id = r.rm_id
                    WHERE COALESCE(r.mode, 'rm') = 'rm' ORDER BY r.id""")
     out = []
     for r in rows:
         path = os.path.join(store, r["file_path"] or "")
         if not r["file_path"] or not os.path.exists(path):
-            real, header, err = None, None, "file missing"
-        elif not ffmpeg:
-            real, header, err = None, None, "no ffmpeg"
+            m = {"audio_s": None, "header_s": None, "codec": "", "error": "file missing"}
         else:
-            real, header, err = audio_seconds(path, ffmpeg)
+            m = stt.real_audio_seconds(path, ffmpeg)
+        real, header, err = m["audio_s"], m["header_s"], m["error"]
         when = r["started_at"] or r["uploaded_at"]
         out.append({"id": r["id"], "rm_id": r["rm_id"], "rm": r["rm"] or "", "device": r["device_id"] or "",
                     "date": datetime.fromtimestamp(when, recordings.TZ).strftime("%Y-%m-%d %H:%M") if when else "",
@@ -185,7 +157,10 @@ def rm_audio_lengths() -> tuple[list[dict], dict]:
                     "prachi_status": r["prachi_status"] or "",
                     "person_corrected_or_checked": "yes" if any(r[k] for k in ("transcript_edited_at", "checked_at",
                                                                               "issue_checked_at", "edited_at")) else "no",
-                    "error": err})
+                    "error": err, "direction": r["direction"] or "", "token_id": r["token_id"], "codec": m["codec"],
+                    "upload_delay_min": round((r["uploaded_at"] - r["started_at"]) / 60) if r["uploaded_at"]
+                                        and r["started_at"] else None,
+                    "name_shape": name_shape(r["orig_name"] or "")})
     short = [x for x in out if x["audio_s"] is not None and x["audio_s"] < SHORT_S]
     counts = {"rm_recordings": len(out), "measured": sum(x["audio_s"] is not None for x in out),
               "not_measured": sum(x["audio_s"] is None for x in out),
@@ -197,6 +172,44 @@ def rm_audio_lengths() -> tuple[list[dict], dict]:
               "under_5s_by_rm": {k: sum(x["rm"] == k for x in short) for k in sorted({x["rm"] for x in short})},
               "under_1s": sum(x["audio_s"] < 1 for x in short)}
     return out, counts
+
+
+_KEEP_WORDS = {"call", "calls", "recording", "record", "rec", "callrec", "voice", "audio", "aud", "incoming", "outgoing",
+               "in", "out", "sim", "phone", "m4a", "mp3", "amr", "aac", "wav", "ogg", "opus", "3gp", "mp4"}
+
+
+def name_shape(name: str) -> str:
+    """The pattern of a file name with no personal data: digits become 9, other words become 'a' unless they are
+    words a recorder app uses ("Call recording", "incoming"...). Tells which app or setting made the file."""
+    def token(t: str) -> str:
+        if t.lower() in _KEEP_WORDS or re.fullmatch(r"[\s_\-.+()\[\]@,]*", t):
+            return t
+        return re.sub(r"\d", "9", t) if re.fullmatch(r"\d+", t) else "a"
+    return "".join(token(t) for t in re.split(r"([\s_\-.+()\[\]@,]+)", name))[:60]
+
+
+DIAG_MARK = "diagnosis-v1.logged"
+
+
+def log_diagnosis(rows: list[dict]):
+    """Once: one compact line per RM recording, for docs/CUT_SHORT_RECORDINGS.md (`eko-deploy logs` shows only the
+    first 256 KB of a release's log, hence the marker file and the short format)."""
+    mark = os.path.join(reports_dir(), DIAG_MARK)
+    if os.path.exists(mark):
+        return
+    devices = {d: i for i, d in enumerate(sorted({x["device"] for x in rows}), 1)}
+    log.info("DATA_REPORT diag_devices %s", json.dumps({i: d[:8] for d, i in devices.items()}))
+    tokens = db.q("SELECT id, rm_id, mode, created_at, last_used_at, revoked_at FROM upload_tokens ORDER BY id")
+    log.info("DATA_REPORT diag_tokens %s", json.dumps(tokens, default=str))
+    log.info("DATA_REPORT diag_fields id|rm_id|device_no|token_id|date|direction|duration_sec|audio_s|header_s|size_kb|"
+             "codec|upload_delay_min|status|name_shape")
+    for i in range(0, len(rows), 40):
+        log.info("DATA_REPORT diag %s", ";".join(
+            f"{x['id']}|{x['rm_id']}|{devices[x['device']]}|{x['token_id']}|{x['date']}|{x['direction'][:3]}|"
+            f"{x['duration_sec']}|{x['audio_s']}|{x['header_s']}|{x['size_kb']}|{x['codec']}|{x['upload_delay_min']}|"
+            f"{x['status']}|{x['name_shape']}" for x in rows[i:i + 40]))
+    with open(mark, "w") as f:
+        f.write(datetime.now(recordings.TZ).isoformat())
 
 
 def run() -> dict:
@@ -214,17 +227,7 @@ def run() -> dict:
         w.writeheader()
         w.writerows(rows)
     log.info("DATA_REPORT inventory %s", json.dumps(inv, ensure_ascii=False, default=str))
-    # `eko-deploy logs` shows only the first 256 KB of a release's log, so the list goes out compact, 40 per line
-    devices = {d: i for i, d in enumerate(sorted({x["device"] for x in rows}), 1)}
-    log.info("DATA_REPORT rm_short_devices %s", json.dumps({i: d for d, i in devices.items()}))
-    log.info("DATA_REPORT rm_short_fields id|rm_id|device_no|date|audio_s|duration_sec|status|sent_to_prachi|"
-             "person_corrected_or_checked|error")
-    short = [x for x in rows if x["audio_s"] is not None and x["audio_s"] < SHORT_S or x["error"]]
-    for i in range(0, len(short), 40):
-        log.info("DATA_REPORT rm_short %s", ";".join(
-            f"{x['id']}|{x['rm_id']}|{devices[x['device']]}|{x['date']}|{x['audio_s']}|{x['duration_sec']}|"
-            f"{x['status']}|{x['sent_to_prachi'][0]}|{x['person_corrected_or_checked'][0]}|{x['error'][:40]}"
-            for x in short[i:i + 40]))
+    log_diagnosis(rows)
     log.info("DATA_REPORT done in %.0fs, saved in %s (%s)", time.time() - t0, reports_dir(), stamp)
     return inv
 
