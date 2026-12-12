@@ -131,7 +131,7 @@ def run_call(variant: str, name: str, think_s: float = 6.0) -> dict:
     t_wait = time.perf_counter()
     for t in warm:
         t.join(timeout=think_s)
-    out = {"variant": variant, "use_case": name, "call_id": cid, "turns": [],
+    out = {"variant": variant, "case": name, "call_id": cid, "turns": [],
            "prewarm_wait_s": round(time.perf_counter() - t_wait, 2)}
     said = [r["reply"]]
     for text in turns:
@@ -180,8 +180,8 @@ def summarize(rows: list[dict]) -> dict:
                   "notes_facts_pct": round(100 * statistics.mean(nf)) if nf else None,
                   "notes_median_ms": round(statistics.median(nm)) if nm else None,
                   "notes_fell_back": sum(r.get("notes_fallback", False) for r in rs)}
-        for case in sorted({r["use_case"] for r in rs}):
-            cr = [r for r in rs if r["use_case"] == case]
+        for case in sorted({r["case"] for r in rs}):
+            cr = [r for r in rs if r["case"] == case]
             cms = [t["wall_ms"] for r in cr for t in r["turns"]]
             out[v][f"case_{case}"] = {"use_case": f"{sum(r['use_case'] for r in cr)}/{len(cr)}",
                                       "details": f"{sum(r['details'] for r in cr)}/{len(cr)}",
