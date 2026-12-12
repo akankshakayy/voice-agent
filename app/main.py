@@ -201,6 +201,14 @@ async def require_login(request: Request, call_next):
     Pages are also checked against the user's role here; API routes check roles with `allow(...)`."""
     path = route_path(request)
 
+    # Phone calls from the laptop through a Cloudflare tunnel (scripts/phone_tunnel.sh): tunnelled requests arrive from
+    # 127.0.0.1 like local ones, so anything that came through Cloudflare may reach only the phone stream and /healthz
+    # (never the dev-mode admin bypass below)
+    if os.environ.get("TELEPHONY_ONLY") == "1" and \
+            ("cf-ray" in request.headers or "cf-connecting-ip" in request.headers) and \
+            not (path.startswith("/telephony/") or path == "/healthz"):
+        return JSONResponse({"detail": "Not found"}, status_code=404)
+
     # Dev mode bypass: allow requests from localhost without auth
     if is_dev_mode():
         client_host = request.client.host if request.client else None

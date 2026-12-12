@@ -150,6 +150,7 @@ def _language_rules(lang: str | None) -> str:
             "aloud by a Hindi voice, and Roman-script Hindi is mispronounced. Keep banking/app terms in English "
             "letters as people say them: DMT, AePS, transaction ID, UTR, OTP, KYC, app, ticket, RM, bank, UPI. "
             "Use 'जी' and 'आप'. You are a woman: use feminine first-person forms (समझ गई, कर रही हूँ, नोट कर लेती हूँ). "
+            "Address the CSP with the respectful plural (आप ... करेंगे, बताइए); never guess their gender from the name. "
             "Example: 'समझ गई जी, DMT transfer fail हुआ है। कृपया transaction ID बताइए।' "
             "Never write Hindi in Roman script. If the caller asks to switch to English, reply in English. "
             f"Start every reply with exactly one of these short sentences: {' / '.join(ACKS['hi-IN'])}")
