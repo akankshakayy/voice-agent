@@ -1,4 +1,4 @@
-"""Real phone calls through Knowlarity voice streaming.
+"""Real phone calls through Knowlarity voice streaming, inbound and (behind a switch) outbound.
 
 Knowlarity opens a websocket to us for each call: a JSON start frame (uuid, sample_rate, from, to, metadata.call_type),
 then the caller's audio as raw 16-bit PCM. We answer with base64 WAV in `playAudio` JSON and hang up with
@@ -12,6 +12,12 @@ confirmed with Knowlarity. The agent itself (start_call / handle_turn / hangup) 
     .venv/bin/python -m app.telephony register --number +9180... --url wss://host/telephony/knowlarity/<key>
     .venv/bin/python -m app.telephony simulate turn1.wav turn2.wav --url ws://localhost:8000/telephony/knowlarity/<key>
     .venv/bin/python -m app.telephony report
+
+Outbound (off unless TELEPHONY_OUTBOUND=1): place_outbound() asks Knowlarity's API to ring a number with our stream
+attached (KNOWLARITY_OUTBOUND_URL / KNOWLARITY_OUTBOUND_BODY, to be confirmed with Knowlarity). Only numbers in
+TELEPHONY_ALLOWED_CALLERS can be dialled, only as a test CSP while REAL_CSP_CALLS is off. When the stream connects
+the agent speaks first (greeting: AI assistant from Eko, the call is recorded), then the usual turn loop.
+Every phone call is recorded server-side (both sides, one file) and gets the same call notes as the console.
 """
 import argparse
 import asyncio
@@ -27,7 +33,10 @@ import wave
 
 import numpy as np
 
-from . import agent, sarvam, stt, tts
+import secrets
+from string import Template
+
+from . import agent, db, sarvam, stt, tts
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +48,8 @@ MIN_SPEECH_MS = 250
 MAX_UTTERANCE_MS = 20_000
 FILLER_AFTER_S = float(os.environ.get("TELEPHONY_FILLER_AFTER_S", "1.5"))
 FILLER = {"hi": "जी, एक सेकंड।", "en": "One moment, please."}
+# Text events that mean the call is over. Knowlarity's real name for it is one of the questions in the doc.
+HANGUP_EVENTS = ("stop", "hangup", "hang_up", "disconnected", "call_ended", "completed")
 METRICS = os.path.join("data", "logs", "telephony_turns.jsonl")
 
 
@@ -51,6 +62,111 @@ def caller_allowed(number: str | None) -> bool:
     allowed = {n.strip()[-10:] for n in os.environ.get("TELEPHONY_ALLOWED_CALLERS", "").split(",") if n.strip()}
     digits = "".join(ch for ch in (number or "") if ch.isdigit())
     return bool(digits) and digits[-10:] in allowed
+
+
+# ---------------------------------------------------------------- outbound calls
+class OutboundRefused(Exception):
+    """An outbound call that must not be placed (switch off, number not allowed, real CSP, API not configured)."""
+
+
+_outbound: dict[str, dict] = {}          # stream token -> what to say on that call, until its stream connects
+OUTBOUND_TTL_S = 300
+# Knowlarity's click-to-call body is not confirmed yet: $to, $from_number, $stream_url, $token are filled in
+DEFAULT_OUTBOUND_BODY = '{"customer_number": "$to", "k_number": "$from_number", "stream_url": "$stream_url"}'
+
+
+def outbound_on() -> bool:
+    return os.environ.get("TELEPHONY_OUTBOUND", "0") == "1"
+
+
+def place_outbound(csp_id: int, dial: str, purpose: str = "support", brain: str | None = None, lang: str = "hi",
+                   dry_run: bool = False, post=None) -> dict:
+    """Ask Knowlarity to ring `dial` and attach our stream; the agent then calls as test CSP `csp_id`."""
+    if not outbound_on() and not dry_run:   # a dry run never contacts Knowlarity: the simulator rehearses with it
+        raise OutboundRefused("Outbound phone calls are switched off (TELEPHONY_OUTBOUND=1 turns them on)")
+    if not caller_allowed(dial):
+        raise OutboundRefused("That number is not in TELEPHONY_ALLOWED_CALLERS")
+    csp = db.q("SELECT * FROM csps WHERE id=?", (csp_id,), one=True)
+    if not csp:
+        raise OutboundRefused("No such CSP")
+    try:
+        agent._check_testable(csp)            # real CSPs stay blocked while REAL_CSP_CALLS is off
+    except agent.RealCspBlocked as e:
+        raise OutboundRefused(str(e))
+    brain = agent.pick_brain(brain)
+    url, public = os.environ.get("KNOWLARITY_OUTBOUND_URL", ""), os.environ.get("TELEPHONY_PUBLIC_WSS", "")
+    if not (url and public and os.environ.get("KNOWLARITY_WS_KEY")) and not dry_run:
+        raise OutboundRefused("Knowlarity's outbound API isn't set up yet (KNOWLARITY_OUTBOUND_URL, "
+                              "TELEPHONY_PUBLIC_WSS, KNOWLARITY_WS_KEY): waiting on Knowlarity's answers")
+    now = time.time()
+    for k in [k for k, v in _outbound.items() if now - v["created"] > OUTBOUND_TTL_S]:
+        _outbound.pop(k, None)
+    token = secrets.token_urlsafe(12)
+    _outbound[token] = {"csp_id": csp_id, "dial": dial, "purpose": purpose, "brain": brain, "lang": lang,
+                        "created": now, "dry_run": dry_run}
+    stream = f"{public.rstrip('/')}/telephony/knowlarity/{os.environ.get('KNOWLARITY_WS_KEY', 'KEY')}?o={token}"
+    body = json.loads(Template(os.environ.get("KNOWLARITY_OUTBOUND_BODY", DEFAULT_OUTBOUND_BODY)).safe_substitute(
+        to=dial, from_number=os.environ.get("KNOWLARITY_NUMBER", ""), stream_url=stream, token=token))
+    if dry_run:
+        return {"placed": False, "dry_run": True, "token": token, "url": url, "body": body}
+    import httpx
+    r = (post or httpx.post)(url, json=body, timeout=30, headers={
+        "Authorization": os.environ.get("KNOWLARITY_API_TOKEN", ""), "x-api-key": os.environ.get("KNOWLARITY_API_KEY", "")})
+    log.info("Outbound call to ...%s as CSP %s: Knowlarity answered %s", dial[-4:], csp_id, r.status_code)
+    return {"placed": r.status_code < 300, "status": r.status_code, "token": token, "response": r.text[:300]}
+
+
+# ---------------------------------------------------------------- recording both sides
+class CallRecorder:
+    """The caller's audio as it arrives plus the agent's audio at the moment it plays, mixed into one track."""
+
+    def __init__(self, rate: int = RATE):
+        self.rate, self.t0 = rate, time.time()
+        self.caller = bytearray()
+        self.agent: list[tuple[float, bytes]] = []
+        self.agent_free_at = 0.0
+
+    def heard(self, pcm: bytes):
+        self.caller += pcm
+
+    def played(self, wav: bytes, seconds: float):
+        try:
+            with wave.open(io.BytesIO(wav)) as w:
+                pcm = w.readframes(w.getnframes())
+        except Exception:
+            return                                  # not a WAV (tests' fake voice)
+        start = max(time.time(), self.agent_free_at)
+        self.agent.append((start - self.t0, pcm))
+        self.agent_free_at = start + seconds
+
+    def mix(self) -> bytes:
+        caller = np.frombuffer(bytes(self.caller), dtype="<i2").astype(np.int32)
+        ends = [int(off * self.rate) + len(pcm) // 2 for off, pcm in self.agent]
+        out = np.zeros(max([len(caller), *ends, 1]), dtype=np.int32)
+        out[:len(caller)] += caller
+        for off, pcm in self.agent:
+            a = np.frombuffer(pcm, dtype="<i2").astype(np.int32)
+            i = int(off * self.rate)
+            out[i:i + len(a)] += a
+        return np.clip(out, -32768, 32767).astype("<i2").tobytes()
+
+    def save(self, call_id: int) -> str | None:
+        if not self.caller and not self.agent:
+            return None
+        from .call_notes import audio_dir
+        wav = wav_bytes(self.mix(), self.rate)
+        path = os.path.join(audio_dir(), f"call-{call_id}.wav")
+        ff = stt.ffmpeg()
+        if ff:                                       # ogg/opus: a tenth of the size
+            r = subprocess.run([ff, "-hide_banner", "-loglevel", "error", "-y", "-i", "pipe:0", "-c:a", "libopus",
+                                "-b:a", "24k", path[:-4] + ".ogg"], input=wav, capture_output=True)
+            if r.returncode == 0:
+                path = path[:-4] + ".ogg"
+        if not path.endswith(".ogg"):
+            with open(path, "wb") as f:
+                f.write(wav)
+        db.update("calls", call_id, recording_path=os.path.basename(path))
+        return path
 
 
 class Utterances:
@@ -145,8 +261,10 @@ class KnowlarityCall:
     """One phone call. While the agent speaks, the caller's audio is ignored (Knowlarity documents no way to stop our
     audio mid-play). While it is only thinking, what the caller says is kept and answered next."""
 
-    def __init__(self, ws):
+    def __init__(self, ws, token: str | None = None):
         self.ws = ws
+        self.token = token                   # set on outbound calls we placed (place_outbound)
+        self.rec = CallRecorder()
         self.cut = Utterances()
         self.call_id = None
         self.lang = "hi"
@@ -160,6 +278,7 @@ class KnowlarityCall:
     async def play(self, wav: bytes, seconds: float):
         await self.ws.send_text(json.dumps({"type": "playAudio", "data": {
             "audioContentType": "wave", "audioContent": base64.b64encode(wav).decode()}}))
+        self.rec.played(wav, seconds)
         self.busy_until = max(self.busy_until, time.time()) + seconds
 
     async def say(self, text: str):
@@ -175,8 +294,10 @@ class KnowlarityCall:
     async def start(self, meta: dict):
         self.uuid = meta.get("uuid")
         caller = meta.get("from")
-        log.info("Knowlarity call %s from ...%s (%s)", self.uuid, str(caller)[-4:],
-                 (meta.get("metadata") or {}).get("call_type"))
+        call_type = (meta.get("metadata") or {}).get("call_type")
+        log.info("Knowlarity call %s from ...%s (%s)", self.uuid, str(caller)[-4:], call_type)
+        if self.token or call_type == "outbound":
+            return await self.start_outbound(meta)
         if not caller_allowed(caller):
             await self.say("नमस्ते जी। यह सेवा अभी टेस्टिंग में है, कृपया अपने RM से बात करें। धन्यवाद।")
             await self.disconnect()
@@ -188,6 +309,24 @@ class KnowlarityCall:
             await self.disconnect()
             return
         self.call_id = res["call_id"]
+        await self.say(res["reply"])
+
+    async def start_outbound(self, meta: dict):
+        """A call we placed: the agent speaks first, as the test CSP it was placed for."""
+        req = _outbound.pop(self.token, None) if self.token else None
+        if not req or not (outbound_on() or req.get("dry_run")) or not caller_allowed(req["dial"]) or \
+                "".join(ch for ch in str(meta.get("to") or req["dial"]) if ch.isdigit())[-10:] != req["dial"][-10:]:
+            log.warning("Refused an outbound stream with no matching request (call %s)", self.uuid)
+            await self.disconnect()
+            return
+        try:
+            res = await asyncio.to_thread(agent.start_call, "outbound", phone=req["dial"], purpose=req["purpose"],
+                                          lang=req["lang"], csp_id=req["csp_id"], brain=req["brain"])
+        except (agent.RealCspBlocked, ValueError) as e:
+            log.warning("Outbound call refused: %s", e)
+            await self.disconnect()
+            return
+        self.call_id, self.lang = res["call_id"], req["lang"] if req["lang"] in ("hi", "en") else "hi"
         await self.say(res["reply"])
 
     async def turn(self, pcm: bytes):
@@ -243,10 +382,15 @@ class KnowlarityCall:
                     break
                 if msg.get("text") is not None:
                     data = json.loads(msg["text"])
+                    event = str(data.get("event") or (data.get("metadata") or {}).get("event") or "").lower()
+                    if any(w in event for w in HANGUP_EVENTS):
+                        break                         # the caller hung up (event name to confirm with Knowlarity)
                     if self.call_id is None and ("uuid" in data or "from" in data):
                         await self.start(data)
                     continue
                 pcm = msg.get("bytes") or b""
+                if self.call_id is not None:
+                    self.rec.heard(pcm)              # everything the caller's line sends, for the recording
                 if self.call_id is None or (not self.busy and time.time() < self.busy_until):
                     continue
                 said = self.cut.feed(pcm)
@@ -260,7 +404,15 @@ class KnowlarityCall:
             while self.task and not self.task.done():
                 await asyncio.gather(self.task, return_exceptions=True)
             if self.call_id:
-                await asyncio.to_thread(agent.hangup, self.call_id)
+                # One thread for both: once started it finishes even if this task is cancelled after the caller left
+                await asyncio.to_thread(self._wrap_up)
+
+    def _wrap_up(self):
+        agent.hangup(self.call_id)
+        try:
+            self.rec.save(self.call_id)
+        except Exception:
+            log.exception("Saving the phone recording failed for call %s", self.call_id)
 
 
 # ---------------------------------------------------------------- command line
@@ -273,7 +425,7 @@ def register(number: str, url: str):
     print(r.status_code, r.text[:500])
 
 
-async def simulate(url: str, files: list[str], caller: str, wait: float = 25.0):
+async def simulate(url: str, files: list[str], caller: str, wait: float = 25.0, outbound: bool = False):
     """Plays Knowlarity's part: sends each file as one caller turn in real time and saves what the agent says."""
     import websockets
     out_dir = os.path.join("data", "logs", "telephony_sim", time.strftime("%Y%m%d-%H%M%S"))
@@ -285,9 +437,11 @@ async def simulate(url: str, files: list[str], caller: str, wait: float = 25.0):
                                "-ar", str(RATE), "-f", "s16le", "pipe:1"], capture_output=True, check=True).stdout
 
     async with websockets.connect(url, max_size=None) as ws:
-        await ws.send(json.dumps({"uuid": f"sim-{int(time.time())}", "sample_rate": RATE, "from": caller,
-                                  "to": "sim", "campaign": None,
-                                  "metadata": {"event": "websocket:connected", "call_type": "inbound"}}))
+        # Outbound: we placed the call (url carries ?o=<token> from place_outbound --dry-run); the CSP is the "to"
+        await ws.send(json.dumps({"uuid": f"sim-{int(time.time())}", "sample_rate": RATE,
+                                  "from": "sim" if outbound else caller, "to": caller if outbound else "sim",
+                                  "campaign": None, "metadata": {"event": "websocket:connected",
+                                                                 "call_type": "outbound" if outbound else "inbound"}}))
         n = 0
 
         async def listen(until_quiet: float):
@@ -356,12 +510,27 @@ def main():
     s.add_argument("--url", required=True)
     s.add_argument("--caller", default=os.environ.get("TELEPHONY_ALLOWED_CALLERS", "").split(",")[0])
     s.add_argument("--wait", type=float, default=25.0, help="seconds of agent silence that end its reply")
+    s.add_argument("--outbound", metavar="CSP_CODE", help="rehearse an outbound call as this test CSP: the agent "
+                   "speaks first (needs the app running in this process's settings: use --local)")
+    s.add_argument("--purpose", default="slab_target")
+    s.add_argument("--brain")
     sub.add_parser("report")
     args = ap.parse_args()
     if args.cmd == "register":
         register(args.number, args.url)
     elif args.cmd == "simulate":
-        asyncio.run(simulate(args.url, args.files, args.caller, args.wait))
+        url = args.url
+        if args.outbound:
+            # The outbound request has to live in the app that takes the stream: ask it over HTTP (dry run, so
+            # Knowlarity is never called), then connect as Knowlarity would with the token it returned
+            import httpx
+            base = url.replace("ws://", "http://").replace("wss://", "https://").split("/telephony/")[0]
+            csp = httpx.get(f"{base}/api/console/csps", params={"q": args.outbound}).json()["test"][0]
+            r = httpx.post(f"{base}/api/telephony/outbound", json={"csp_id": csp["id"], "dial": args.caller,
+                           "purpose": args.purpose, "brain": args.brain, "dry_run": True}, timeout=30)
+            r.raise_for_status()
+            url = f"{url}?o={r.json()['token']}"
+        asyncio.run(simulate(url, args.files, args.caller, args.wait, outbound=bool(args.outbound)))
     else:
         report()
 

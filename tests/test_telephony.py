@@ -54,6 +54,19 @@ def test_only_listed_callers_and_the_right_key():
     assert telephony.key_ok("s3cret") and not telephony.key_ok("guess")
 
 
+def _ended_call(timeout=3.0):
+    """The server hangs up after the client disconnects, on its own schedule: wait for it."""
+    import time
+    from app import db
+    end = time.time() + timeout
+    while True:
+        call = db.q("SELECT * FROM calls ORDER BY id DESC", one=True)
+        if (call and call["status"] != "ongoing" and (call.get("recording_path") or call["direction"] != "outbound")) \
+                or time.time() > end:
+            return call
+        time.sleep(0.05)
+
+
 def _start(ws, caller):
     ws.send_text(json.dumps({"uuid": "u1", "sample_rate": 16000, "from": caller, "to": "x",
                              "metadata": {"event": "websocket:connected", "call_type": "inbound"}}))
@@ -99,7 +112,7 @@ def test_a_call_goes_through_the_agent_and_logs_latency(monkeypatch):
         ws.send_bytes(quiet(1.0))
         reply = base64.b64decode(_played(ws)["audioContent"]).decode()
         assert len(reply) > 5
-    call = db.q("SELECT * FROM calls", one=True)
+    call = _ended_call()
     assert call["intent"] == "dmt_failed" and call["status"] != "ongoing"
     rows = [json.loads(line) for line in open(telephony.METRICS)]
     assert rows[0]["stt"] == "fake" and rows[0]["total_ms"] >= 0 and "error" not in rows[0]
