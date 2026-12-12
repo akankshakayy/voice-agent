@@ -4,6 +4,11 @@
     python -m evals.run --synthesize        # also make audio (Edge voice) for cases that have none
     python -m evals.run --engine rules      # score the offline rules engine instead of the LLM
     python -m evals.run --only dmt_english,angry
+    python -m evals.run --brain claude-code --no-stt --no-tts   # one brain, text only (the A/B test)
+
+Cases can be multi-turn (`before`: earlier CSP turns separated by " | ", the scored sentence is reference_text) and
+outbound (`direction`, `purpose`: e.g. outbound / slab_target). `expected_open`: an owner (CSP / RM) that must have an
+open item with a date by the end of the scored turn.
 
 For each case (one row of cases.csv, usually the caller's opening sentence):
   1. audio -> Whisper; scored against reference_text (WER/CER) and timed
@@ -39,7 +44,7 @@ from app.seed import seed  # noqa: E402
 CALLER = "9000000101"          # demo CSP Ramesh Kumar (RM 1)
 SILENCE_WAIT_S = 1.2           # the call console's end-of-speech window (static/call.html)
 EXACT_SLOTS = {"amount", "txn_id", "utr_or_ref"}   # numbers and IDs must match exactly
-LOOSE_SLOTS = {"bank_name", "payment_mode", "month", "product"}
+LOOSE_SLOTS = {"bank_name", "payment_mode", "month", "product", "request_time", "wallet_debited", "commit_by"}
 SLOTS = [*EXACT_SLOTS, *LOOSE_SLOTS]
 DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
@@ -93,13 +98,19 @@ def pctl(values: list[float], q: float) -> float | None:
 
 
 # ---------------------------------------------------------------- running one case
-def understand(text: str, lang: str, engine: str, retries: int = 3) -> dict:
-    """The agent's first turn on `text`, in a fresh call. Retries if Groq's free tier rate-limits us,
-    so a rate limit is never scored as the agent's mistake."""
+def understand(text: str, lang: str, engine: str, retries: int = 3, case: dict | None = None,
+               brain: str | None = None) -> dict:
+    """The agent's turn on `text` in a fresh call (after the case's earlier turns, if any). Retries if Groq's free
+    tier rate-limits us, so a rate limit is never scored as the agent's mistake."""
+    case = case or {}
+    before = [t.strip() for t in (case.get("before") or "").split("|") if t.strip()]
     for attempt in range(retries + 1):
-        agent.force_engine("rules" if engine == "rules" else None)
+        agent.force_engine("rules" if engine == "rules" and not brain else None)
         try:
-            cid = agent.start_call("inbound", CALLER, lang=lang)["call_id"]
+            cid = agent.start_call(case.get("direction") or "inbound", CALLER, case.get("purpose") or "support",
+                                   lang=lang, brain=brain)["call_id"]
+            for b in before:
+                agent.handle_turn(cid, b, None)
             res = agent.handle_turn(cid, text, None)
         finally:
             agent.force_engine(None)
@@ -113,6 +124,7 @@ def understand(text: str, lang: str, engine: str, retries: int = 3) -> dict:
             continue
         call = agent.public_call(cid)
         return {"reply": res.get("reply", ""), "intent": call.get("intent"), "slots": call.get("slots") or {},
+                "open_items": call.get("open_items") or [],
                 "action": call.get("outcome") if res.get("ended") else "continue",
                 "engine": turn.get("engine"), "model": turn.get("model"), "llm_ms": turn.get("latency_ms"),
                 "error": err or None}
@@ -128,6 +140,9 @@ def score(case: dict, out: dict) -> dict:
     for slot in SLOTS:
         if case.get(slot):
             s[f"slot_{slot}"] = slot_match(slot, case[slot], out["slots"].get(slot))
+    if case.get("expected_open"):
+        s["open_ok"] = any((o.get("owner") or "").upper() == case["expected_open"].upper() and (o.get("due") or "").strip()
+                           for o in out.get("open_items") or [])
     return s
 
 
@@ -163,12 +178,13 @@ def run_case(case: dict, args, synth_dir: str) -> dict:
     for label, text in (("heard", heard), ("ref", ref if not args.audio_only else None)):
         if not text:
             continue
-        out = understand(text, lang, args.engine)
+        out = understand(text, lang, args.engine, case=case, brain=args.brain)
         row[f"{label}_intent"], row[f"{label}_action"] = out["intent"], out["action"]
         row[f"{label}_slots"] = json.dumps(out["slots"], ensure_ascii=False)
         row[f"{label}_engine"], row[f"{label}_llm_s"] = out["engine"], (out["llm_ms"] or 0) / 1000
         row[f"{label}_model"] = out["model"] or out["engine"]
         row[f"{label}_error"], row[f"{label}_reply"] = out["error"], out["reply"]
+        row[f"{label}_open_items"] = json.dumps(out.get("open_items"), ensure_ascii=False)
         for k, v in score(case, out).items():
             row[f"{label}_{k}"] = v
         if args.pace:
@@ -191,7 +207,8 @@ def summarize(rows: list[dict]) -> dict:
         return [r[key] for r in rows if r.get(key) is not None]
 
     def acc(prefix):
-        out = {"intent_pct": pct(col(f"{prefix}_intent_ok")), "action_pct": pct(col(f"{prefix}_action_ok"))}
+        out = {"intent_pct": pct(col(f"{prefix}_intent_ok")), "action_pct": pct(col(f"{prefix}_action_ok")),
+               "open_items_pct": pct(col(f"{prefix}_open_ok"))}
         slot_hits = [r[k] for r in rows for k in r if k.startswith(f"{prefix}_slot_")]
         out["details_pct"] = pct(slot_hits)
         out["cases"] = sum(1 for r in rows if f"{prefix}_action" in r)
@@ -220,7 +237,7 @@ def markdown(summary: dict, rows: list[dict], args) -> str:
     f = lambda v, unit="": "–" if v is None else f"{v}{unit}"  # noqa: E731
     by = lambda s: ", ".join(f"{m.split('/')[-1]} {n}" for m, n in sorted(s["answered_by"].items(), key=lambda x: -x[1])) or "–"  # noqa: E731
     lines = [f"# Eko Sahayak scorecard · {datetime.now():%Y-%m-%d %H:%M}", "",
-             f"Engine: **{agent.engine_mode() if args.engine != 'rules' else 'rules'}** · cases: {summary['cases']} · "
+             f"Engine: **{args.brain or (agent.engine_mode() if args.engine != 'rules' else 'rules')}** · cases: {summary['cases']} · "
              f"with audio: {summary['with_audio']} (synthetic: {summary['synthetic_audio']})", ""]
     if summary["synthetic_audio"]:
         lines += ["> Synthetic audio is clean studio-quality speech from the Edge voice. Real CSP recordings will "
@@ -229,6 +246,7 @@ def markdown(summary: dict, rows: list[dict], args) -> str:
               f"| Issue type correct | {f(a['intent_pct'], '%')} | {f(t['intent_pct'], '%')} |",
               f"| Next action correct | {f(a['action_pct'], '%')} | {f(t['action_pct'], '%')} |",
               f"| Details correct (amount, IDs…) | {f(a['details_pct'], '%')} | {f(t['details_pct'], '%')} |",
+              f"| Open item with owner and date | {f(a['open_items_pct'], '%')} | {f(t['open_items_pct'], '%')} |",
               f"| Turns that fell back to rules | {a['fallback_turns']} | {t['fallback_turns']} |",
               f"| Answered by | {by(a)} | {by(t)} |", "",
               f"Hearing: word error rate **{f(h['wer_mean'])}**, character error rate **{f(h['cer_mean'])}**, "
@@ -272,6 +290,7 @@ def main(argv=None):
     ap.add_argument("--cases", default=os.path.join(EVALS, "cases.csv"))
     ap.add_argument("--engine", choices=["auto", "rules"], default="auto",
                     help="auto = the configured LLM (Groq), rules = the offline fallback engine")
+    ap.add_argument("--brain", choices=["groq", "claude-code", "rules"], help="the console's brain picker")
     ap.add_argument("--synthesize", action="store_true", help="make Edge-voice audio for cases with no recording")
     ap.add_argument("--audio-only", action="store_true", help="skip the correct-text comparison (halves LLM calls)")
     ap.add_argument("--no-stt", action="store_true", help="text only: skip speech-to-text")
@@ -283,6 +302,11 @@ def main(argv=None):
 
     db.reset_connection(os.environ["EKO_DB_PATH"])
     seed()
+    # Use case D: this month's scheme counts for the scorecard's CSP (same as test CSP TST01012: no slab yet)
+    me = db.q("SELECT id FROM csps WHERE phone=?", (CALLER,), one=True)
+    if me:
+        db.x("INSERT OR REPLACE INTO csp_monthly(csp_id,month,pmjdy,pmjjby,pmsby,apy,slab) VALUES(?,?,5,8,14,2,'No Slab')",
+             (me["id"], datetime.now().strftime("%Y-%m")))
     cases = load_cases(args.cases, set(args.only.split(",")) if args.only else None)
     out_dir = os.path.join(args.out, datetime.now().strftime("%Y%m%d-%H%M%S"))
     synth_dir = os.path.join(out_dir, "synthetic_audio")

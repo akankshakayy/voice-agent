@@ -44,7 +44,17 @@ DEVICES = {"scanner": "Biometric device", "device": "Biometric device", "morpho"
            "ऐप": "Eko app", "स्कैनर": "Biometric device"}
 
 FREE_TEXT_SLOTS = {"issue_detail", "error_message", "bank_name", "biller", "payment_mode", "device_or_screen",
-                   "month", "product", "txn_date"}
+                   "month", "product", "txn_date", "request_time"}
+DEBITED = ["kat gaya", "kat gaye", "kata", "debit ho gaya", "debit hua", "deduct", "cut ho gaya", "कट गया", "कट गए",
+           "डेबिट", "already debited", "has been debited", "got debited"]
+NOT_DEBITED = ["nahi kata", "nahi kate", "debit nahi", "not debited", "nahi kat", "kata nahi", "kati nahi", "kate nahi",
+               "नहीं कटा", "डेबिट नहीं", "कटा नहीं"]
+WEEKDAYS = ["somvar", "mangalvar", "budhvar", "guruvar", "shukravar", "shanivar", "ravivar", "monday", "tuesday",
+            "wednesday", "thursday", "friday", "saturday", "sunday", "सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार",
+            "शनिवार", "रविवार", "is hafte", "agle hafte", "this week", "next week", "इस हफ्ते", "अगले हफ्ते"]
+PUSHBACK = ["nahi milte", "nahi milta", "eligible nahi", "customer nahi", "customer hi nahi", "band thi", "band tha",
+            "khul nahi", "khul hi nahi", "error aa raha", "mushkil", "nahi ho payega", "time nahi", "बंद थी", "नहीं मिलते",
+            "मुश्किल"]
 
 DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
@@ -84,7 +94,8 @@ def extract_slots(text: str, asked_slot: str | None = None) -> dict:
         out["amount"] = m.group(1).replace(",", "")
 
     ids = [w for w in re.findall(r"\b[A-Za-z0-9]{8,22}\b", raw) if re.search(r"\d", w)]
-    ids = [w for w in ids if w != out.get("amount") and not re.fullmatch(r"[6-9]\d{9}", w)]
+    said_id = _has(t, ["transaction", "txn", " id", "utr", "reference", "ट्रांजैक्शन"])
+    ids = [w for w in ids if w != out.get("amount") and (said_id or not re.fullmatch(r"[6-9]\d{9}", w))]
     if ids:
         tid = ids[0].upper()
         if tid.startswith("CSP"):
@@ -131,6 +142,18 @@ def extract_slots(text: str, asked_slot: str | None = None) -> dict:
         if k in t:
             out["device_or_screen"] = v
             break
+    tm = re.search(r"\b(\d{1,2}(?::\d{2})?\s*(?:baje|बजे|am|pm|o'?clock))", t) or \
+        re.search(r"(subah|dopahar|shaam|raat|सुबह|दोपहर|शाम|रात)", t)
+    if tm and (asked_slot == "request_time" or _has(t, ["request", "withdrawal", "daala", "dala", "डाला"])):
+        out["request_time"] = tm.group(1)
+    if _has(t, NOT_DEBITED):
+        out["wallet_debited"] = "no"
+    elif _has(t, DEBITED) and (asked_slot == "wallet_debited" or "wallet" in t or "वॉलेट" in t):
+        out["wallet_debited"] = "yes"
+    elif asked_slot == "wallet_debited" and _has(t, NO):
+        out["wallet_debited"] = "no"
+    elif asked_slot == "wallet_debited" and _has(t, YES):
+        out["wallet_debited"] = "yes"
     em = re.search(r"(?:error|एरर)[^a-z0-9]*(.{3,60})", t)
     if em:
         out["error_message"] = em.group(1).strip(" .,'\"")
@@ -170,6 +193,26 @@ class RulesEngine:
             return self._finish(decision, slots, t0)
 
         new_intent, new_conf = detect_intent(user_text)
+        # Outbound reminder (slab target, pending document): whatever the CSP answers is their commitment; note it
+        # as an open item and close politely. A problem of their own (a strong keyword match) is handled as usual.
+        if CATEGORIES.get(intent, {}).get("outbound_only") and not (new_intent != "unknown" and new_conf >= 0.75):
+            if _has(t, PUSHBACK) and not re.search(r"kar (dunga|dungi|denge)|कर दूँगा|कर दूंगा|kar lunga", t):
+                decision.update(intent=intent, intent_confidence=conf, action="continue",
+                                reply=i18n.t("slab_pushback" if intent == "slab_target" else "docs_pushback", lang))
+                return self._finish(decision, slots, t0)
+            when = next((w for w in WEEKDAYS if w in t), None) or \
+                (m.group(0) if (m := re.search(r"\d{1,2}\s*(?:tarikh|taarikh|तारीख)", t)) else None) or \
+                extract_slots(user_text).get("txn_date") or ""
+            slots["commitment"] = user_text.strip()[:200]
+            if when:
+                slots["commit_by"] = when
+            items = list(state.get("open_items") or [])
+            items.append({"item": f"{CATEGORIES[intent]['label'].split(' (')[0]}: {user_text.strip()[:120]}",
+                          "owner": "CSP", "due": when})
+            decision.update(intent=intent, intent_confidence=conf, action="end_call", open_items=items,
+                            reply=i18n.t("noted_commitment", lang, rm=state.get("rm_name", "").split()[0]
+                                         if state.get("rm_name") else i18n.t("rm_team", lang)))
+            return self._finish(decision, slots, t0)
         if not intent or intent in ("unknown", "general_query") or (new_conf > conf + 0.2 and new_intent != "unknown"):
             if new_intent != "unknown" or not intent:
                 intent, conf = new_intent, new_conf

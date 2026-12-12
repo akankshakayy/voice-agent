@@ -39,8 +39,11 @@ def engine_mode() -> str:
     return provider() or "rules"
 
 
-def _engine():
-    mode = engine_mode()
+def _engine(mode: str | None = None):
+    """The brain for a call: the one stored on it (picked in the console), else the default."""
+    if getattr(_local, "mode", None) == "rules":
+        mode = "rules"
+    mode = mode or engine_mode()
     if mode == "rules":
         return _rules
     if mode not in _llm:
@@ -55,6 +58,7 @@ def _call(call_id):
     if not c:
         raise KeyError(f"call {call_id} not found")
     c["slots"] = json.loads(c.get("slots_json") or "{}")
+    c["open_items"] = json.loads(c.get("open_items_json") or "[]")
     return c
 
 
@@ -85,8 +89,12 @@ def _greeting(call, csp, rm, lang):
         return i18n.t("greet_unknown", lang)
     name = csp["name"].split()[0]
     rm_name = rm["name"].split()[0] if rm else i18n.t("your_rm", lang)
-    key = "greet_outbound" if call["direction"] == "outbound" else "greet_inbound"
-    return i18n.t(key, lang, name=name, rm=rm_name)
+    if call["direction"] != "outbound":
+        return i18n.t("greet_inbound", lang, name=name, rm=rm_name)
+    from .outbound import opening
+    # Outbound: the app says why it is calling, with any figures (slab status) computed here, not by the LLM
+    return f"{i18n.t('greet_outbound', lang, name=name, rm=rm_name)} " \
+           f"{opening(call.get('purpose') or 'support', csp, lang) or i18n.t('outbound_support_q', lang)}"
 
 
 def _people(call):
@@ -118,10 +126,51 @@ def _check_testable(csp: dict | None):
 
 
 # ---------------------------------------------------------------- public API
-def start_call(direction="inbound", phone=None, purpose="support", ts=None, lang="hi", csp_id=None):
+def _speak_soon(text, lang, first_only=True):
+    from . import tts
+    try:
+        tts.prefetch(text, "en-IN" if lang == "en" else "hi-IN", first_only=first_only)
+    except Exception:
+        pass
+
+
+def _prewarm(call_id, brain):
+    """The Claude CLI brain starts its session while the greeting plays, so the caller never waits for it."""
+    eng = _engine(brain)
+    if not hasattr(eng, "prewarm"):
+        return
+
+    def run():
+        try:
+            eng.prewarm(_state(_call(call_id)))
+        except Exception:
+            pass
+    threading.Thread(target=run, daemon=True, name=f"prewarm-{call_id}").start()
+
+
+def _end_brain(call_id):
+    """The call is over: close its CLI session and write the call notes in the background."""
+    from .llm_engine import end_session
+    from . import call_notes
+    end_session(call_id)
+    call_notes.generate_later(call_id)
+
+
+def pick_brain(brain: str | None) -> str:
+    """The console's brain choice, if this server can run it; else the default."""
+    from .llm_engine import available_brains
+    ok = {b["id"] for b in available_brains()}
+    if brain and brain not in ok:
+        raise ValueError(f"The {brain} brain isn't available here (available: {', '.join(sorted(ok))})")
+    return brain or engine_mode()
+
+
+def start_call(direction="inbound", phone=None, purpose="support", ts=None, lang="hi", csp_id=None, brain=None):
     """lang: 'hi' or 'en', or 'ask' to let the caller choose at the start of the call.
-    csp_id picks the caller directly (the console's CSP list); otherwise the caller is found by phone number."""
+    csp_id picks the caller directly (the console's CSP list); otherwise the caller is found by phone number.
+    brain: 'groq', 'claude-code' or 'rules' (stored on the call as its engine); default: the server's."""
     ts = ts or db.now()
+    brain = pick_brain(brain)
     if csp_id:
         csp = db.q("SELECT * FROM csps WHERE id=?", (csp_id,), one=True)
         if not csp:
@@ -135,11 +184,15 @@ def start_call(direction="inbound", phone=None, purpose="support", ts=None, lang
     simulated = 1 if csp and csp.get("source") == "synthetic" else 0   # test CSPs: no webhook events
     call_id = db.x("""INSERT INTO calls(direction,purpose,csp_id,rm_id,caller_phone,status,started_at,engine,slots_json,lang,
                       touched_at,simulated) VALUES(?,?,?,?,?,'ongoing',?,?,'{}',?,?,?)""",
-                   (direction, purpose, csp["id"] if csp else None, rm["id"] if rm else None, phone, ts, engine_mode(),
+                   (direction, purpose, csp["id"] if csp else None, rm["id"] if rm else None, phone, ts, brain,
                     lang, time.time(), simulated))
+    if direction == "outbound" and CATEGORIES.get(purpose, {}).get("outbound_only"):
+        db.update("calls", call_id, intent=purpose, intent_confidence=0.9)   # the reason we called
     call = _call(call_id)
     reply = i18n.t("choose_lang", "hi") if lang == "ask" else _greeting(call, csp, rm, lang)
     _log_turn(call_id, "agent", reply, ts, engine="system")
+    _speak_soon(reply, lang, first_only=False)   # the whole greeting is ready before the console asks for it
+    _prewarm(call_id, brain)
     return {"call_id": call_id, "reply": reply, "ended": False, "call": public_call(call_id)}
 
 
@@ -201,7 +254,7 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
     # 4. Ask the engine. It reads the caller's words with numbers as digits and banks/modes by name
     #    ("साढ़े बारह हज़ार" -> 12500, "केनरा बैंक" -> Canara Bank); the call log keeps what was really said.
     state = _state(call)
-    eng = _engine()
+    eng = _engine(call.get("engine"))
     error = None
     heard = spoken.normalize(text)
     try:
@@ -217,11 +270,17 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
 
     db.update("calls", call_id, intent=d.get("intent"), intent_confidence=d.get("intent_confidence"),
               language=d.get("language"), sentiment=d.get("sentiment"), slots_json=d.get("slots") or {},
-              summary=d.get("summary") or call["summary"])
+              summary=d.get("summary") or call["summary"],
+              open_items_json=d.get("open_items") if d.get("open_items") is not None else call["open_items"])
     call = _call(call_id)
 
+    # What answered this turn, for the console: the call's brain, or "rules" when it fell back
+    info = {"engine": d["engine"], "model": d.get("model"), "brain": call.get("engine"), "error": error,
+            "brain_ms": d.get("latency_ms"), "fallback": bool(error)}
     if not d.get("understood", True):
-        return _misunderstood(call, ts, "Agent could not understand the issue", reply=d.get("reply"))
+        res = _misunderstood(call, ts, "Agent could not understand the issue", reply=d.get("reply"))
+        res["turn"] = info
+        return res
     db.update("calls", call_id, misunderstood_streak=0)
 
     action = d.get("action", "continue")
@@ -245,9 +304,12 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
         d["reply"] = i18n.t("max_turns", lang)
 
     if action == "continue":
+        _speak_soon(d["reply"], call.get("lang"))
         _log_turn(call_id, "agent", d["reply"], ts, engine=d["engine"])
-        return {"call_id": call_id, "reply": d["reply"], "ended": False, "call": public_call(call_id)}
-    return _finish(call, ts, action, d.get("reply", ""), d)
+        return {"call_id": call_id, "reply": d["reply"], "ended": False, "call": public_call(call_id), "turn": info}
+    res = _finish(call, ts, action, d.get("reply", ""), d)
+    res["turn"] = info
+    return res
 
 
 def hangup(call_id, ts=None):
@@ -256,13 +318,15 @@ def hangup(call_id, ts=None):
     call = _call(call_id)
     if call["status"] != "ongoing":
         return public_call(call_id)
-    if call["intent"] and call["intent"] not in ("unknown",) and \
-            not CATEGORIES.get(call["intent"], {}).get("self_serve"):
+    cfg = CATEGORIES.get(call["intent"], {})
+    if call["intent"] and call["intent"] not in ("unknown",) and not cfg.get("self_serve") and \
+            not cfg.get("outbound_only"):
         _finish(call, ts, "escalate", "", {"escalation_reason": "Call dropped before ticket was confirmed"},
                 outcome="dropped")
     else:
         db.update("calls", call_id, status="ended", outcome="dropped", ended_at=ts,
                   duration_sec=round(ts - call["started_at"], 1))
+        _end_brain(call_id)
         integrations.call_ended(call_id)
     return public_call(call_id)
 
@@ -324,7 +388,16 @@ def _finish(call, ts, action, reply, d, outcome=None):
               duration_sec=round(ts - call["started_at"], 1), ticket_id=ticket["id"] if ticket else None,
               escalation_reason=d.get("escalation_reason"), sentiment=d.get("sentiment") or call.get("sentiment"))
     if ticket:
+        # The ticket is always an open item, owned by the RM team, with its SLA
+        sla = 4 if ticket["escalated"] else CATEGORIES.get(ticket["category"], {}).get("sla_hours", 24)
+        # The ticket stands for the RM team's work on this issue: it replaces the agent's own RM-owned items
+        items = [o for o in (_call(call["id"])["open_items"] or [])
+                 if ticket["ticket_no"] not in o.get("item", "") and (o.get("owner") or "").upper() != "RM"]
+        items.append({"item": f"Ticket {ticket['ticket_no']}: {ticket['summary'][:120]}", "owner": "RM",
+                      "due": f"within {sla} h"})
+        db.update("calls", call["id"], open_items_json=items)
         integrations.ticket_created(ticket["id"])
+    _end_brain(call["id"])
     integrations.call_ended(call["id"])
     return {"call_id": call["id"], "reply": reply, "ended": True, "outcome": outcome, "ticket": ticket,
             "call": public_call(call["id"])}
@@ -434,4 +507,7 @@ def public_call(call_id):
                 FROM calls c LEFT JOIN csps s ON s.id=c.csp_id LEFT JOIN rms r ON r.id=c.rm_id
                 LEFT JOIN tickets t ON t.id=c.ticket_id WHERE c.id=?""", (call_id,), one=True)
     c["slots"] = {k: v for k, v in json.loads(c.pop("slots_json") or "{}").items() if not k.startswith("_")}
+    c["open_items"] = json.loads(c.pop("open_items_json", None) or "[]")
+    c["notes"] = json.loads(c.pop("notes_json", None) or "null")
+    c["has_recording"] = bool(c.pop("recording_path", None))
     return c

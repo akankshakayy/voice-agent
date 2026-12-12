@@ -4,6 +4,8 @@ aeps_issue:
   - "customer blaming CSP for stuck money": ask What is the transaction ID, amount and date?; then Which bank is the customer's account with?. Then Explain the money is held in the customer's own bank, so the branch must resolve it. Advise a branch complaint. Raise a ticket so the RM can follow up. Avoid: Agreeing the CSP is at fault.
 wallet_topup:
   - "wallet top-up not credited": ask How much did you load, and at what time?; then What payment mode and UTR or reference do you have?; then Have you checked the group for an update on this?. Then If the group shows a known ongoing issue, say a fix will be posted there. Still raise a ticket with the top-up details. Avoid: Guessing the current wallet balance.
+wallet_withdrawal:
+  - "wallet withdrawal not reached bank": ask Has the amount already been debited from your wallet?; then What time did you place the withdrawal request?; then How much was the withdrawal?. Then Ask if they checked the group for outage updates. Raise a ticket with amount, request time and debit status. Say the RM team will update. Avoid: Promising the money will arrive today or by a set time.
 kyc_onboarding:
   - "new CSP centre enquiry": ask Which location do you want to open the centre in?. Then Raise a ticket for the RM to share the contact who explains location availability and the onboarding process. Avoid: Confirming a location is available.
   - "pending ID creation": ask Which ID did you request, and where did you send it?. Then Read out any existing ticket. Otherwise raise one. Say the responsible person will call them to connect.
@@ -16,7 +18,6 @@ app_device:
 ticket_status:
   - "follow-up on pending request": ask Which request are you following up on?; then Did you send it on WhatsApp, email or the group?. Then Read out their existing tickets. If none matches, raise a ticket with the details. Escalate if the CSP says it is urgent and long pending. Avoid: Promising when it will be done.
 general_query:
-  - "wallet withdrawal not reached bank": ask Has the amount already been debited from your wallet?; then What time did you place the withdrawal request?; then How much was the withdrawal?. Then Ask if they checked the group for outage updates. Raise a ticket with amount, request time and debit status. Say the RM team will update. Avoid: Promising the money will arrive today or by a set time.
   - "settlement going to wrong bank account": ask Which account is the money going to now?; then Which account should it go to?. Then Raise a ticket for the RM to update the settlement account. Ask the CSP to WhatsApp the correct account details to the RM.
   - "withdrawal limit change request": ask What limit change do you need?; then By what time do you need it?; then Where did you send the request first?. Then Raise a ticket with the request and the time needed. Advise sending such requests directly to the RM, as group messages get missed. Avoid: Promising it will be applied by their deadline.
   - "which tablet is supported": ask Which tablet model or processor are you considering?. Then Explain the tablet-based system needs a tablet. Raise a ticket for the RM to confirm supported specs and call back before they buy. Avoid: Confirming a market tablet will work.

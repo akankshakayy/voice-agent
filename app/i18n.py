@@ -18,16 +18,32 @@ PHRASES = {
               "For English, please say 'English'.",
     },
     "greet_unknown": {
-        "hi": "नमस्ते, मैं Eko सहायक हूँ, Eko की virtual assistant। कृपया अपना CSP ID बताइए, जैसे C S P 1 0 2 3 1।",
-        "en": "Hello, I am Eko Sahayak, Eko's virtual assistant. Please tell me your CSP ID, for example C S P 1 0 2 3 1.",
+        "hi": "नमस्ते, मैं Eko सहायक हूँ, Eko की AI assistant। यह call record की जा रही है। कृपया अपना CSP ID बताइए, जैसे C S P 1 0 2 3 1।",
+        "en": "Hello, I am Eko Sahayak, Eko's AI assistant. This call is being recorded. Please tell me your CSP ID, for example C S P 1 0 2 3 1.",
     },
     "greet_inbound": {
-        "hi": "नमस्ते {name} जी, मैं Eko सहायक हूँ, {rm} जी की virtual assistant। बताइए, आज मैं आपकी क्या मदद कर सकती हूँ?",
-        "en": "Hello {name} ji, I am Eko Sahayak, {rm}'s virtual assistant. How can I help you today?",
+        "hi": "नमस्ते {name} जी, मैं Eko सहायक हूँ, Eko की AI assistant, {rm} जी की तरफ़ से। यह call record की जा रही है। बताइए, आज मैं आपकी क्या मदद कर सकती हूँ?",
+        "en": "Hello {name} ji, I am Eko Sahayak, Eko's AI assistant, on behalf of {rm}. This call is being recorded. How can I help you today?",
     },
     "greet_outbound": {
-        "hi": "नमस्ते {name} जी, मैं Eko सहायक, {rm} जी की तरफ़ से बोल रही हूँ। क्या आपको Eko की किसी service में कोई दिक्कत आ रही है?",
-        "en": "Hello {name} ji, this is Eko Sahayak calling on behalf of {rm}. Are you facing any problem with an Eko service?",
+        "hi": "नमस्ते {name} जी, मैं Eko सहायक, Eko की AI assistant, {rm} जी की तरफ़ से बोल रही हूँ। यह call record की जा रही है।",
+        "en": "Hello {name} ji, this is Eko Sahayak, Eko's AI assistant, calling on behalf of {rm}. This call is being recorded.",
+    },
+    "outbound_support_q": {
+        "hi": "क्या आपको Eko की किसी service में कोई दिक्कत आ रही है?",
+        "en": "Are you facing any problem with an Eko service?",
+    },
+    "slab_pushback": {
+        "hi": "समझ सकती हूँ जी। जो scheme आसान हो, जैसे PMSBY या APY, उससे शुरू कर सकते हैं। आप कितने और किस तारीख तक कर पाएँगे?",
+        "en": "I understand. You could start with the easier schemes, like PMSBY or APY. How many can you do, and by which date?",
+    },
+    "docs_pushback": {
+        "hi": "समझ सकती हूँ जी। बताइए, यह document आप किस तारीख तक भेज पाएँगे?",
+        "en": "I understand. By which date will you be able to send the document?",
+    },
+    "noted_commitment": {
+        "hi": "ठीक है जी, मैंने नोट कर लिया है और {rm} जी को बता दूँगी। धन्यवाद!",
+        "en": "Thank you, I have noted that and will let {rm} know. Thank you!",
     },
     "your_rm": {"hi": "आपके RM", "en": "your RM"},
     "rm_team": {"hi": "RM", "en": "the RM"},
@@ -111,6 +127,8 @@ SLOT_QUESTIONS = {
         "device_or_screen": "समस्या app में है या biometric device में?",
         "error_message": "Screen पर कोई error message आ रहा है? क्या लिखा है?",
         "biller": "किस biller या operator का payment था?",
+        "request_time": "Withdrawal की request किस समय डाली थी?",
+        "wallet_debited": "क्या amount आपके wallet से debit हो गया है?",
     },
     "en": {
         "txn_id": "Please tell me the transaction ID.",
@@ -125,6 +143,8 @@ SLOT_QUESTIONS = {
         "device_or_screen": "Is the problem in the app or the biometric device?",
         "error_message": "Is any error message showing on the screen? What does it say?",
         "biller": "Which biller or operator was the payment for?",
+        "request_time": "At what time did you place the withdrawal request?",
+        "wallet_debited": "Has the amount already been debited from your wallet?",
     },
 }
 
@@ -133,6 +153,7 @@ SPOKEN = {
     "dmt_failed": {"hi": "money transfer", "en": "money transfer"},
     "aeps_issue": {"hi": "AePS", "en": "AePS"},
     "wallet_topup": {"hi": "wallet load", "en": "wallet load"},
+    "wallet_withdrawal": {"hi": "wallet withdrawal", "en": "wallet withdrawal"},
     "commission": {"hi": "commission", "en": "commission"},
     "kyc_onboarding": {"hi": "KYC", "en": "KYC"},
     "app_device": {"hi": "app या device", "en": "app or device"},
@@ -141,6 +162,8 @@ SPOKEN = {
     "fraud_report": {"hi": "fraud", "en": "fraud"},
     "ticket_status": {"hi": "complaint status", "en": "complaint status"},
     "general_query": {"hi": "general", "en": "general"},
+    "slab_target": {"hi": "slab target", "en": "slab target"},
+    "pending_documents": {"hi": "pending document", "en": "pending document"},
 }
 
 

@@ -2,7 +2,12 @@
 import pytest
 import tempfile
 import os
-from app import db, telemetry
+
+# Tests stay offline: no background voice synthesis, no LLM-written call notes
+os.environ.setdefault("TTS_PREFETCH", "0")
+os.environ.setdefault("CALL_NOTES_LLM", "0")
+
+from app import db, telemetry  # noqa: E402
 
 pytest_plugins = ("pytest_asyncio",)
 

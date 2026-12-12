@@ -169,7 +169,7 @@ def test_claude_failure_falls_back_to_rules(monkeypatch):
 
         def decide(self, *a):
             raise TimeoutError("simulated outage")
-    monkeypatch.setattr(agent, "_engine", lambda: Boom())
+    monkeypatch.setattr(agent, "_engine", lambda *_: Boom())
     r = agent.start_call("inbound", "9000000101")
     r = agent.handle_turn(r["call_id"], "Mera DMT transfer fail ho gaya", .9)
     assert not r["ended"] and "transaction ID" in r["reply"]
@@ -572,7 +572,7 @@ def test_fraud_always_escalates_even_if_engine_wants_to_continue(monkeypatch):
         def decide(self, state, text):
             return {"engine": "groq", "reply": "Kab hua yeh?", "understood": True, "intent": "fraud_report",
                     "intent_confidence": 0.95, "slots": {}, "action": "continue", "sentiment": "neutral"}
-    monkeypatch.setattr(agent, "_engine", lambda: AsksMore())
+    monkeypatch.setattr(agent, "_engine", lambda *_: AsksMore())
     cid = agent.start_call("inbound", "9000000101", lang="hi")["call_id"]
     r = agent.handle_turn(cid, "Kisi ne mere account se paise nikal liye, fraud hai", .9)
     assert r["ended"] and r["outcome"] == "escalated" and "OTP" in r["reply"]
@@ -623,7 +623,7 @@ def test_angry_caller_escalates_even_without_keywords(monkeypatch):
             return {"engine": "groq", "reply": "Aapka gussa samajhti hoon, kaunsi service?", "understood": True,
                     "intent": "unknown", "intent_confidence": 0.3, "slots": {}, "action": "continue",
                     "sentiment": "angry"}
-    monkeypatch.setattr(agent, "_engine", lambda: HearsAnger())
+    monkeypatch.setattr(agent, "_engine", lambda *_: HearsAnger())
     cid = agent.start_call("inbound", "9000000101", lang="en")["call_id"]
     r = agent.handle_turn(cid, "Teen din se paisa atka hai, bakwa service hai", .9)   # misheard keyword
     assert r["ended"] and r["outcome"] == "escalated" and "sorry" in r["reply"]

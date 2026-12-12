@@ -60,6 +60,11 @@ async def lifespan(_app):
         log.exception("Seeding reference data failed")
 
     try:
+        tts.warm_common()   # the fixed phrases are spoken without waiting for the voice service
+    except Exception:
+        log.exception("Warming the voice cache failed")
+
+    try:
         integrations.sync_env_key()
     except Exception:
         log.exception("Syncing the analysis API key failed")
@@ -679,9 +684,10 @@ async def bulk_load_employees_endpoint(file: UploadFile = File(...), actor=Depen
 # ------------------------------------------------------------------ reference data
 @app.get("/api/config", dependencies=[Depends(allow("admin", "ops", "rm"))])
 def config():
-    from .llm_engine import label_for, model_for
+    from .llm_engine import label_for, model_for, available_brains
     mode = agent.engine_mode()
     return {"engine": mode, "engine_label": label_for(mode), "model": model_for(mode), "stt": stt.available(),
+            "brains": available_brains(),
             "thresholds": {"stt_confidence_min": STT_CONFIDENCE_MIN, "intent_confidence_min": INTENT_CONFIDENCE_MIN,
                            "max_misunderstood": MAX_MISUNDERSTOOD},
             "categories": {k: {"label": v["label"], "priority": v["priority"], "slots": v["slots"]}
@@ -778,6 +784,7 @@ class StartCall(BaseModel):
     purpose: str = "support"
     lang: str = "hi"   # hi | en | ask (agent asks the caller to pick)
     csp_id: int | None = None   # the caller picked from the console's CSP list
+    brain: str | None = None    # groq | claude-code | rules (the console's brain picker); default: the server's
 
 
 class Turn(BaseModel):
@@ -788,7 +795,8 @@ class Turn(BaseModel):
 @app.post("/api/calls", dependencies=[Depends(allow(*STAFF))])
 def start_call(body: StartCall):
     try:
-        return agent.start_call(body.direction, body.phone, body.purpose, lang=body.lang, csp_id=body.csp_id)
+        return agent.start_call(body.direction, body.phone, body.purpose, lang=body.lang, csp_id=body.csp_id,
+                                brain=body.brain)
     except agent.RealCspBlocked as e:
         raise HTTPException(403, str(e))
     except ValueError as e:
@@ -811,6 +819,81 @@ def hangup(call_id: int):
         raise HTTPException(404, "call not found")
 
 
+# ---- call console demo: the full two-sided recording and the call notes (app/call_notes.py)
+CALL_AUDIO_MAX = 60 * 1024 * 1024
+
+
+def _call_audio_dir() -> str:
+    from .call_notes import audio_dir
+    return audio_dir()
+
+
+def _own_call(request: Request, call_id: int) -> dict:
+    c = db.q("SELECT id, rm_id, recording_path FROM calls WHERE id=?", (call_id,), one=True)
+    if not c:
+        raise HTTPException(404, "call not found")
+    check_rm_owns(request, c["rm_id"], "call")
+    return c
+
+
+@app.post("/api/calls/{call_id}/recording", dependencies=[Depends(allow(*STAFF))])
+async def upload_call_recording(call_id: int, request: Request, audio: UploadFile = File(...)):
+    """The console records both sides (mic + the agent's voice) and uploads one file at hang-up."""
+    c = _own_call(request, call_id)
+    data = await audio.read()
+    if not data:
+        raise HTTPException(400, "empty audio")
+    if len(data) > CALL_AUDIO_MAX:
+        raise HTTPException(413, "recording too large")
+    ext = "ogg" if "ogg" in (audio.content_type or "") else "webm"
+    path = os.path.join(_call_audio_dir(), f"call-{call_id}.{ext}")
+    with open(path, "wb") as f:
+        f.write(data)
+    db.update("calls", call_id, recording_path=os.path.basename(path))
+    return {"ok": True, "bytes": len(data), "had_recording": bool(c["recording_path"])}
+
+
+@app.get("/api/calls/{call_id}/recording", dependencies=[Depends(allow("admin", "ops", "rm"))])
+def get_call_recording(call_id: int, request: Request):
+    c = _own_call(request, call_id)
+    if not c["recording_path"]:
+        raise HTTPException(404, "no recording for this call")
+    path = os.path.join(_call_audio_dir(), os.path.basename(c["recording_path"]))
+    if not os.path.exists(path):
+        raise HTTPException(404, "recording file is missing")
+    return FileResponse(path, media_type="audio/ogg" if path.endswith(".ogg") else "audio/webm")
+
+
+@app.get("/api/calls/{call_id}/notes.txt", dependencies=[Depends(allow("admin", "ops", "rm"))])
+def call_notes_text(call_id: int, request: Request):
+    _own_call(request, call_id)
+    from . import call_notes
+    return Response(call_notes.as_text(call_id), media_type="text/plain; charset=utf-8")
+
+
+@app.get("/api/calls/{call_id}/notes.docx", dependencies=[Depends(allow("admin", "ops", "rm"))])
+def call_notes_docx(call_id: int, request: Request):
+    _own_call(request, call_id)
+    from . import call_notes
+    data, ext, media = call_notes.as_word(call_id)
+    return Response(data, media_type=media,
+                    headers={"Content-Disposition": f'attachment; filename="call-{call_id}-notes.{ext}"'})
+
+
+@app.post("/api/calls/{call_id}/notes/regenerate", dependencies=[Depends(allow(*STAFF))])
+def call_notes_regenerate(call_id: int, request: Request):
+    _own_call(request, call_id)
+    from . import call_notes
+    return call_notes.generate(call_id)
+
+
+@app.post("/api/calls/{call_id}/notes/email", dependencies=[Depends(allow(*STAFF))])
+def call_notes_email(call_id: int, request: Request):
+    _own_call(request, call_id)
+    from . import call_notes
+    return call_notes.email_rm(call_id)
+
+
 @app.get("/api/calls")
 def list_calls(limit: int = Query(100)):
     """List recent calls for the harness UI (any authenticated user)."""
@@ -825,7 +908,7 @@ def get_call(call_id: int, request: Request):
     except Exception:
         raise HTTPException(404, "call not found")
     check_rm_owns(request, c["rm_id"], "call")
-    c["turns"] = db.q("SELECT role,text,ts,stt_confidence,latency_ms,engine,intent,intent_confidence,error "
+    c["turns"] = db.q("SELECT role,text,ts,stt_confidence,latency_ms,engine,intent,intent_confidence,error,model "
                       "FROM turns WHERE call_id=? ORDER BY id", (call_id,))
     return c
 
@@ -1281,6 +1364,26 @@ async def speak(body: Speak):
     return Response(audio, media_type="audio/mpeg")
 
 
+class Outbound(BaseModel):
+    csp_id: int
+    dial: str
+    purpose: str = "support"
+    brain: str | None = None
+    lang: str = "hi"
+    dry_run: bool = False
+
+
+@app.post("/api/telephony/outbound", dependencies=[Depends(allow("admin"))])
+def telephony_outbound(body: Outbound):
+    """Place an outbound phone call (off unless TELEPHONY_OUTBOUND=1; allowed numbers and test CSPs only)."""
+    try:
+        return telephony.place_outbound(body.csp_id, body.dial, body.purpose, body.brain, body.lang, body.dry_run)
+    except telephony.OutboundRefused as e:
+        raise HTTPException(403, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @app.websocket("/telephony/knowlarity/{key}")
 async def knowlarity_stream(ws: WebSocket, key: str):
     # Sign-in middleware covers HTTP only; the secret in the URL registered with Knowlarity is this socket's auth
@@ -1288,7 +1391,7 @@ async def knowlarity_stream(ws: WebSocket, key: str):
         await ws.close(code=1008)
         return
     await ws.accept()
-    await telephony.KnowlarityCall(ws).run()
+    await telephony.KnowlarityCall(ws, token=ws.query_params.get("o")).run()
 
 
 @app.post("/api/stt", dependencies=[Depends(allow(*STAFF))])

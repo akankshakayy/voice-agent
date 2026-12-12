@@ -191,6 +191,10 @@ button.secondary:hover:not(:disabled) { background: var(--panel-2); filter: none
 button.danger { background: linear-gradient(135deg, #ef5462, #d12f5c); color: #fff; box-shadow: 0 4px 12px -6px rgba(214, 53, 70, .7); }
 button.danger:hover:not(:disabled) { box-shadow: 0 8px 20px -8px rgba(214, 53, 70, .9); }
 button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+a.button { display: inline-block; padding: 8px 15px; border-radius: var(--radius-sm); font-weight: 600; text-decoration: none;
+  border: 1px solid transparent; background: var(--grad-btn); color: var(--on-accent); }
+a.button.secondary { background: var(--panel); color: var(--text); border-color: var(--border); box-shadow: var(--shadow); }
+a.button.secondary:hover { background: var(--panel-2); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
 select, input, textarea { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 11px;
   transition: border-color .15s, box-shadow .15s; }
 select:hover, input:hover, textarea:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }

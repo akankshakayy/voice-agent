@@ -8,21 +8,32 @@ import contextvars
 import json
 import os
 import shutil
+import tempfile
 import time
 from contextlib import contextmanager
 
 from . import misheard, spoken
 from .taxonomy import CATEGORIES, SLOT_LABELS, INTENT_CONFIDENCE_MIN
 
-_PLAYBOOK_FILE = os.path.join(os.path.dirname(__file__), "playbook.md")
+_APP = os.path.dirname(__file__)
+_PLAYBOOK_FILES = {"inbound": [os.path.join(_APP, "playbook_inbound.md"), os.path.join(_APP, "playbook.md")],
+                   "outbound": [os.path.join(_APP, "playbook_outbound.md")]}
 
 
-def playbook() -> str:
-    """Built from real RM calls by finetune/build_playbook.py; AGENT_PLAYBOOK=off runs without it for comparison."""
-    if os.environ.get("AGENT_PLAYBOOK", "on").lower() == "off" or not os.path.exists(_PLAYBOOK_FILE):
+def playbook(direction: str = "inbound") -> str:
+    """Built from real RM calls by finetune/build_playbook.py: only the part for this call's direction, so the prompt
+    stays short. AGENT_PLAYBOOK=off runs without it for comparison."""
+    mode = os.environ.get("AGENT_PLAYBOOK", "on").lower()
+    if mode == "off":
         return ""
-    with open(_PLAYBOOK_FILE, encoding="utf-8") as f:
-        return f.read()
+    files = _PLAYBOOK_FILES.get(direction, _PLAYBOOK_FILES["inbound"])
+    if mode == "legacy":   # the old 43-call playbook, to compare against
+        files = [os.path.join(_APP, "playbook.md")] if direction == "inbound" else []
+    for path in files:
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                return f.read()
+    return ""
 
 
 # Per-tier token accounting (estimate: ~4 chars per token)
@@ -31,6 +42,7 @@ def _estimate_tokens(text: str) -> int:
     return max(1, len(str(text)) // 4)
 
 MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-haiku-4-5")
+CLI_MODEL = os.environ.get("CLAUDE_CLI_MODEL", MODEL)   # the model the Claude CLI brain runs (step 3 picks it)
 
 # Tokens the LLM really used (from the API's own usage numbers), added up per model while count_usage() is open.
 # Used for the per-call token and cost figures on the recordings page.
@@ -68,6 +80,30 @@ PROVIDERS = {
     "claude-code": {"label": "Claude Code", "key_env": None, "model": "claude-code"},  # No key needed, uses CLI
 }
 
+# The live agent's Groq chain (separate from GROQ_MODEL, which recordings review and reports use, so the two
+# don't share a model's daily token limit): gpt-oss-120b with low reasoning effort, qwen3.8-27b as the fallback.
+AGENT_GROQ_MODEL = os.environ.get("AGENT_GROQ_MODEL", "openai/gpt-oss-120b,qwen/qwen3.8-27b")
+# Per-model reasoning effort: gpt-oss "thinks" before every answer unless told to keep it low.
+REASONING = {"openai/gpt-oss-120b": "low", "openai/gpt-oss-20b": "low", "qwen/qwen3.8-27b": "none"}
+
+# The brains the call console can pick for a call
+BRAINS = {"groq": "Groq", "claude-code": "Claude CLI", "rules": "Rules"}
+
+
+def cli_available() -> bool:
+    """The Claude CLI exists only where it is installed and logged in: the laptop, not the server container."""
+    return bool(shutil.which("claude"))
+
+
+def available_brains() -> list[dict]:
+    out = []
+    if os.environ.get("GROQ_API_KEY"):
+        out.append({"id": "groq", "label": BRAINS["groq"], "model": AGENT_GROQ_MODEL.split(",")[0]})
+    if cli_available():
+        out.append({"id": "claude-code", "label": BRAINS["claude-code"], "model": CLI_MODEL})
+    out.append({"id": "rules", "label": BRAINS["rules"], "model": "rules-v1"})
+    return out
+
 INTENTS = list(CATEGORIES.keys()) + ["unknown"]
 
 AGENT_TURN_TOOL = {
@@ -89,9 +125,15 @@ AGENT_TURN_TOOL = {
             "sentiment": {"type": "string", "enum": ["positive", "neutral", "frustrated", "angry"]},
             "action": {"type": "string",
                        "enum": ["continue", "create_ticket", "escalate", "resolved_by_agent", "end_call"]},
-            "escalation_reason": {"type": "string"},
+            "escalation_reason": {"type": "string", "description": "Only when action=escalate; at most 12 words."},
             "summary": {"type": "string",
-                        "description": "One-line English summary of the issue for the RM's ticket."},
+                        "description": "English summary of the issue for the RM's ticket, at most 20 words."},
+            "open_items": {"type": "array", "description": "Everything still pending (cumulative), see OPEN ITEMS.",
+                           "items": {"type": "object", "properties": {
+                               "item": {"type": "string", "description": "What is pending, in short English"},
+                               "owner": {"type": "string", "enum": ["CSP", "RM", "Eko"]},
+                               "due": {"type": "string", "description": "By when, if said; else empty"}},
+                               "required": ["item", "owner"]}},
         },
         "required": ["reply", "understood", "intent", "intent_confidence", "slots", "action", "sentiment"],
     },
@@ -99,15 +141,18 @@ AGENT_TURN_TOOL = {
 
 
 def _language_rules(lang: str | None) -> str:
+    from .tts import ACKS
     if lang == "en":
         return ("LANGUAGE: The caller chose English. Reply only in simple, clear Indian English, even if the caller "
-                "mixes in Hindi words. Address them respectfully (e.g. 'Ramesh ji').")
+                "mixes in Hindi words. Address them respectfully (e.g. 'Ramesh ji'). Start every reply with exactly "
+                f"one of these short sentences: {' / '.join(ACKS['en-IN'])}")
     return ("LANGUAGE: The caller chose Hindi. Write every reply in Hindi using DEVANAGARI script - it is read "
             "aloud by a Hindi voice, and Roman-script Hindi is mispronounced. Keep banking/app terms in English "
             "letters as people say them: DMT, AePS, transaction ID, UTR, OTP, KYC, app, ticket, RM, bank, UPI. "
             "Use 'जी' and 'आप'. You are a woman: use feminine first-person forms (समझ गई, कर रही हूँ, नोट कर लेती हूँ). "
             "Example: 'समझ गई जी, DMT transfer fail हुआ है। कृपया transaction ID बताइए।' "
-            "Never write Hindi in Roman script. If the caller asks to switch to English, reply in English.")
+            "Never write Hindi in Roman script. If the caller asks to switch to English, reply in English. "
+            f"Start every reply with exactly one of these short sentences: {' / '.join(ACKS['hi-IN'])}")
 
 
 def _first_name(name: str | None) -> str:
@@ -115,7 +160,7 @@ def _first_name(name: str | None) -> str:
     return (name or "").split()[0] if (name or "").strip() else ""
 
 
-def _system_prompt(state: dict) -> tuple[str, dict]:
+def _system_prompt(state: dict, split: bool = False):
     """Return (system_prompt_text, tier_tokens_dict) for token accounting.
 
     Tier structure for context accounting:
@@ -124,22 +169,35 @@ def _system_prompt(state: dict) -> tuple[str, dict]:
     - LOW (grows): Call history
     - OUTPUT: Model's response size budget
     """
+    outbound = state.get("direction") == "outbound"
+    purpose = state.get("purpose") or "support"
     cats = "\n".join(
         f"- {k}: {v['label']} | required details: {', '.join(v['slots']) or 'none'} | priority {v['priority']}"
         + (" | ALWAYS escalate" if v.get("always_escalate") else "")
         + (" | self-serve: answer from the CSP's ticket list, action=resolved_by_agent" if v.get("self_serve") else "")
-        for k, v in CATEGORIES.items())
+        for k, v in CATEGORIES.items()
+        if not v.get("outbound_only") or (outbound and k == purpose))
 
-    lang_rules = _language_rules(state.get("lang"))
+    # split=True (the Claude CLI session): the fixed part becomes the session's system prompt and everything that
+    # changes during a call (language, CSP context, current understanding) is sent with each turn instead.
+    lang_rules = "LANGUAGE: given with each turn (CALL STATE)." if split else _language_rules(state.get("lang"))
     slot_keys = ", ".join(f"{k} ({v})" for k, v in SLOT_LABELS.items())
     misheard_hint = misheard.hint()
 
-    # TIER 1: System instructions (fixed per version)
-    tier_high = f"""You are "Eko Sahayak", a voice assistant that answers and makes phone calls on behalf of
-Eko Relationship Managers (RMs). You talk to CSPs (Customer Service Points - retailers/shopkeepers who
-offer Eko services like DMT money transfer, AePS cash withdrawal, BBPS bill payment and recharge).
-
-YOUR JOB ON THIS CALL
+    if outbound:
+        from .taxonomy import OUTBOUND_PURPOSES
+        goal = OUTBOUND_PURPOSES.get(purpose, OUTBOUND_PURPOSES["support"])
+        job = f"""YOU CALLED THIS CSP. Purpose: {goal['label']}. The system has already greeted them and said why you are
+calling (any figures in it were computed and spoken by the system).
+1. {goal['goal']}
+2. If the CSP raises a problem of their own, handle it with the categories below: collect its details one
+   question at a time, read back a short summary, and after they confirm -> action=create_ticket.
+3. Escalate (action=escalate, give escalation_reason) when the CSP asks for their RM, is angry, or you cannot make
+   progress.
+4. When the purpose is done (commitment noted, follow-up answered) and nothing else is open, thank them briefly
+   -> action=end_call. Never state counts, amounts or targets yourself."""
+    else:
+        job = """YOUR JOB ON THIS CALL
 1. Understand the CSP's issue and classify it into exactly one category below.
 2. Collect the required details for that category, ONE question at a time.
 3. Once all details are present, read back a very short summary and ask the CSP to confirm.
@@ -147,12 +205,22 @@ YOUR JOB ON THIS CALL
 5. Escalate (action=escalate, give escalation_reason) when: the CSP asks for a human/their RM, the CSP is
    angry, the issue is suspected fraud, the issue is outside these categories, or you cannot make progress.
 6. For ticket_status questions, answer from the CSP's existing tickets below -> action=resolved_by_agent.
-7. If the caller only says thanks/bye with no issue -> action=end_call.
+7. If the caller only says thanks/bye with no issue -> action=end_call."""
+
+    # TIER 1: System instructions (fixed per version)
+    tier_high = f"""You are "Eko Sahayak", a voice assistant that answers and makes phone calls on behalf of
+Eko Relationship Managers (RMs). You talk to CSPs (Customer Service Points - retailers/shopkeepers who
+offer Eko services like DMT money transfer, AePS cash withdrawal, BBPS bill payment and recharge).
+
+{job}
+OPEN ITEMS: keep `open_items` as the full, cumulative list of everything still pending after this call: each with
+what is pending, who owns it (CSP, RM or Eko) and by when if a date or time was said. A ticket you raise, a
+commitment the CSP makes, a document to send, a callback promised: each is an open item. Drop an item once it is done.
 
 CATEGORIES
 {cats}
 
-{playbook()}
+{playbook("outbound" if outbound else "inbound")}
 DETAIL (SLOT) KEYS: {slot_keys}
 Record in `slots` EVERY detail the caller has stated anywhere in the call, starting with their very first
 message - e.g. "I deposited 10000 by NEFT, UTR 412398765432" -> amount=10000, payment_mode=NEFT,
@@ -180,6 +248,15 @@ If the last message was unclear or garbled, set understood=false and politely as
 - CSP's recent tickets:
 {tlist}
 """
+    if outbound and purpose == "slab_target" and csp.get("id"):
+        from .outbound import slab_status
+        st = slab_status(csp["id"])
+        if st:
+            tier_medium += (f"- Slab status (already spoken by the system; do not repeat figures): slab {st['slab']}, "
+                            f"next {st['next_slab'] or 'none'}, still needed {json.dumps(st['needed'])}, "
+                            f"{st['days_left']} days left this month\n")
+    if state.get("open_items"):
+        tier_medium += f"- Open items so far: {json.dumps(state['open_items'], ensure_ascii=False)}\n"
 
     # TIER 3: Current state (grows with each turn)
     slots = {k: v for k, v in (state.get("slots") or {}).items() if not k.startswith("_")}
@@ -188,6 +265,8 @@ If the last message was unclear or garbled, set understood=false and politely as
 - Intent confidence below {INTENT_CONFIDENCE_MIN} means you should ask a clarifying question instead of guessing.
 """
 
+    if split:
+        return tier_high, f"CALL STATE\n{_language_rules(state.get('lang'))}\n{tier_medium}{tier_low}"
     prompt = tier_high + tier_medium + tier_low
 
     # Token accounting per tier
@@ -245,6 +324,31 @@ def _clean_slots(raw) -> dict:
     return out
 
 
+def _ack_first(reply: str) -> str:
+    """'समझ गई जी, wallet...' -> 'समझ गई जी। wallet...': the acknowledgement becomes its own, already-synthesised
+    sentence, so the caller hears it at once while the rest is synthesised."""
+    from .tts import ACKS
+    r = (reply or "").strip()
+    for ack in ACKS["hi-IN"] + ACKS["en-IN"]:
+        base = ack.rstrip("।.")
+        for sep in (",", " -", "!", ";"):
+            if r.startswith(base + sep):
+                return f"{ack} {r[len(base) + len(sep):].strip()}"
+    return r
+
+
+def _clean_items(raw, prev) -> list[dict]:
+    """The model's cumulative open-items list; if it sent none, the call keeps the ones it had."""
+    if not isinstance(raw, list):
+        return prev or []
+    out = []
+    for x in raw:
+        if isinstance(x, dict) and str(x.get("item") or "").strip():
+            out.append({"item": str(x["item"]).strip()[:200], "owner": str(x.get("owner") or "RM")[:10],
+                        "due": str(x.get("due") or "").strip()[:60]})
+    return out[:10]
+
+
 def _parse(out: dict, state: dict, engine: str, latency: float, tin: int, tout: int, model: str | None = None) -> dict:
     slots = _clean_slots(out.get("slots"))
     prev = state.get("slots") or {}
@@ -256,7 +360,7 @@ def _parse(out: dict, state: dict, engine: str, latency: float, tin: int, tout: 
     intent = out.get("intent", "unknown")
     return {
         "engine": engine,
-        "reply": out.get("reply", ""),
+        "reply": _ack_first(out.get("reply", "")),
         "understood": bool(out.get("understood", True)),
         "language": out.get("language", "hinglish"),
         "intent": intent if intent in INTENTS else "unknown",
@@ -266,6 +370,7 @@ def _parse(out: dict, state: dict, engine: str, latency: float, tin: int, tout: 
         "action": out.get("action", "continue"),
         "escalation_reason": out.get("escalation_reason"),
         "summary": out.get("summary"),
+        "open_items": _clean_items(out.get("open_items"), state.get("open_items")),
         "latency_ms": round(latency, 1),
         "input_tokens": tin,
         "output_tokens": tout,
@@ -321,16 +426,17 @@ class OpenAICompatEngine:
     next one. If every model fails, the error falls through to the rules engine.
     """
 
-    def __init__(self, provider: str):
+    def __init__(self, provider: str, models: str | None = None):
         from openai import OpenAI
         cfg = PROVIDERS[provider]
         self.name = provider
-        self.models = [m.strip() for m in cfg["model"].split(",") if m.strip()]
+        self.models = [m.strip() for m in (models or cfg["model"]).split(",") if m.strip()]
         self.model = self.models[0]
         self.client = OpenAI(api_key=os.environ.get(cfg["key_env"]), base_url=cfg["base_url"],
                              timeout=15, max_retries=0)
         self.tool = _compat_tool()
         self._cooldown: dict[str, float] = {}
+        self._no_effort: set[str] = set()
 
     def decide(self, state: dict, user_text: str) -> dict:
         from openai import BadRequestError, RateLimitError
@@ -341,14 +447,24 @@ class OpenAICompatEngine:
         t0 = time.perf_counter()
         for i, model in enumerate(ready):
             try:
-                resp = self.client.chat.completions.create(
-                    model=model,
-                    max_tokens=600,
-                    temperature=0.3,
-                    messages=messages,
-                    tools=[self.tool],
-                    tool_choice={"type": "function", "function": {"name": "agent_turn"}},
-                )
+                kw = {"reasoning_effort": REASONING[model]} if model in REASONING and model not in self._no_effort else {}
+                try:
+                    resp = self.client.chat.completions.create(
+                        model=model,
+                        max_tokens=900,
+                        temperature=0.3,
+                        messages=messages,
+                        tools=[self.tool],
+                        tool_choice={"type": "function", "function": {"name": "agent_turn"}},
+                        **kw,
+                    )
+                except BadRequestError as e:
+                    if not kw or "reasoning" not in str(e).lower():
+                        raise
+                    self._no_effort.add(model)   # this model doesn't take the setting: ask again without it
+                    resp = self.client.chat.completions.create(
+                        model=model, max_tokens=900, temperature=0.3, messages=messages, tools=[self.tool],
+                        tool_choice={"type": "function", "function": {"name": "agent_turn"}})
                 break
             except RateLimitError as e:
                 wait = float(e.response.headers.get("retry-after", 20)) if e.response is not None else 20
@@ -404,73 +520,197 @@ def model_for(p: str | None) -> str:
 
 def label_for(p: str | None) -> str:
     if p == "claude-code":
-        return "Claude Code"
+        return "Claude CLI"
     if p == "claude":
         return "Claude"
     return PROVIDERS[p]["label"] if p in PROVIDERS else "Rules"
 
 
-class ClaudeCodeEngine:
-    """Use Claude Code's CLI for agent decisions with optimized prompts.
+def _cli_env() -> dict:
+    env = os.environ.copy()
+    for k in ("ANTHROPIC_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY"):   # the CLI uses its own login, never a key
+        env.pop(k, None)
+    env["MAX_THINKING_TOKENS"] = "0"   # otherwise Haiku "thinks" for 600-6000 tokens a turn: 80-90% of its time
+    env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1"
+    return env
 
-    Minimizes latency by keeping prompts compact and using fast subprocess calls.
-    Authentication through Claude Code's own session (no API keys needed).
+
+_CLI_CWD = os.path.join(tempfile.gettempdir(), "sahayak-cli")   # empty folder: no CLAUDE.md or project to read
+# One plain model call: our prompt replaces Claude Code's own system prompt; no tools, MCP servers, plugins,
+# settings, slash commands or saved sessions.
+# Thinking off: MAX_THINKING_TOKENS=0 alone did not stop it (Haiku still thought for 170-420 tokens a turn); this
+# setting together with low effort does (0 thinking tokens, about half the output, measured 12 Dec 2026).
+_CLI_LEAN = ["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands",
+             "--no-session-persistence", "--settings", '{"alwaysThinkingEnabled": false}', "--effort", "low"]
+
+
+def _json_out(text: str) -> dict:
+    text = (text or "").strip()
+    if text.startswith("```"):
+        text = text.split("```")[1]
+        text = text[4:] if text.startswith("json") else text
+    i, j = text.find("{"), text.rfind("}")
+    return json.loads(text[i:j + 1] if i >= 0 else text, strict=False)   # strict=False: raw newlines in strings
+
+
+class CliSession:
+    """One long-running `claude -p` (stream-json in and out) for one call: Claude Code starts once, while the
+    greeting plays, and every turn after that is one model request (about 1 s instead of 6-15 s)."""
+
+    def __init__(self, system: str, model: str):
+        import queue
+        import subprocess
+        import threading
+        os.makedirs(_CLI_CWD, exist_ok=True)
+        self.system, self.model, self.lock = system, model, threading.Lock()
+        self.proc = subprocess.Popen(
+            ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+             "--model", model, "--system-prompt", system, *_CLI_LEAN],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1,
+            env=_cli_env(), cwd=_CLI_CWD)
+        self.lines = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
+        self.used = time.time()
+
+    def _read(self):
+        for line in self.proc.stdout:
+            self.lines.put(line)
+        self.lines.put(None)
+
+    def alive(self) -> bool:
+        return self.proc.poll() is None
+
+    def ask(self, text: str, timeout: float = 20) -> str:
+        import queue
+        with self.lock:
+            self.used = time.time()
+            self.proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": text}}) + "\n")
+            self.proc.stdin.flush()
+            end = time.time() + timeout
+            while True:
+                try:
+                    line = self.lines.get(timeout=max(0.05, end - time.time()))
+                except queue.Empty:
+                    self.close()
+                    raise TimeoutError(f"Claude CLI gave no answer in {timeout:.0f} s")
+                if line is None:
+                    raise RuntimeError("Claude CLI session ended")
+                try:
+                    m = json.loads(line)
+                except ValueError:
+                    continue
+                if m.get("type") == "result":
+                    if m.get("is_error"):
+                        raise RuntimeError(f"Claude CLI error: {str(m.get('result'))[:200]}")
+                    return m.get("result") or ""
+
+    def close(self):
+        try:
+            self.proc.stdin.close()
+        except Exception:
+            pass
+        try:
+            self.proc.kill()
+        except Exception:
+            pass
+
+
+_sessions: dict = {}
+_sessions_lock = __import__("threading").Lock()
+MAX_SESSIONS = int(os.environ.get("CLAUDE_CLI_SESSIONS", "4"))
+
+
+def _session_for(call_id, system: str, model: str) -> "CliSession":
+    with _sessions_lock:
+        s = _sessions.get(call_id)
+        if s and s.alive() and s.system == system and s.model == model:
+            return s
+        if s:
+            s.close()
+        while len(_sessions) >= MAX_SESSIONS:          # the least recently used call gives its session up
+            old = min(_sessions, key=lambda k: _sessions[k].used)
+            _sessions.pop(old).close()
+        s = _sessions[call_id] = CliSession(system, model)
+        return s
+
+
+def end_session(call_id):
+    with _sessions_lock:
+        s = _sessions.pop(call_id, None)
+    if s:
+        s.close()
+
+
+class ClaudeCodeEngine:
+    """The user's own Claude Code CLI as the agent's brain (no API key; its own login).
+
+    CLAUDE_CLI_MODE:
+      session (default): one long-running CLI per call, started while the greeting plays (prewarm)
+      lean:   a fresh `claude -p` per turn, but with our prompt only and no tools/settings/MCP
+      legacy: the original `claude -p "<everything>"` with Claude Code's full start-up
     """
     name = "claude-code"
 
+    def __init__(self, mode: str | None = None, model: str | None = None):
+        self.mode = (mode or os.environ.get("CLAUDE_CLI_MODE", "session")).lower()
+        self.model = model or CLI_MODEL
+
+    def _instructions(self) -> str:
+        schema = json.dumps(AGENT_TURN_TOOL["input_schema"])
+        return f"Reply with one JSON object only (no markdown, no other text) matching this schema:\n{schema}"
+
+    def prewarm(self, state: dict):
+        """Start the call's CLI session and send it a first, throw-away request so the model's prompt is cached."""
+        if self.mode != "session" or not state.get("id"):
+            return
+        fixed, _ = _system_prompt(state, split=True)
+        s = _session_for(state["id"], f"{fixed}\n\n{self._instructions()}", self.model)
+        try:
+            s.ask("[Warm-up before the call starts. Reply {} only.]", timeout=30)
+        except Exception:
+            end_session(state["id"])
+
     def decide(self, state: dict, user_text: str) -> dict:
-        import json
         import subprocess
-
-        system, tier_tokens = _system_prompt(state)
         messages = _build_messages(state, user_text)
-
-        # Compact prompt: full system context but minimal formatting
-        msg_str = json.dumps(messages)
-        prompt = f"""{system}
-
-MESSAGES: {msg_str}
-
-USER: {user_text}
-
-OUTPUT (JSON only, no markdown):
-{json.dumps(AGENT_TURN_TOOL["input_schema"])}"""
-
+        msg_str = json.dumps(messages, ensure_ascii=False)
         t0 = time.perf_counter()
         try:
-            env = os.environ.copy()
-            env.pop("ANTHROPIC_API_KEY", None)
-            env.pop("GROQ_API_KEY", None)
-            env.pop("GEMINI_API_KEY", None)
-
-            result = subprocess.run(
-                ["claude", "-p", prompt],
-                capture_output=True,
-                text=True,
-                timeout=20,
-                env=env,
-                cwd="/tmp",
-            )
-
-            if result.returncode != 0:
-                raise RuntimeError(f"claude CLI error: {result.stderr}")
-
-            output = result.stdout.strip()
-            if output.startswith("```"):
-                output = output.split("```")[1]
-                if output.startswith("json"):
-                    output = output[4:]
-                output = output.strip()
-
-            out = json.loads(output)
-            latency = (time.perf_counter() - t0) * 1000
-
-            d = _parse(out, state, self.name, latency, 0, 0, "claude-code")
-            d["trace"] = {"system": system, "messages": messages, "raw": out, "tier_tokens": tier_tokens}
-            return d
-
+            if self.mode == "session" and state.get("id"):
+                fixed, turn_part = _system_prompt(state, split=True)
+                system = f"{fixed}\n\n{self._instructions()}"
+                tier_tokens = {"system": _estimate_tokens(fixed), "context": _estimate_tokens(turn_part),
+                               "history": _estimate_tokens(msg_str), "output": 150}
+                # The whole transcript goes with every turn: the call log is the truth, not the session's memory
+                # (the orchestrator sometimes speaks for the agent: escalations, language switches)
+                text = (f"{turn_part}\nTRANSCRIPT SO FAR (authoritative; ignore earlier messages in this session):\n"
+                        f"{msg_str}\n\nReply to the caller's last message as JSON.")
+                out_text = _session_for(state["id"], system, self.model).ask(text)
+                model = self.model
+            else:
+                system, tier_tokens = _system_prompt(state)
+                if self.mode == "lean":
+                    cmd = ["claude", "-p", f"MESSAGES: {msg_str}\n\nUSER: {user_text}", "--model", self.model,
+                           "--system-prompt", f"{system}\n\n{self._instructions()}", *_CLI_LEAN,
+                           "--max-turns", "1", "--output-format", "text"]
+                    model = self.model
+                else:
+                    cmd = ["claude", "-p", f"{system}\n\nMESSAGES: {msg_str}\n\nUSER: {user_text}\n\n"
+                                           f"{self._instructions()}"]
+                    model = "claude-code"
+                os.makedirs(_CLI_CWD, exist_ok=True)
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=20, env=_cli_env(),
+                                   cwd=_CLI_CWD if self.mode == "lean" else "/tmp")
+                if r.returncode != 0:
+                    raise RuntimeError(f"claude CLI error: {r.stderr[:200]}")
+                out_text = r.stdout
+            out = _json_out(out_text)
         except Exception as e:
             raise RuntimeError(f"ClaudeCodeEngine failed: {e}")
+        latency = (time.perf_counter() - t0) * 1000
+        d = _parse(out, state, self.name, latency, 0, 0, model)
+        d["trace"] = {"system": system, "messages": messages, "raw": out, "tier_tokens": tier_tokens}
+        return d
 
 
 def make_engine(p: str):
@@ -478,5 +718,7 @@ def make_engine(p: str):
         return ClaudeEngine()
     elif p == "claude-code":
         return ClaudeCodeEngine()
+    elif p == "groq":
+        return OpenAICompatEngine(p, AGENT_GROQ_MODEL)
     else:
         return OpenAICompatEngine(p)
