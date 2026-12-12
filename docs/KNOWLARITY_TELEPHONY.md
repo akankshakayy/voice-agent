@@ -1,4 +1,4 @@
-# Phone calls through Knowlarity (v1, inbound)
+# Phone calls through Knowlarity (inbound, and outbound behind a switch)
 
 CSPs call a Knowlarity number; Knowlarity streams the call audio to Sahayak over a websocket and plays back what
 Sahayak says. The agent is the same one the browser call console uses (`agent.start_call / handle_turn / hangup`),
@@ -63,11 +63,97 @@ The call itself went right (AePS issue, transaction ID, amount, date and bank ca
 24-second wait per turn is not usable on a real phone line. The Claude CLI accounts for most of it, and Edge voice
 for most of the rest. These numbers are the baseline to beat.
 
-## Still to confirm with Knowlarity
+## Outbound calls (agent calls the CSP)
 
-The protocol above comes from a third-party guide (Verloop, Aug 2025), not Knowlarity's own docs.
+Off by default. Nothing is dialled unless **all** of these hold:
 
-- Production host for `update_wss_url` (the guide shows only a staging host) and how streaming is switched on.
-- Whether outgoing audio is 16 kHz WAV, and whether `playAudio` messages queue or cut each other off.
-- How we are told the caller hung up, whether the caller can interrupt, and how long Knowlarity waits for audio.
-- The API for placing outbound calls with the stream attached.
+1. `TELEPHONY_OUTBOUND=1`
+2. the number is in `TELEPHONY_ALLOWED_CALLERS` (start with your own number only)
+3. the CSP is a test CSP (`REAL_CSP_CALLS` stays off, so real CSPs are refused)
+4. Knowlarity's outbound API is configured: `KNOWLARITY_OUTBOUND_URL`, `KNOWLARITY_OUTBOUND_BODY`, `KNOWLARITY_NUMBER`,
+   `TELEPHONY_PUBLIC_WSS` (the public `wss://` host, e.g. the laptop tunnel)
+
+How a call flows:
+
+```
+POST api/telephony/outbound {csp_id, dial, purpose, brain}     (admin only)
+  -> place_outbound(): one-time token, Knowlarity API call with stream_url = wss://HOST/telephony/knowlarity/KEY?o=TOKEN
+  -> Knowlarity rings `dial`; when answered it opens our stream with ?o=TOKEN (call_type outbound)
+  -> agent.start_call("outbound", purpose, test CSP, brain): the agent speaks first
+     greeting: "Eko सहायक, Eko की AI assistant, {RM} जी की तरफ़ से ... यह call record की जा रही है।" + why we called
+     (slab target: the app speaks the exact slab figures; the LLM never states numbers)
+  -> the same turn loop as inbound; the call ends with call notes and a recording
+```
+
+A stream with no matching token, a token for another number, or an expired token (5 min) is hung up at once.
+`KNOWLARITY_OUTBOUND_BODY` is a JSON template (`$to`, `$from_number`, `$stream_url`, `$token`); the default is a guess
+until Knowlarity answers (questions below).
+
+## Recording and call notes
+
+Every phone call is recorded server-side: the caller's audio as it arrives plus the agent's audio at the moment it
+played, mixed into one file (`call_recordings/call-<id>.ogg`, next to the database), attached to the call
+(`calls.recording_path`). At hang-up the same call notes as the console are written (summary, discussed, decided,
+open items, next steps) and shown with the recording on the call page (Ops → call).
+
+## Running from the laptop (Claude CLI brain on phone calls)
+
+The Claude CLI is only on the laptop, so phone tests with it run there, reachable through a Cloudflare quick tunnel:
+
+```bash
+# .env: KNOWLARITY_WS_KEY=<long random>, TELEPHONY_ALLOWED_CALLERS=<your number only>
+scripts/phone_tunnel.sh        # app on :8765 + tunnel; prints the wss:// URL to register with Knowlarity
+.venv/bin/python -m app.telephony register --number +91XXXXXXXXXX --url wss://<tunnel>/telephony/knowlarity/<KEY>
+```
+
+The script runs the app with `TELEPHONY_ONLY=1`: anything that comes through Cloudflare can reach only
+`/telephony/*` and `/healthz`, never the dashboards or the dev-mode admin bypass. It refuses to start if
+`REAL_CSP_CALLS` is on or no allowed number is set. cloudflared must be installed first (no Cloudflare account is
+needed for a quick tunnel). The quick-tunnel URL changes on every start: re-register it.
+
+Rehearse without Knowlarity (no phone involved):
+
+```bash
+# inbound: each file is one thing the caller says
+.venv/bin/python -m app.telephony simulate a.mp3 b.mp3 --url ws://localhost:8000/telephony/knowlarity/KEY
+# outbound slab reminder as test CSP TST01012: the agent speaks first, then each file is one caller turn
+.venv/bin/python -m app.telephony simulate yes.mp3 --outbound TST01012 --purpose slab_target --brain claude-code \
+    --url ws://localhost:8000/telephony/knowlarity/KEY
+```
+
+## What we still need from Knowlarity
+
+The protocol above comes from a third-party guide (Verloop, Aug 2025), not Knowlarity's own docs. **No real call is
+placed until Knowlarity has answered these and only the test number is allowed.**
+
+**Streaming protocol**
+1. The exact start frame: field names (`uuid`, `from`, `to`, `sample_rate`, `metadata.call_type`) and whether custom
+   query parameters on our URL (`?o=TOKEN`) are passed through unchanged, or another way to tie a stream to our call.
+2. Are the caller's audio frames always sent as binary 16-bit little-endian PCM, mono? At what rate (8 or 16 kHz),
+   and in what frame size?
+3. Production host and auth for `update_wss_url` (the guide shows only a staging host), and how voice streaming is
+   switched on for our number.
+
+**Outbound API**
+4. The endpoint, auth headers and body for placing an outbound call with our stream attached (click-to-call /
+   campaign API): which fields take the customer number, our Knowlarity number (caller ID) and the `wss://` URL.
+5. The response: the call id it returns, and whether we get callbacks for ringing / answered / busy / no answer.
+6. Can a test account place outbound calls to one whitelisted number only (our own) while we test?
+
+**Audio we send**
+7. The format `playAudio` accepts: WAV at 8 or 16 kHz? mp3? Is there a size or length limit per message?
+8. Do `playAudio` messages queue one after another, or does a new one cut off the one playing? Can we stop our audio
+   mid-play (needed for barge-in)?
+9. How long does Knowlarity wait for our audio before it treats the stream as dead?
+
+**Hang-up and barge-in events**
+10. How are we told the caller hung up: a text event (its exact name; we already end the call on events named
+    stop / hangup / disconnected / call_ended / completed), or only the websocket closing?
+11. Does `textContent: "asr_disconnect=true"` hang up the call for both directions?
+12. Barge-in: is the caller's audio still streamed to us while our audio plays, and is there an event when the
+    caller starts talking over us? (Today the agent ignores the caller while it speaks.)
+13. DTMF: are key presses sent as events?
+
+**Recording and compliance**
+14. Does Knowlarity also record the call on its side, and can we get that file? (We record both sides ourselves.)
+15. Any requirement on the "this call is recorded" announcement wording or timing (ours is in the greeting).

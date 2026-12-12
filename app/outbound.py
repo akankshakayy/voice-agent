@@ -45,22 +45,21 @@ def _list(parts: list[str], lang: str) -> str:
 
 
 def slab_sentence(st: dict, lang: str = "hi") -> str:
-    """The exact figures, spoken by the app (never by the LLM)."""
-    done = _list([f"{n} {SCHEME_NAME[k]}" for k, n in st["counts"].items()], lang)
+    """The exact figures, spoken by the app (never by the LLM). Short: where they stand and what is still needed."""
     need = _list([f"{n} {SCHEME_NAME[k]}" for k, n in st["needed"].items()], lang)
     have = st["slab"] if st["slab"] != "No Slab" else None
     if lang == "en":
-        s = f"This month you have done {done} so far, " + (f"which is {have}. " if have else "so no slab yet. ")
+        s = f"You are at {have} this month. " if have else "No slab is reached yet this month. "
         if st["next_slab"]:
-            s += f"For {st['next_slab']} you need {need} more, and {st['days_left']} days are left in the month."
+            s += f"For {st['next_slab']} you need {need} more, with {st['days_left']} days left."
         else:
-            s += "You have reached the top slab. Well done."
+            s += "That is the top slab. Well done."
         return s
-    s = f"इस महीने अभी तक आपके {done} हुए हैं, " + (f"यानी {have} बना है। " if have else "यानी अभी कोई slab नहीं बना। ")
+    s = f"इस महीने आपका {have} बना है। " if have else "इस महीने अभी कोई slab नहीं बना है। "
     if st["next_slab"]:
-        s += f"{st['next_slab']} के लिए {need} और चाहिए, और महीने में {st['days_left']} दिन बचे हैं।"
+        s += f"{st['next_slab']} के लिए {need} और चाहिए, {st['days_left']} दिन बचे हैं।"
     else:
-        s += "आप सबसे ऊपर वाले slab पर हैं, बहुत बढ़िया।"
+        s += "यह सबसे ऊपर वाला slab है, बहुत बढ़िया।"
     return s
 
 
@@ -84,10 +83,9 @@ def opening(purpose: str, csp: dict | None, lang: str) -> str:
         st = slab_status(csp["id"])
         if not st:
             return ("I am calling about this month's slab. " if en else "मैं इस महीने के slab के बारे में call कर रही हूँ। ")
-        ask = (" How many of these can you complete, and by when?" if en
-               else " आप इनमें से कितने और कब तक कर पाएँगे?") if st["next_slab"] else ""
-        return (("I am calling about this month's slab. " if en else "मैं इस महीने के slab के बारे में call कर रही हूँ। ")
-                + slab_sentence(st, lang) + ask)
+        ask = (" How many can you complete, and by when?" if en
+               else " आप कितने और कब तक कर पाएँगे?") if st["next_slab"] else ""
+        return slab_sentence(st, lang) + ask
     if purpose == "pending_documents":
         doc = pending_document(csp["id"], lang)
         if en:

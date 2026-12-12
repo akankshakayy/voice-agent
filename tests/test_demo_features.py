@@ -72,7 +72,7 @@ def test_slab_reminder_speaks_the_computed_figures_not_the_llm():
          (_csp()["id"], datetime.now().strftime("%Y-%m")))
     r = agent.start_call("outbound", purpose="slab_target", csp_id=_csp()["id"], lang="en")
     # 3 of 4 schemes for Slab-1 (8/12/20/3): the three easiest gaps are APY 1, PMJDY 3, PMJJBY 4
-    assert "For Slab-1 you need 1 APY, 3 PMJDY and 4 PMJJBY more" in r["reply"]
+    assert "No slab is reached yet this month. For Slab-1 you need 1 APY, 3 PMJDY and 4 PMJJBY more" in r["reply"]
     assert r["call"]["intent"] == "slab_target"
 
 
@@ -209,3 +209,14 @@ def test_replies_start_with_a_ready_made_acknowledgement():
     from app.tts import sentences
     assert _ack_first("समझ गई जी, wallet से कटा?") == "समझ गई जी। wallet से कटा?"
     assert sentences("समझ गई जी। क्या amount debit हुआ?") == ["समझ गई जी।", "क्या amount debit हुआ?"]
+
+
+def test_tunnel_mode_lets_cloudflare_reach_only_the_phone_stream(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    monkeypatch.setenv("TELEPHONY_ONLY", "1")
+    monkeypatch.setenv("DEV_MODE", "1")
+    c = TestClient(app, client=("127.0.0.1", 5000))
+    assert c.get("api/config", headers={"cf-ray": "abc"}).status_code == 404       # via the tunnel
+    assert c.get("healthz", headers={"cf-ray": "abc"}).status_code == 200
+    assert c.get("api/config").status_code == 200                                 # local, dev mode
