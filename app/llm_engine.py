@@ -42,7 +42,7 @@ def _estimate_tokens(text: str) -> int:
     return max(1, len(str(text)) // 4)
 
 MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-haiku-4-5")
-CLI_MODEL = os.environ.get("CLAUDE_CLI_MODEL", MODEL)   # the model the Claude CLI brain runs (step 3 picks it)
+CLI_MODEL = os.environ.get("CLAUDE_CLI_MODEL", "haiku")   # the Claude CLI brain: fastest that got A-C right (step 3)
 
 # Tokens the LLM really used (from the API's own usage numbers), added up per model while count_usage() is open.
 # Used for the per-call token and cost figures on the recordings page.
