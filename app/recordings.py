@@ -813,6 +813,11 @@ def _review_input(segs: list[dict], rm_voice: str | None = None, max_chars: int 
     return known + f"Transcript ({len(segs)} lines):\n" + "\n".join(lines)
 
 
+# Reviews run on Groq models the live agent doesn't use: Groq's daily token limits are per model and shared by
+# every key in the organization, and the review backlog used to spend the agent's whole day by morning.
+REVIEW_GROQ_MODEL = os.environ.get("REVIEW_GROQ_MODEL", "openai/gpt-oss-20b")
+
+
 def _ask(system: str, user: str, tool: dict) -> tuple[dict, str]:
     """One forced tool call on the configured LLM. Free-tier limits become RateLimited."""
     p = llm_engine.provider()
@@ -830,7 +835,8 @@ def _ask(system: str, user: str, tool: dict) -> tuple[dict, str]:
     from openai import APIStatusError, OpenAI, RateLimitError
     cfg = llm_engine.PROVIDERS[p]
     client = OpenAI(api_key=os.environ.get(cfg["key_env"]), base_url=cfg["base_url"], timeout=120, max_retries=0)
-    models = [m.strip() for m in cfg["model"].split(",") if m.strip()]
+    chain = REVIEW_GROQ_MODEL if p == "groq" else cfg["model"]
+    models = [m.strip() for m in chain.split(",") if m.strip()]
     for i, model in enumerate(models):
         last = i == len(models) - 1
         try:
@@ -1267,9 +1273,35 @@ def pause_until(when: float, why: str):
     log.warning("Recordings paused until %s: %s", datetime.fromtimestamp(when, TZ).strftime("%Y-%m-%d %H:%M"), why)
 
 
+# Test windows: RECORDINGS_PAUSE=1 stops the review backlog; "10:00-19:00" (RECORDINGS_TZ) stops it in that
+# window every day, so live test calls keep the shared Groq budget. Uploads are still stored; nothing is failed.
+PAUSE = os.environ.get("RECORDINGS_PAUSE", "").strip()
+
+
+def _window_left(spec: str, now: datetime) -> float:
+    """Seconds until the pause window ends (0 = outside it). spec 'HH:MM-HH:MM', may cross midnight."""
+    try:
+        a, b = ((int(x.split(":")[0]), int(x.split(":")[1])) for x in spec.split("-"))
+    except (ValueError, IndexError):
+        return 0.0
+    start = now.replace(hour=a[0], minute=a[1], second=0, microsecond=0)
+    end = now.replace(hour=b[0], minute=b[1], second=0, microsecond=0)
+    if end <= start:                       # crosses midnight
+        if now >= start:
+            end += timedelta(days=1)
+        elif now < end:
+            start -= timedelta(days=1)
+    return (end - now).total_seconds() if start <= now < end else 0.0
+
+
 def paused() -> float:
-    """Seconds left in a quota pause (0 = not paused)."""
-    return max(0.0, _paused["until"] - time.time())
+    """Seconds left in a quota pause or a test-window pause (0 = not paused)."""
+    left = max(0.0, _paused["until"] - time.time())
+    if PAUSE in ("1", "on", "true"):
+        return max(left, 3600.0)
+    if PAUSE:
+        left = max(left, _window_left(PAUSE, datetime.now(TZ)))
+    return left
 
 
 def processing_loop(stop: threading.Event):

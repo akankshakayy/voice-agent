@@ -18,8 +18,9 @@ from xml.sax.saxutils import escape as xml_escape
 from . import db, llm_chain, llm_engine, misheard
 
 CHUNK_CHARS = 6000          # one part of the transcript per LLM call (fits a Groq free-tier minute)
-# gpt-oss takes 8k tokens a minute on Groq's free tier; qwen only 1k output tokens a minute, too few for notes
-SUMMARY_MODELS = os.environ.get("SUMMARY_MODELS", "openai/gpt-oss-120b,openai/gpt-oss-20b")
+# gpt-oss takes 8k tokens a minute on Groq's free tier; qwen only 1k output tokens a minute, too few for notes.
+# Only gpt-oss-20b by default: gpt-oss-120b and qwen are kept for the live agent (llm_engine.AGENT_GROQ_MODEL).
+SUMMARY_MODELS = os.environ.get("SUMMARY_MODELS", "openai/gpt-oss-20b")
 # These models think before answering; turned down, the thinking doesn't eat the answer's token allowance
 EXTRA = {"openai/gpt-oss": {"reasoning_effort": "low"}, "qwen/": {"reasoning_effort": "none"}}
 SPEAKER_WORDS = {"rm": "RM", "csp": "CSP", "other": "Other person"}
