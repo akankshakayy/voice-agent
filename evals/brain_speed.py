@@ -53,7 +53,38 @@ SCRIPTS = {
         lambda c: {"use_case": c["intent"] == "ticket_status",
                    "details": any("EKO-" in (t or "") or "agreement" in (t or "").lower() or "एग्रीमेंट" in (t or "")
                                   for t in c["_agent_said"])}),
+    "D": ("TST01012", "outbound", "slab_target", [
+        "Haan madam, is hafte 3 PMJDY aur 4 PMJJBY kar dunga, shukravar tak",
+        "APY bhi ek kar dunga, 20 tarikh tak",
+        "Theek hai madam, dhanyavaad"],
+        lambda c: {"use_case": c["intent"] == "slab_target",
+                   "details": any("pmjdy" in (o.get("item") or "").lower() or "pmjjby" in (o.get("item") or "").lower()
+                                  for o in c.get("open_items") or [])}),
 }
+
+# Facts the call notes must carry, per use case (lower-case substrings; any one spelling counts)
+NOTE_FACTS = {"A": [["25000", "25,000"], ["11"], ["debit"], ["ticket", "eko-"]],
+              "B": [["482913577"], ["3000", "3,000"], ["sbi", "state bank"], ["ticket", "eko-"]],
+              "C": [["agreement"], ["whatsapp"], ["in progress", "pending", "awaiting", "waiting"]],
+              "D": [["pmjdy"], ["pmjjby"], ["friday", "shukravar"], ["apy"]]}
+
+
+def open_items_ok(case: str, c: dict) -> bool:
+    items = c.get("open_items") or []
+    if case in ("A", "B"):     # the raised ticket is the RM's open item
+        return any((o.get("owner") or "").upper() == "RM" and "EKO-" in (o.get("item") or "") for o in items) \
+            if c.get("ticket_no") else any((o.get("owner") or "").upper() == "RM" for o in items)
+    if case == "D":            # the commitment: owned by the CSP, with its date
+        return any((o.get("owner") or "").upper() == "CSP" and (o.get("due") or "").strip() for o in items)
+    return True                # C: answered from the existing ticket; nothing new is required
+
+
+def notes_facts(case: str, notes: dict | None) -> float | None:
+    if not notes:
+        return None
+    text = json.dumps(notes, ensure_ascii=False).lower()
+    facts = NOTE_FACTS[case]
+    return round(sum(any(v in text for v in alts) for alts in facts) / len(facts), 2)
 
 C_TICKET = "Agreement copy sent on WhatsApp for verification; waiting for the RM to confirm"
 
@@ -91,6 +122,7 @@ def run_call(variant: str, name: str, think_s: float = 6.0) -> dict:
     # Every run starts from the same state: earlier test runs' tickets on this CSP are closed (C's seed stays open)
     db.x("UPDATE tickets SET status='closed', closed_at=? WHERE csp_id=? AND status IN ('open','in_progress') "
          "AND summary<>?", (time.time(), csp["id"], C_TICKET))
+    db.x("UPDATE tickets SET status='in_progress' WHERE summary=?", (C_TICKET,))   # C's pending request stays pending
     brain = _brain(variant)
     r = agent.start_call(direction, purpose=purpose, lang="hi", csp_id=csp["id"], brain=brain)
     cid = r["call_id"]
@@ -116,7 +148,17 @@ def run_call(variant: str, name: str, think_s: float = 6.0) -> dict:
         agent.hangup(cid)
     c = agent.public_call(cid)
     c["_agent_said"] = said
-    out.update(check(c), intent=c["intent"], slots=c["slots"], outcome=c["outcome"])
+    out.update(check(c), intent=c["intent"], slots=c["slots"], outcome=c["outcome"], open_items=c["open_items"],
+               open_ok=open_items_ok(name, c), ticket=c.get("ticket_no"))
+    # The call notes are written in the background at call end: wait for them (they are part of the comparison)
+    t0 = time.time()
+    while time.time() - t0 < 120:
+        n = agent.public_call(cid).get("notes")
+        if n:
+            break
+        time.sleep(1)
+    out.update(notes=n, notes_facts=notes_facts(name, n), notes_ms=(n or {}).get("ms"),
+               notes_fallback=bool((n or {}).get("error")))
     return out
 
 
@@ -128,17 +170,31 @@ def summarize(rows: list[dict]) -> dict:
     for v, rs in by.items():
         ms = [t["wall_ms"] for r in rs for t in r["turns"]]
         fb = sum(t["fallback"] for r in rs for t in r["turns"])
+        nf = [r["notes_facts"] for r in rs if r.get("notes_facts") is not None]
+        nm = [r["notes_ms"] for r in rs if r.get("notes_ms")]
         out[v] = {"calls": len(rs), "turns": len(ms), "median_ms": round(statistics.median(ms)) if ms else None,
                   "worst_ms": max(ms) if ms else None, "fallbacks": fb,
                   "use_case_right": f"{sum(r['use_case'] for r in rs)}/{len(rs)}",
-                  "details_right": f"{sum(r['details'] for r in rs)}/{len(rs)}"}
+                  "details_right": f"{sum(r['details'] for r in rs)}/{len(rs)}",
+                  "open_items_right": f"{sum(r.get('open_ok', False) for r in rs)}/{len(rs)}",
+                  "notes_facts_pct": round(100 * statistics.mean(nf)) if nf else None,
+                  "notes_median_ms": round(statistics.median(nm)) if nm else None,
+                  "notes_fell_back": sum(r.get("notes_fallback", False) for r in rs)}
+        for case in sorted({r["use_case"] for r in rs}):
+            cr = [r for r in rs if r["use_case"] == case]
+            cms = [t["wall_ms"] for r in cr for t in r["turns"]]
+            out[v][f"case_{case}"] = {"use_case": f"{sum(r['use_case'] for r in cr)}/{len(cr)}",
+                                      "details": f"{sum(r['details'] for r in cr)}/{len(cr)}",
+                                      "open_items": f"{sum(r.get('open_ok', False) for r in cr)}/{len(cr)}",
+                                      "median_ms": round(statistics.median(cms)) if cms else None,
+                                      "worst_ms": max(cms) if cms else None}
     return out
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--variants", default="session:haiku")
-    ap.add_argument("--cases", default="A,B,C")
+    ap.add_argument("--cases", default="A,B,C,D")
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--interleave", action="store_true", help="alternate variants call by call (same network)")
     ap.add_argument("--out")
