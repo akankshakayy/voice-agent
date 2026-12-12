@@ -418,6 +418,8 @@ def conn(retry=True) -> sqlite3.Connection:
             _conn.execute("""UPDATE users SET role = CASE WHEN id = (SELECT MIN(id) FROM users) THEN 'admin'
                              WHEN rm_id IS NOT NULL THEN 'rm' ELSE 'ops' END""")
             _conn.commit()
+        # The call console's demo features: open items (live), call notes (at hang-up), the full two-sided recording
+        _add_columns(_conn, "calls", {"open_items_json": "TEXT", "notes_json": "TEXT", "recording_path": "TEXT"})
         _add_columns(_conn, "rms", {"email": "TEXT", "source": "TEXT"}, demo_source=True)
         _add_columns(_conn, "rms", {"voiceprint_json": "TEXT", "voiceprint_at": "REAL", "voiceprint_by": "TEXT"})
         _add_columns(_conn, "csps", {"shared_phone": "TEXT", "alt_phone": "TEXT", "email": "TEXT", "category": "TEXT",

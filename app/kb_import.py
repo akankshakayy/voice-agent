@@ -115,7 +115,7 @@ def next_slab_gap(counts: dict, slabs: list[dict]) -> dict | None:
             continue
         short = {k: max(0, s[k] - int(counts.get(k) or 0)) for k in SCHEMES}
         easiest = dict(sorted(short.items(), key=lambda kv: kv[1])[:3])
-        return {"slab": s["slab"], "incentive_rs": s["incentive_rs"],
+        return {"slab": s["slab"], "incentive_rs": s.get("incentive_rs"),
                 "needed": {k: v for k, v in easiest.items() if v > 0}}
     return None
 

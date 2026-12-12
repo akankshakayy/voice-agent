@@ -104,6 +104,16 @@
   .conf { height: 7px; background: color-mix(in srgb, var(--tone) 14%, var(--panel-2)); border-radius: 99px; overflow: hidden; margin: 8px 0 4px; }
   .conf i { display: block; height: 100%; background: linear-gradient(90deg, var(--c1), var(--c5), var(--c9)); border-radius: 99px; transition: width .5s var(--ease); }
   #statePanel dl.kv { grid-template-columns: 110px 1fr; }
+  .timing { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .timing b { color: var(--text); font-weight: 600; }
+  .timing .over { color: var(--bad); }
+  .oi { margin: 0; padding-left: 18px; font-size: 13px; } .oi li { margin-bottom: 4px; }
+  .oi .who { font-size: 11px; padding: 1px 6px; border-radius: 99px; background: var(--panel-2); margin-left: 4px; }
+  .notes h4 { margin: 10px 0 4px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .notes ul { margin: 0; padding-left: 18px; font-size: 13px; }
+  .notes .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .notes audio { width: 100%; margin-top: 8px; }
+  #latSummary { font-size: 12px; color: var(--muted); margin-left: auto; }
 </style>
 </head>
 <body>
@@ -121,10 +131,15 @@
       <div class="picker" id="picker" role="listbox" aria-label="CSPs"><div class="none">Loading…</div></div>
       <div class="picked" id="picked"></div>
       <label>Purpose</label>
-      <select id="purpose"><option value="support">Support</option><option value="follow_up">Ticket follow-up</option><option value="activation">Activation check-in</option></select>
+      <select id="purpose"><option value="support">Support</option><option value="follow_up" data-out>Ticket follow-up</option><option value="activation" data-out>Activation check-in</option><option value="slab_target" data-out>Slab target reminder</option><option value="pending_documents" data-out>Pending document reminder</option></select>
+      <label for="brain">Brain</label>
+      <select id="brain"><option value="">Loading…</option></select>
       <label>Caller's language</label>
       <select id="lang"><option value="ask">Caller chooses (agent asks: Hindi or English?)</option><option value="hi">Hindi</option><option value="en">English</option></select>
+      <label for="silence">Silence before the agent answers</label>
+      <select id="silence"><option value="600">0.6 s (fastest)</option><option value="800" selected>0.8 s</option><option value="1000">1.0 s</option><option value="1200">1.2 s (old setting)</option></select>
       <label class="toggle" style="margin-top:16px !important"><input type="checkbox" id="speak" checked> Agent speaks replies aloud</label>
+      <label class="toggle"><input type="checkbox" id="recordCall" checked> Record the call (both sides)</label>
       <label class="toggle"><input type="checkbox" id="handsfree" checked> Hands-free (listens again after the agent speaks)</label>
       <div class="row" style="margin-top:14px">
         <button id="startBtn">Start call</button>
@@ -184,13 +199,20 @@ let micStream = null, analyser = null, rec = null;  // server speech-to-text (Gr
 let callTimer = null;
 const setCallUi = on => {
   ["micBtn", "textIn", "sendBtn", "hangBtn"].forEach(id => $(id).disabled = !on);
+  ["brain", "direction", "purpose", "lang"].forEach(id => $(id).disabled = on);
   document.querySelectorAll("#quick button").forEach(b => b.disabled = !on);
 };
 const $ = id => document.getElementById(id);
 
 (async () => {
   cfg = await loadConfig();
-  $("engineInfo").innerHTML = `Brain: <b>${cfg.engine !== "rules" ? esc(cfg.engine_label) + " (" + esc(cfg.model) + ")" : "Rules fallback (no API key)"}</b>`
+  const brains = cfg.brains || [{ id: cfg.engine, label: cfg.engine_label, model: cfg.model }];
+  const saved = localStorage.getItem("brain");
+  $("brain").innerHTML = brains.map(b => `<option value="${esc(b.id)}">${esc(b.label)}${b.id !== "rules" ? " · " + esc(b.model) : ""}</option>`).join("");
+  $("brain").value = brains.some(b => b.id === saved) ? saved : (brains.some(b => b.id === cfg.engine) ? cfg.engine : brains[0].id);
+  $("brain").onchange = () => localStorage.setItem("brain", $("brain").value);
+  $("engineInfo").innerHTML = `Brains on this server: <b>${brains.map(b => esc(b.label)).join(" · ")}</b>`
+    + (brains.some(b => b.id === "claude-code") ? "" : `<br><span class="muted">Claude CLI runs only on a laptop where it is installed and logged in.</span>`)
     + `<br>Mic: <b>${cfg.stt ? "Groq Whisper (any browser)" : "browser speech recognition (Chrome / Edge)"}</b>`;
   const rms = await api("api/rms");
   $("rmPick").innerHTML = `<option value="">All RMs</option>` + rms.map(r => `<option value="${r.id}">${esc(r.name)}${r.region ? " · " + esc(r.region) : ""}</option>`).join("");
@@ -273,14 +295,16 @@ function renderState(c) {
     <div class="state-block"><h3>Intent</h3>${catChip(c.intent)}
       <div class="conf"><i style="width:${Math.round(conf * 100)}%"></i></div><span class="small muted">confidence ${Math.round(conf * 100)}%</span></div>
     <div class="state-block"><h3>Details collected</h3>${slots.length ? `<dl class="kv">${slots.map(([k, v]) => `<dt>${esc(CONFIG.slot_labels[k] || k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : '<span class="muted small">None yet</span>'}</div>
+    <div class="state-block"><h3>Open items</h3>${(c.open_items || []).length ? `<ol class="oi">${c.open_items.map(o => `<li>${esc(o.item)}<span class="who">${esc(o.owner || "")}${o.due ? " · " + esc(o.due) : ""}</span></li>`).join("")}</ol>` : '<span class="muted small">Nothing pending yet</span>'}</div>
     <div class="state-block"><h3>Signals</h3><span class="small">Turns: ${c.turn_count} · Not understood: ${c.misunderstood_total} · Sentiment: ${esc(c.sentiment || "–")} · Language: ${esc(LANG_NAME[c.lang] || c.lang || "–")}</span></div>
     <div class="state-block"><h3>Outcome</h3>${c.status === "ongoing" ? '<span class="badge b-info">In progress</span>' : badge(OUTCOME, c.outcome)}
       ${c.ticket_no ? `<div style="margin-top:8px">Ticket <b class="mono">${c.ticket_no}</b> ${badge(STATUS, c.ticket_status)}</div>` : ""}
       ${c.escalation_reason ? `<div class="small muted" style="margin-top:6px">${esc(c.escalation_reason)}</div>` : ""}</div>`;
 }
 
-let audioEl = null;
+let audioEl = null, speakGen = 0;
 function stopSpeaking() {
+  speakGen++;                                   // cancels a sentence queue that is still playing
   if (audioEl) { audioEl.pause(); audioEl.onended?.(); audioEl = null; }
   window.speechSynthesis?.cancel();
 }
@@ -298,60 +322,192 @@ function browserSpeak(text) {
   });
 }
 
-// Neural voice from the server (the api/tts endpoint); falls back to the browser's own voice if that fails.
+// ---------------------------------------------------------------- one audio graph for the whole call
+// The mic and the agent's voice both go into recDest, which one MediaRecorder records: the full conversation.
+let actx = null, recDest = null, callRec = null, recChunks = [], micSrc = null;
+function audioCtx() {
+  if (!actx) { actx = new AudioContext(); recDest = actx.createMediaStreamDestination(); }
+  if (actx.state === "suspended") actx.resume();
+  return actx;
+}
+function startRecording() {
+  if (!$("recordCall").checked || !window.MediaRecorder) return;
+  audioCtx();
+  if (micStream && !micSrc) { micSrc = actx.createMediaStreamSource(micStream); micSrc.connect(recDest); }
+  recChunks = [];
+  const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+  callRec = new MediaRecorder(recDest.stream, mime ? { mimeType: mime } : undefined);
+  callRec.ondataavailable = e => e.data.size && recChunks.push(e.data);
+  callRec.start(1000);
+}
+function stopRecording(id) {
+  if (!callRec || callRec.state === "inactive") return Promise.resolve(null);
+  return new Promise(res => {
+    callRec.onstop = async () => {
+      const blob = new Blob(recChunks, { type: callRec.mimeType || "audio/webm" });
+      callRec = null;
+      if (!blob.size) return res(null);
+      const fd = new FormData();
+      fd.append("audio", blob, blob.type.includes("ogg") ? "call.ogg" : "call.webm");
+      try { const r = await fetch(`api/calls/${id}/recording`, { method: "POST", body: fd }); res(r.ok ? blob : null); }
+      catch (e) { res(null); }
+    };
+    callRec.stop();
+  });
+}
+
+// Split like the server (app/tts.py sentences) so the first sentence's audio is the one the server prefetched
+function sentences(text) {
+  const parts = (text || "").trim().split(/(?<=[।?!.])\s+/).map(x => x.trim()).filter(Boolean), out = [];
+  for (const x of parts) { if (out.length && out[out.length - 1].length < 6) out[out.length - 1] += " " + x; else out.push(x); }
+  return out;
+}
+const ttsFetch = text => fetch("api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, lang: ttsLang() }) })
+  .then(r => { if (!r.ok) throw new Error("tts " + r.status); return r.blob(); });
+
+// Neural voice from the server, one sentence at a time: the first plays as soon as it is ready while the rest are
+// fetched. Returns ms from the call to the first sound (the "voice" stage). Falls back to the browser's own voice.
 async function speak(text) {
-  if (!$("speak").checked || !text) return;
+  if (!$("speak").checked || !text) return null;
   stopSpeaking();
+  const gen = speakGen, t0 = performance.now();
+  let firstMs = null;
   document.body.classList.add("agent-speaking");
   try {
-    const r = await fetch("api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, lang: ttsLang() }) });
-    if (!r.ok) throw new Error("tts " + r.status);
-    const url = URL.createObjectURL(await r.blob());
-    await new Promise(res => {
-      const a = audioEl = new Audio(url);
-      a.onended = a.onerror = () => { URL.revokeObjectURL(url); res(); };
-      a.play().catch(res);
-    });
+    const parts = sentences(text);
+    const blobs = parts.map(ttsFetch);
+    for (let i = 0; i < parts.length; i++) {
+      const blob = await blobs[i];
+      if (gen !== speakGen) break;
+      const url = URL.createObjectURL(blob);
+      await new Promise(res => {
+        const a = audioEl = new Audio(url);
+        if (actx) { const src = actx.createMediaElementSource(a); src.connect(actx.destination); if (recDest) src.connect(recDest); }
+        a.onplaying = () => { if (firstMs == null) firstMs = performance.now() - t0; };
+        a.onended = a.onerror = () => { URL.revokeObjectURL(url); res(); };
+        a.play().catch(res);
+      });
+    }
   } catch (e) {
     console.warn("Server TTS failed, using browser voice:", e);
+    if (firstMs == null) firstMs = performance.now() - t0;
     await browserSpeak(text);
   } finally {
     document.body.classList.remove("agent-speaking");
   }
+  return firstMs;
 }
 
-async function agentSays(res) {
+// ---------------------------------------------------------------- per-turn timing (caller stops -> agent speaks)
+const LAT = [];
+const sec = ms => ms == null ? "–" : (ms / 1000).toFixed(1) + " s";
+function showTiming(bubble, t) {
+  const total = (t.silence || 0) + (t.stt || 0) + (t.turn || 0) + (t.voice || 0);
+  if (t.voice != null) LAT.push(total);
+  const parts = [t.silence != null ? `silence <b>${sec(t.silence)}</b>` : null, t.stt != null ? `STT <b>${sec(t.stt)}</b>` : null,
+    `brain <b>${sec(t.brain)}</b>` + (t.turn != null && t.brain != null ? ` <span title="server and network around the brain">(+${sec(Math.max(0, t.turn - t.brain))})</span>` : ""),
+    t.voice != null ? `voice <b>${sec(t.voice)}</b>` : null].filter(Boolean);
+  bubble?.insertAdjacentHTML("beforeend", `<div class="timing">⏱ ${parts.join(" · ")} = <b class="${total > 3000 ? "over" : ""}">${sec(total)}</b> from ${t.silence != null ? "caller stopping" : "send"} to agent speaking</div>`);
+  if (LAT.length) {
+    const v = [...LAT].sort((a, b) => a - b), med = v[Math.floor((v.length - 1) / 2)];
+    const el = $("latSummary"); if (el) el.textContent = `median ${sec(med)} · worst ${sec(v[v.length - 1])} · ${v.length} turns`;
+  }
+}
+
+async function agentSays(res, timing = null) {
   if (res.call?.lang) callLang = res.call.lang;
   addBubble("agent", res.reply);
+  const bubble = [...document.querySelectorAll(".bubble.agent")].pop();
+  const tu = res.turn;
+  if (tu && bubble) {
+    const who = tu.fallback ? `<span class="badge b-warn" title="${esc(tu.error || "")}">fell back to Rules</span>`
+      : `${esc(BRAIN[tu.engine] || tu.engine)}${tu.model && tu.model !== "rules-v1" && tu.model !== tu.engine ? " " + esc(tu.model) : ""}`;
+    bubble.insertAdjacentHTML("beforeend", `<div class="meta">${who}</div>`);
+  }
   renderState(res.call);
   if (res.ended) endUi(res.call);
-  await speak(res.reply);
+  const voice = await speak(res.reply);
+  if (timing) showTiming(bubble, { ...timing, brain: tu?.brain_ms, voice });
   if (!res.ended && $("handsfree").checked && (recog || micStream)) listen();
 }
+const BRAIN = { groq: "Groq", "claude-code": "Claude CLI", rules: "Rules", gemini: "Gemini", claude: "Claude API" };
 
-function endUi(c) {
-  $("callStatus").innerHTML = `<span>Call ended</span> ${badge(OUTCOME, c.outcome)}<span class="timer">${fmtDur(c.duration_sec)}</span>`;
+async function endUi(c) {
+  $("callStatus").innerHTML = `<span>Call ended</span> ${badge(OUTCOME, c.outcome)}<span class="timer">${fmtDur(c.duration_sec)}</span><span id="latSummary"></span>`;
   clearInterval(callTimer);
+  const id = callId;
   callId = null; stopListen();
   setCallUi(false);
   $("startBtn").disabled = !PICK.label;
+  // Let the goodbye finish playing into the recording, then upload it and wait for the notes
+  const wait = () => new Promise(r => { const t = setInterval(() => { if (!document.body.classList.contains("agent-speaking")) { clearInterval(t); r(); } }, 200); setTimeout(() => { clearInterval(t); r(); }, 15000); });
+  await wait();
+  await stopRecording(id);
+  showNotes(id);
 }
+
+// ---------------------------------------------------------------- call notes, shown when the call ends
+async function showNotes(id, tries = 0) {
+  let c;
+  try { c = await api(`api/calls/${id}`); } catch (e) { return; }
+  let box = $("notesBox");
+  if (!box) { $("statePanel").insertAdjacentHTML("beforeend", `<div class="state-block notes" id="notesBox"></div>`); box = $("notesBox"); }
+  if (!c.notes) {
+    box.innerHTML = `<h3>Call notes</h3><span class="muted small">Writing the notes…</span>`;
+    if (tries < 40) setTimeout(() => showNotes(id, tries + 1), 1500);
+    return;
+  }
+  box.innerHTML = notesHtml(c);
+}
+function notesHtml(c) {
+  const n = c.notes, li = rows => rows?.length ? `<ul>${rows.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : `<span class="muted small">None</span>`;
+  const who = r => [r.owner, r.due || r.when].filter(Boolean).map(esc).join(" · ");
+  return `<h3>Call notes</h3><div class="small">${esc(n.summary || "")}</div>
+    <h4>Discussed</h4>${li(n.discussed)}<h4>Decided</h4>${li(n.decided)}
+    <h4>Open items</h4>${n.open_items?.length ? `<ul>${n.open_items.map(o => `<li>${esc(o.item)} <span class="muted">(${who(o)})</span></li>`).join("")}</ul>` : `<span class="muted small">None</span>`}
+    <h4>Next steps</h4>${n.next_steps?.length ? `<ul>${n.next_steps.map(o => `<li>${esc(o.step)} <span class="muted">(${who(o)})</span></li>`).join("")}</ul>` : `<span class="muted small">None</span>`}
+    ${c.has_recording ? `<h4>Recording</h4><audio controls preload="none" src="api/calls/${c.id}/recording"></audio>` : ""}
+    <div class="row"><button class="secondary" onclick="copyNotes(${c.id})">Copy for WhatsApp</button>
+      <a class="button secondary" href="api/calls/${c.id}/notes.docx">Download Word</a>
+      <button class="secondary" onclick="emailNotes(${c.id})">Email the RM</button></div>
+    <div class="small muted" style="margin-top:6px">Notes by ${esc(BRAIN[n.brain] || n.brain)} ${esc(n.model || "")} in ${sec(n.ms)}${n.error ? ` · LLM failed, built from the call record` : ""}</div>`;
+}
+async function copyNotes(id) {
+  const t = await (await fetch(`api/calls/${id}/notes.txt`)).text();
+  try { await navigator.clipboard.writeText(t); toast("Notes copied: paste them into WhatsApp"); } catch (e) { prompt("Copy the notes:", t); }
+}
+async function emailNotes(id) {
+  const r = await api(`api/calls/${id}/notes/email`, { method: "POST" });
+  toast(r.sent ? `Sent to ${r.to}` : r.reason || "Couldn't send");
+}
+
+$("direction").onchange = () => {
+  const out = $("direction").value === "outbound";
+  [...$("purpose").options].forEach(o => o.hidden = o.hasAttribute("data-out") && !out);
+  if ($("purpose").selectedOptions[0]?.hidden) $("purpose").value = "support";
+};
+$("direction").onchange();
 
 $("startBtn").onclick = async () => {
   $("transcript").innerHTML = "";
+  LAT.length = 0;
+  audioCtx();                      // created inside the click, so the browser lets it play
   let res;
   try {
-    res = await api("api/calls", { method: "POST", body: { direction: $("direction").value, purpose: $("purpose").value, lang: $("lang").value,
+    res = await api("api/calls", { method: "POST", body: { direction: $("direction").value, purpose: $("purpose").value, lang: $("lang").value, brain: $("brain").value,
       ...(PICK.unknown ? { phone: "5000000000" } : { csp_id: PICK.id }) } });
   } catch (e) { toast((e.message.match(/"detail":"([^"]+)"/) || [, "Couldn't start the call"])[1]); return; }
   callId = res.call_id;
-  $("callStatus").innerHTML = `<span class="live-dot"></span> Live call #${callId} <span class="badge">${$("direction").value}</span><span class="timer" id="callTimer">0:00</span>`;
+  const brainName = $("brain").selectedOptions[0]?.textContent || res.call.engine;
+  $("callStatus").innerHTML = `<span class="live-dot"></span> Live call #${callId} <span class="badge">${$("direction").value}</span><span class="badge b-info" title="Brain for this call">🧠 ${esc(brainName)}</span>${$("recordCall").checked ? `<span class="badge b-warn">● REC</span>` : ""}<span class="timer" id="callTimer">0:00</span><span id="latSummary"></span>`;
   const started = Date.now();
   clearInterval(callTimer);
   callTimer = setInterval(() => { const s = Math.round((Date.now() - started) / 1000), t = $("callTimer"); if (t) t.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 1000);
   setCallUi(true);
   $("startBtn").disabled = true;
+  $("notesBox")?.remove();
   await initMic();
+  startRecording();
   await agentSays(res);
 };
 
@@ -362,7 +518,7 @@ $("hangBtn").onclick = async () => {
   renderState(c); addBubble("agent", "— CSP hung up —"); endUi(c);
 };
 
-async function sendText(text, conf = null, via = "typed") {
+async function sendText(text, conf = null, via = "typed", timing = null) {
   if (!callId || !text.trim()) return;
   addBubble("csp", text, conf != null ? `speech confidence ${Math.round(conf * 100)}%` : via);
   const t0 = performance.now();
@@ -373,10 +529,7 @@ async function sendText(text, conf = null, via = "typed") {
   let res;
   try { res = await api(`api/calls/${callId}/turn`, { method: "POST", body: { text, stt_confidence: conf } }); }
   finally { dots.remove(); document.body.classList.remove("agent-thinking"); }
-  const ms = Math.round(performance.now() - t0);
-  await agentSays(res);
-  const last = [...document.querySelectorAll(".bubble.agent")].pop();
-  if (last) last.insertAdjacentHTML("beforeend", `<div class="meta">response ${ms} ms</div>`);
+  await agentSays(res, { ...(timing || {}), turn: performance.now() - t0 });
 }
 $("sendBtn").onclick = () => { sendText($("textIn").value); $("textIn").value = ""; };
 $("textIn").onkeydown = e => { if (e.key === "Enter") $("sendBtn").click(); };
@@ -392,7 +545,7 @@ function initRecog() {
     if (r.isFinal) {
       $("interim").textContent = "";
       const conf = r[0].confidence > 0 ? r[0].confidence : null;  // some browsers report 0 = unknown
-      stopListen(); sendText(r[0].transcript, conf);
+      stopListen(); sendText(r[0].transcript, conf, "voice · browser");
     }
   };
   recog.onend = () => { listening = false; $("micBtn").classList.remove("listening"); };
@@ -403,9 +556,8 @@ async function initMic() {
     try {
       if (!micStream) {
         micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-        const ctx = new AudioContext();
-        analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
-        ctx.createMediaStreamSource(micStream).connect(analyser);
+        analyser = audioCtx().createAnalyser(); analyser.fftSize = 1024;
+        actx.createMediaStreamSource(micStream).connect(analyser);
       }
       $("micBtn").disabled = false; $("micBtn").title = "Tap to speak";
       return;
@@ -414,12 +566,14 @@ async function initMic() {
   initRecog();
 }
 
-// Records until ~1.2 s of silence after speech, then sends the clip to /api/stt.
+// Records until the caller has been quiet for the chosen silence wait, then sends the clip to /api/stt.
+// A caller must have spoken for at least 0.4 s before a pause counts, so a short "haan..." doesn't cut them off.
 function listenServer() {
   if (listening || !callId || !micStream) return;
   listening = true; $("micBtn").classList.add("listening"); $("interim").textContent = "Listening…";
   const chunks = [], buf = new Uint8Array(analyser.fftSize), t0 = performance.now();
-  let heard = false, lastLoud = t0;
+  const SILENCE = +$("silence").value || 800;
+  let heard = false, lastLoud = t0, firstLoud = null, stoppedAt = null;
   rec = new MediaRecorder(micStream);
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   const timer = setInterval(() => {
@@ -428,23 +582,28 @@ function listenServer() {
     const now = performance.now();
     const rms = Math.sqrt(sum / buf.length);
     $("micBtn").style.setProperty("--level", Math.min(1, rms * 4).toFixed(3));
-    if (rms > 0.03) { heard = true; lastLoud = now; $("interim").textContent = "Listening… (hearing you)"; }
-    if ((heard && now - lastLoud > 1200) || now - t0 > 20000 || (!heard && now - t0 > 8000)) stopListen();
-  }, 100);
+    if (rms > 0.03) { heard = true; lastLoud = now; firstLoud ??= now; $("interim").textContent = "Listening… (hearing you)"; }
+    const spoke = heard && lastLoud - firstLoud >= 400;
+    if ((spoke && now - lastLoud > SILENCE) || (heard && !spoke && now - lastLoud > SILENCE + 700) || now - t0 > 20000 || (!heard && now - t0 > 8000)) {
+      stoppedAt = now; stopListen();
+    }
+  }, 50);
   rec.onstop = async () => {
     clearInterval(timer);
     listening = false; $("micBtn").classList.remove("listening");
     if (!heard || !callId) { $("interim").textContent = heard ? "" : "Didn't hear anything - tap 🎙 to try again"; return; }
     $("interim").textContent = "Transcribing…";
+    const silence = (stoppedAt || performance.now()) - lastLoud;
     const fd = new FormData();
     fd.append("audio", new Blob(chunks, { type: rec.mimeType }), "speech.webm");
     fd.append("lang", sttLang());
+    const ts = performance.now();
     try {
       const r = await fetch("api/stt", { method: "POST", body: fd });
       const j = await r.json();
       if (!r.ok) throw new Error(j.detail || r.status);
       $("interim").textContent = "";
-      if (j.text) sendText(j.text, null, "voice · Whisper");
+      if (j.text) sendText(j.text, null, "voice · Whisper", { silence, stt: performance.now() - ts });
       else $("interim").textContent = "Couldn't make that out - tap 🎙 to try again";
     } catch (e) { $("interim").textContent = "Speech-to-text error: " + e.message; }
   };

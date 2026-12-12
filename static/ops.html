@@ -183,6 +183,35 @@ function tickLive() {
     : `<tr><td colspan="6" class="empty">No ongoing calls</td></tr>`;
 }
 
+const BRAIN_NAME = { groq: "Groq", "claude-code": "Claude CLI", rules: "Rules", gemini: "Gemini", claude: "Claude API", system: "system", guard: "guard" };
+function callNotesHtml(c) {
+  const n = c.notes, who = r => [r.owner, r.due || r.when].filter(Boolean).map(esc).join(" · ");
+  const list = (rows, f) => rows?.length ? `<ul class="small" style="margin:0;padding-left:18px">${rows.map(f).join("")}</ul>` : `<span class="muted small">None</span>`;
+  const items = (c.open_items || []).length ? `<h3 style="margin-top:18px">Open items (live)</h3>${list(c.open_items, o => `<li>${esc(o.item)} <span class="muted">(${who(o)})</span></li>`)}` : "";
+  const rec = c.has_recording ? `<h3 style="margin-top:18px">Recording (both sides)</h3><audio controls preload="none" style="width:100%" src="api/calls/${c.id}/recording"></audio>` : "";
+  if (!n) return items + rec + (c.status === "ended" ? `<div class="small muted" style="margin-top:12px">No call notes yet.</div>` : "");
+  return `<h3 style="margin-top:18px">Call notes</h3><div class="small">${esc(n.summary || "")}</div>
+    <div class="small" style="margin-top:6px"><b>Discussed</b>${list(n.discussed, x => `<li>${esc(x)}</li>`)}</div>
+    <div class="small" style="margin-top:6px"><b>Decided</b>${list(n.decided, x => `<li>${esc(x)}</li>`)}</div>
+    <div class="small" style="margin-top:6px"><b>Open items</b>${list(n.open_items, o => `<li>${esc(o.item)} <span class="muted">(${who(o)})</span></li>`)}</div>
+    <div class="small" style="margin-top:6px"><b>Next steps</b>${list(n.next_steps, o => `<li>${esc(o.step)} <span class="muted">(${who(o)})</span></li>`)}</div>
+    ${rec}
+    <div class="row" style="margin-top:10px;gap:6px;display:flex;flex-wrap:wrap">
+      <button class="secondary" onclick="copyCallNotes(${c.id})">Copy for WhatsApp</button>
+      <a class="button secondary" href="api/calls/${c.id}/notes.docx">Download Word</a>
+      <button class="secondary" onclick="emailCallNotes(${c.id})">Email the RM</button></div>
+    <div class="small muted" style="margin-top:4px">Notes by ${esc(BRAIN_NAME[n.brain] || n.brain || "")} ${esc(n.model || "")}${n.error ? " · LLM failed, built from the call record" : ""}</div>`;
+}
+async function copyCallNotes(id) {
+  const t = await (await fetch(`api/calls/${id}/notes.txt`)).text();
+  try { await navigator.clipboard.writeText(t); toast("Notes copied: paste them into WhatsApp"); } catch (e) { prompt("Copy the notes:", t); }
+}
+async function emailCallNotes(id) {
+  const r = await api(`api/calls/${id}/notes/email`, { method: "POST" });
+  toast(r.sent ? `Sent to ${r.to}` : r.reason || "Couldn't send");
+}
+// A link from the RM's email: ops?call=ID opens that call
+{ const id = new URLSearchParams(location.search).get("call"); if (id) setTimeout(() => openCall(+id), 300); }
 async function openCall(id) {
   const [c, tr] = await Promise.all([api(`api/calls/${id}`), api(`api/calls/${id}/traces`).catch(() => [])]);
   $("drawer").innerHTML = `<div class="drawer-head"><div><h2>Call #${c.id}</h2><div class="sub">${esc(c.csp_name || "Unknown caller")} · ${fmtTime(c.started_at)}</div></div><button class="secondary" onclick="closeDrawer()">Close</button></div>
@@ -193,13 +222,15 @@ async function openCall(id) {
       <dt>Intent</dt><dd>${catChip(c.intent)} ${c.intent_confidence != null ? `(${Math.round(c.intent_confidence * 100)}%)` : ""}</dd>
       <dt>Outcome</dt><dd>${c.status === "ongoing" ? "In call" : badge(OUTCOME, c.outcome)} ${c.ticket_no ? `· <span class="mono">${c.ticket_no}</span> ${badge(STATUS, c.ticket_status)}` : ""}</dd>
       ${c.escalation_reason ? `<dt>Escalation</dt><dd>${esc(c.escalation_reason)}</dd>` : ""}
-      <dt>Engine</dt><dd>${esc(c.engine)}</dd>
+      <dt>Brain</dt><dd>${esc(BRAIN_NAME[c.engine] || c.engine || "–")}${(() => { const fb = c.turns.filter(t => t.role === "csp" && t.error).length; return fb ? ` · <span class="badge b-warn">${fb} turn${fb > 1 ? "s" : ""} fell back to Rules</span>` : ""; })()}</dd>
     </dl>
+    ${callNotesHtml(c)}
     <h3 style="margin-top:18px">Transcript & per-turn model data</h3>
     ${c.turns.map(t => `<div class="bubble ${t.role}">${t.role === "csp" && t.stt_confidence != null && t.stt_confidence < .75 ? `<span class="unsure" title="Speech was unclear here">${esc(t.text)}</span>` : esc(t.text)}<div class="meta">${[
       t.stt_confidence != null ? `STT ${Math.round(t.stt_confidence * 100)}%` : "",
       t.intent ? `intent ${esc(t.intent)} ${t.intent_confidence != null ? Math.round(t.intent_confidence * 100) + "%" : ""}` : "",
-      t.latency_ms != null ? `${num(t.latency_ms, 1)} ms` : "", t.engine && t.role === "csp" ? esc(t.engine) : "", t.error ? `⚠ ${esc(t.error)}` : ""].filter(Boolean).join(" · ")}</div></div>`).join("")}
+      t.latency_ms != null ? `${num(t.latency_ms, 1)} ms` : "", t.engine && t.role === "csp" ? esc(BRAIN_NAME[t.engine] || t.engine) + (t.model && t.model !== "rules-v1" ? " " + esc(t.model) : "") : "",
+      t.error ? `<span class="badge b-warn">fell back to Rules</span> <span class="muted">${esc(t.error)}</span>` : ""].filter(Boolean).join(" · ")}</div></div>`).join("")}
     <h3 style="margin-top:18px">What the model saw</h3>
     ${tr.length ? tr.map((x, i) => `<details style="margin-bottom:6px"><summary class="small">Turn ${i + 1} · ${esc(x.engine || "")} ${esc(x.model || "")} · <span class="mono">${esc(x.prompt_version || "")}</span> · ${x.input_tokens ?? 0} in / ${x.output_tokens ?? 0} out tokens</summary>
       <div class="small"><b>Heard:</b> ${esc(x.context?.heard || "")}</div>

@@ -22,7 +22,10 @@ CATEGORIES = {
         "priority": "high",
         "sla_hours": 24,
         "keywords": ["aeps", "aadhaar", "aadhar", "fingerprint", "finger", "thumb", "anguutha",
-                     "angootha", "withdrawal", "nikasi", "cash nikala", "आधार", "अंगूठा", "फिंगरप्रिंट", "निकासी"],
+                     "angootha", "withdrawal", "nikasi", "cash nikala", "cash nahi nikla", "cash nahi mila", "paise nahi nikle",
+                     "customer ka paisa kat", "customer ke khate se", "aeps fail", "aeps se", "paisa rakh liya",
+                     "machine se cash", "आधार", "अंगूठा", "फिंगरप्रिंट", "निकासी",
+                     "कैश नहीं निकला", "पैसा कट गया"],
     },
     "wallet_topup": {
         "spoken": "wallet load",
@@ -32,6 +35,22 @@ CATEGORIES = {
         "sla_hours": 12,
         "keywords": ["wallet", "balance", "top up", "topup", "load", "e-value", "evalue", "utr",
                      "वॉलेट", "बैलेंस", "लोड"],
+    },
+    "wallet_withdrawal": {
+        # Use case A (the most common CSP-raised call in the real-call tree): wallet withdrawal / settlement to
+        # the CSP's own bank account has not arrived. Different from wallet_topup (money INTO the wallet).
+        "spoken": "wallet withdrawal",
+        "label": "Wallet withdrawal not reached bank",
+        "slots": ["amount", "request_time", "wallet_debited"],
+        "priority": "high",
+        "sla_hours": 12,
+        "keywords": ["wallet withdrawal", "wallet se withdrawal", "wallet se nikala", "wallet se paisa",
+                     "withdrawal request", "withdraw request", "settlement", "settle", "bank mein nahi aaya",
+                     "bank me nahi aaya", "bank mein nahi aya", "bank me nahi aya", "account mein nahi aaya",
+                     "account me nahi aaya", "khate mein nahi aaya", "khate me nahi aaya", "bank mein credit nahi",
+                     "nikala tha wallet", "paisa nikala tha", "account mein dikh nahi", "account mein dikh hi nahi",
+                     "account me dikh nahi",
+                     "बैंक में नहीं आया", "खाते में नहीं आया", "सेटलमेंट", "विड्रॉल", "वॉलेट से"],
     },
     "commission": {
         "spoken": "commission",
@@ -95,7 +114,10 @@ CATEGORIES = {
         "priority": "low",
         "sla_hours": 0,
         "self_serve": True,   # agent answers from the ticket DB, no new ticket needed
-        "keywords": ["ticket", "complaint ka", "shikayat", "kya hua", "status", "शिकायत", "टिकट", "क्या हुआ"],
+        "keywords": ["ticket", "complaint ka", "shikayat", "kya hua", "status", "follow up", "followup",
+                     "request bheji thi", "request di thi", "pending request", "abhi tak nahi hua", "kab tak hoga",
+                     "kuch hua", "uska kya", "request ka status", "status kya", "koi update nahi", "update nahi aaya",
+                     "शिकायत", "टिकट", "क्या हुआ", "अभी तक नहीं हुआ"],
     },
     "general_query": {
         "spoken": "general",
@@ -107,11 +129,35 @@ CATEGORIES = {
     },
 }
 
+# Outbound-only "issues": the reason the agent called. Never offered to inbound callers; no ticket when the call ends
+# without a problem (the commitment is an open item in the call notes instead).
+CATEGORIES.update({
+    "slab_target": {
+        "spoken": "slab target",
+        "label": "Slab target reminder (outbound)",
+        "slots": ["commitment", "commit_by"],
+        "priority": "medium",
+        "sla_hours": 72,
+        "outbound_only": True,
+        "keywords": [],
+    },
+    "pending_documents": {
+        "spoken": "pending document",
+        "label": "Pending document reminder (outbound)",
+        "slots": ["document", "commit_by"],
+        "priority": "medium",
+        "sla_hours": 72,
+        "outbound_only": True,
+        "keywords": [],
+    },
+})
+
 SLOT_LABELS = {
     "txn_id": "Transaction ID", "amount": "Amount (₹)", "txn_date": "Date", "bank_name": "Bank",
     "utr_or_ref": "UTR / Ref", "payment_mode": "Payment mode", "month": "Month", "product": "Product",
     "issue_detail": "Details", "device_or_screen": "Device / screen", "error_message": "Error message",
-    "biller": "Biller",
+    "biller": "Biller", "request_time": "Request time", "wallet_debited": "Wallet debited?",
+    "commitment": "Commitment", "commit_by": "By when", "document": "Document",
 }
 
 # Phrases meaning "connect me to a human / my RM"
@@ -131,3 +177,27 @@ MAX_TURNS = 12                 # safety cap on conversation length
 
 def label(cat: str) -> str:
     return CATEGORIES.get(cat, {}).get("label", cat or "Unknown")
+
+
+# Why the agent is calling a CSP (outbound calls). The console's Purpose list; the outbound playbook is per purpose.
+OUTBOUND_PURPOSES = {
+    "slab_target": {"label": "Slab target reminder",
+                    "goal": "The system has just told the CSP their slab status and the enrolments still needed per "
+                            "scheme. Get a commitment: how many of which scheme, by which date. Handle push-back as "
+                            "the playbook says (few eligible customers, accounts not opening -> offer the substitute "
+                            "scheme, shop was closed). Record the commitment as an open item owned by the CSP with "
+                            "its date. Never state figures yourself."},
+    "pending_documents": {"label": "Pending document reminder",
+                          "goal": "Remind the CSP which document is still pending (agreement, IIBF certificate or "
+                                  "police verification, from CALL CONTEXT), ask what is holding it up and by when it "
+                                  "will be sent and how. Record that as an open item owned by the CSP with its date."},
+    "follow_up": {"label": "Ticket follow-up",
+                  "goal": "Follow up on the CSP's pending request (their tickets in CALL CONTEXT): say which request, "
+                          "ask whether it is resolved for them now. If yes, action=resolved_by_agent. If not, note "
+                          "what is still pending as an open item for the RM and raise or escalate as needed."},
+    "activation": {"label": "Activation check-in",
+                   "goal": "Check the CSP's services are active and working; note any problem as an issue."},
+    "support": {"label": "Support",
+                "goal": "Ask whether the CSP is facing any problem with an Eko service; if so, handle it like an "
+                        "inbound issue."},
+}
