@@ -60,6 +60,11 @@ async def lifespan(_app):
         log.exception("Seeding reference data failed")
 
     try:
+        integrations.sync_env_key()
+    except Exception:
+        log.exception("Syncing the analysis API key failed")
+
+    try:
         recordings.requeue_untranscribed()
     except Exception:
         log.exception("Re-queueing untranscribed recordings failed")
@@ -208,6 +213,8 @@ async def require_login(request: Request, call_next):
         service = integrations.service_for_key(header[7:].strip())
         if not service:
             return JSONResponse({"detail": "API key is wrong or revoked"}, status_code=401)
+        if service.get("read_only") and request.method not in ("GET", "HEAD"):
+            return JSONResponse({"detail": "This API key is read-only"}, status_code=403)
         request.state.user = service
         return await call_next(request)
     user = auth.user_for_token(request.cookies.get(auth.COOKIE))

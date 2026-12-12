@@ -65,6 +65,25 @@ def revoke_key(key_id: int) -> bool:
     return True
 
 
+ENV_KEY_NAME = "Analysis key (laptop)"
+ENV_KEY_SOURCE = "ANALYSIS_API_KEY secret"   # marks the key as read-only (see service_for_key)
+
+
+def sync_env_key():
+    """The read-only key for data analysis from the laptop comes from the ANALYSIS_API_KEY secret (never in git).
+    It reads what an admin can read and can't change anything: every request other than GET/HEAD is refused.
+    Set the secret to add it. Revoke it like any key (admin page / `revoke-key`): a revoked key stays revoked even
+    if the secret is still set; removing the secret also revokes it."""
+    key = os.environ.get("ANALYSIS_API_KEY", "").strip()
+    rows = db.q("SELECT id, key_hash, revoked_at FROM api_keys WHERE created_by=?", (ENV_KEY_SOURCE,))
+    for r in rows:
+        if not r["revoked_at"] and (not key or r["key_hash"] != _h(key)):
+            db.update("api_keys", r["id"], revoked_at=time.time())
+    if key and not any(r["key_hash"] == _h(key) for r in rows):
+        db.x("INSERT INTO api_keys(key_hash,name,role,created_by,created_at) VALUES(?,?,?,?,?)",
+             (_h(key), ENV_KEY_NAME, "admin", ENV_KEY_SOURCE, time.time()))
+
+
 def service_for_key(key: str | None) -> dict | None:
     """The 'user' a request made with an API key acts as. Ticket history shows the key's name."""
     if not key:
@@ -74,7 +93,7 @@ def service_for_key(key: str | None) -> dict | None:
         return None
     db.update("api_keys", k["id"], last_used_at=time.time())
     return {"id": None, "api_key_id": k["id"], "name": f"{k['name']} (API)", "email": None,
-            "role": k["role"], "rm_id": None}
+            "role": k["role"], "rm_id": None, "read_only": k.get("created_by") == ENV_KEY_SOURCE}
 
 
 # ---------------------------------------------------------------- webhooks
