@@ -1,21 +1,21 @@
 # Use-case tree from real RM calls
 
-**Updated:** 14 Dec 2026 13:41 (built by `finetune/place_into_tree.py`; counts are real, from `data/finetune/tree.json`)
+**Updated:** 14 Dec 2026 13:44 (built by `finetune/place_into_tree.py`; counts are real, from `data/finetune/tree.json`)
 
 A *call* is one recording; an *instance* is one use case inside a call (a call can hold several).
 
 | | Count |
 |---|---|
-| Calls extracted | 247 |
-| … with at least one business use case | 136 |
-| … no business content (wrong number, broken audio, chit-chat) | 111 |
-| Use-case instances in the reviewed tree | 123 (102 calls) |
-| Instances in proposed new branches | 45 (41 calls) |
+| Calls extracted | 277 |
+| … with at least one business use case | 151 |
+| … no business content (wrong number, broken audio, chit-chat) | 126 |
+| Use-case instances in the reviewed tree | 129 (108 calls) |
+| Instances in proposed new branches | 55 (51 calls) |
 | Instances not yet placed | 0 |
 | Main use cases / sub-cases / sub-sub-cases (reviewed) | 9 / 28 / 41 |
-| Proposed new sub-sub-cases | 33 |
-| Transcripts used | Sarvam 109, Whisper (older) 138 |
-| Extraction queue: done / left / failed | 247 / 244 / 0 |
+| Proposed new sub-sub-cases | 41 |
+| Transcripts used | Sarvam 109, Whisper (older) 168 |
+| Extraction queue: done / left / failed | 277 / 214 / 0 |
 | Skipped before extraction: under 5 s of speech | 450 |
 
 
@@ -40,7 +40,7 @@ Monthly slab targets for social security scheme enrolments (PMSBY, PMJJBY, APY) 
 | **Bank or internal review of RM's slab progress** | `slab_target_rm_review` | 3 | 3 |
 | &nbsp;&nbsp;general: RM is asked for progress and commits to completing the target | `slab_target_rm_review_general` | 3 | 3 |
 
-## 2. Wallet, settlement and limits (`wallet_settlement`): 22 calls, 22 instances (+6 proposed)
+## 2. Wallet, settlement and limits (`wallet_settlement`): 24 calls, 24 instances (+7 proposed)
 
 CSP e-wallet balance, top-ups, withdrawals to bank account and withdrawal limits
 
@@ -50,8 +50,8 @@ CSP e-wallet balance, top-ups, withdrawals to bank account and withdrawal limits
 | &nbsp;&nbsp;Urgent cash need: CSP needs the money quickly, e.g. waiting at the branch or bank access limited | `wallet_settlement_withdrawal_pending_urgent_cash` | 3 | 3 |
 | &nbsp;&nbsp;Delayed by portal outage: Processing is stuck because the internal finance portal is down | `wallet_settlement_withdrawal_pending_portal_down` | 1 | 1 |
 | &nbsp;&nbsp;general: CSP asks for the status of a pending withdrawal or held amount | `wallet_settlement_withdrawal_pending_general` | 8 | 8 |
-| **Wallet top-up not credited** | `wallet_settlement_topup_pending` | 4 | 4 |
-| &nbsp;&nbsp;general: Top-up delayed, often during a known issue announced in the group | `wallet_settlement_topup_pending_general` | 4 | 4 |
+| **Wallet top-up not credited** | `wallet_settlement_topup_pending` | 6 | 6 |
+| &nbsp;&nbsp;general: Top-up delayed, often during a known issue announced in the group | `wallet_settlement_topup_pending_general` | 6 | 6 |
 | **Balance or report cannot be checked** | `wallet_settlement_balance_report_unavailable` | 2 | 2 |
 | &nbsp;&nbsp;general: Balance or report check blocked, usually by a portal outage | `wallet_settlement_balance_report_unavailable_general` | 2 | 2 |
 | **Settlement to wrong bank account** | `wallet_settlement_wrong_bank_account` | 1 | 1 |
@@ -59,7 +59,7 @@ CSP e-wallet balance, top-ups, withdrawals to bank account and withdrawal limits
 | **Withdrawal limit change** | `wallet_settlement_limit_change` | 3 | 3 |
 | &nbsp;&nbsp;general: Follow-up on a limit request that was missed or delayed | `wallet_settlement_limit_change_general` | 3 | 3 |
 
-## 3. General RM support and coordination (`rm_support`): 15 calls, 17 instances (+4 proposed)
+## 3. General RM support and coordination (`rm_support`): 15 calls, 17 instances (+8 proposed)
 
 Follow-ups on pending requests, app and process guidance, meetings, loan leads and support complaints
 
@@ -76,7 +76,7 @@ Follow-ups on pending requests, app and process guidance, meetings, loan leads a
 | **Support availability complaint** | `rm_support_availability_complaint` | 1 | 1 |
 | &nbsp;&nbsp;general: Complaint about weekend support hours | `rm_support_availability_complaint_general` | 1 | 1 |
 
-## 4. ID, login and service access (`service_access`): 12 calls, 13 instances (+7 proposed)
+## 4. ID, login and service access (`service_access`): 12 calls, 13 instances (+10 proposed)
 
 CSP IDs, logins and services that are blocked, deactivated or reactivated
 
@@ -92,7 +92,20 @@ CSP IDs, logins and services that are blocked, deactivated or reactivated
 | &nbsp;&nbsp;Retailer escalates to senior management: Retailer complains to seniors about deactivation or about service still being blocked after reopening | `service_access_deactivation_reactivation_escalation` | 1 | 2 |
 | &nbsp;&nbsp;general: Checking whether a CSP wants a service closed, or enabling access for someone | `service_access_deactivation_reactivation_general` | 2 | 2 |
 
-## 5. Onboarding and compliance documents (`onboarding_compliance`): 10 calls, 10 instances
+## 5. Failed customer transactions (`customer_txn_failure`): 10 calls, 11 instances (+5 proposed)
+
+Customer cash withdrawals (AePS) that failed or got stuck, and refunds to the customer
+
+| Sub-case / sub-sub-case | id | Calls | Instances |
+|---|---|---|---|
+| **Customer debited, money not received** | `customer_txn_failure_debited_not_credited` | 10 | 10 |
+| &nbsp;&nbsp;Not credited to CSP wallet: Withdrawal left the customer's account but the CSP's wallet was not credited | `customer_txn_failure_debited_not_credited_csp_wallet` | 7 | 7 |
+| &nbsp;&nbsp;Refund to customer delayed: Stuck withdrawal not refunded to the customer's account after the expected time | `customer_txn_failure_debited_not_credited_refund_pending` | 2 | 2 |
+| &nbsp;&nbsp;Check bank statement first: Customer says a credit is late; RM advises checking the bank statement and complaining at the branch if missing | `customer_txn_failure_debited_not_credited_check_statement` | 1 | 1 |
+| **Customer blames the CSP** | `customer_txn_failure_responsibility_dispute` | 1 | 1 |
+| &nbsp;&nbsp;general: RM clarifies who is responsible for the failed transaction | `customer_txn_failure_responsibility_dispute_general` | 1 | 1 |
+
+## 6. Onboarding and compliance documents (`onboarding_compliance`): 11 calls, 11 instances
 
 New CSP enquiries, ID creation, agreements and police verification documents
 
@@ -102,22 +115,9 @@ New CSP enquiries, ID creation, agreements and police verification documents
 | &nbsp;&nbsp;general: Caller referred for location allocation and process details | `onboarding_compliance_new_csp_enquiry_general` | 5 | 5 |
 | **Pending ID creation** | `onboarding_compliance_id_creation` | 1 | 1 |
 | &nbsp;&nbsp;general: Request forwarded; CSP to wait for a call back | `onboarding_compliance_id_creation_general` | 1 | 1 |
-| **Agreement and police verification documents** | `onboarding_compliance_documents` | 4 | 4 |
-| &nbsp;&nbsp;CSP documents: CSP agreement renewal or police verification upload pending or rejected | `onboarding_compliance_documents_csp` | 3 | 3 |
+| **Agreement and police verification documents** | `onboarding_compliance_documents` | 5 | 5 |
+| &nbsp;&nbsp;CSP documents: CSP agreement renewal or police verification upload pending or rejected | `onboarding_compliance_documents_csp` | 4 | 4 |
 | &nbsp;&nbsp;Staff onboarding documents: Eko employee gets document reminders while verification is still pending | `onboarding_compliance_documents_staff` | 1 | 1 |
-
-## 6. Failed customer transactions (`customer_txn_failure`): 7 calls, 8 instances (+4 proposed)
-
-Customer cash withdrawals (AePS) that failed or got stuck, and refunds to the customer
-
-| Sub-case / sub-sub-case | id | Calls | Instances |
-|---|---|---|---|
-| **Customer debited, money not received** | `customer_txn_failure_debited_not_credited` | 7 | 7 |
-| &nbsp;&nbsp;Not credited to CSP wallet: Withdrawal left the customer's account but the CSP's wallet was not credited | `customer_txn_failure_debited_not_credited_csp_wallet` | 4 | 4 |
-| &nbsp;&nbsp;Refund to customer delayed: Stuck withdrawal not refunded to the customer's account after the expected time | `customer_txn_failure_debited_not_credited_refund_pending` | 2 | 2 |
-| &nbsp;&nbsp;Check bank statement first: Customer says a credit is late; RM advises checking the bank statement and complaining at the branch if missing | `customer_txn_failure_debited_not_credited_check_statement` | 1 | 1 |
-| **Customer blames the CSP** | `customer_txn_failure_responsibility_dispute` | 1 | 1 |
-| &nbsp;&nbsp;general: RM clarifies who is responsible for the failed transaction | `customer_txn_failure_responsibility_dispute_general` | 1 | 1 |
 
 ## 7. Devices and terminals (`device_terminal`): 4 calls, 6 instances (+8 proposed)
 
@@ -160,9 +160,11 @@ New situations found in the latest calls that no reviewed branch covers. Accept,
 | Account opening and enrolment process | Scheme enrolment failing / general: New social scheme enrolments such as PMJJBY are not going through | `account_enrolment_process_scheme_enrolment_failing_general` | 1 | 1 |
 | Account opening and enrolment process | Enrolment without customer consent / general: Customer complains of a scheme enrolment or deduction done without consent; RM asks CSP to explain schemes and get consent | `account_enrolment_process_enrolment_without_customer_consent_general` | 1 | 1 |
 | Agent activity monitoring | Inactive agents flagged / general: RM points out agents under the CSP who have stopped working or have zero transactions | `agent_activity_inactive_agents_flagged_general` | 1 | 1 |
+| Credit facility | Credit limit enquiry / Not eligible due to inactive ID: CSP asks how much credit they can get; RM says no credit is possible because the ID is not active | `credit_facility_credit_limit_enquiry_not_eligible_due_to_inactive_id` | 1 | 1 |
 | Failed customer transactions | Failed transaction amount not returned to wallet / general: CSP says money from a failed transaction was not refunded to their wallet; RM asks for the transaction report to check | `customer_txn_failure_failed_transaction_amount_not_returned_to_wallet_general` | 2 | 2 |
 | Failed customer transactions | Wrongful debit needing reversal / Handler unavailable: CSP says money was wrongly deducted, e.g. after a retry, and wants it reversed, but the colleague who handles it is on leave | `customer_txn_failure_wrongful_debit_needing_reversal_handler_unavailable` | 1 | 1 |
 | Failed customer transactions | Customer debited, money not received / Ticket shows cleared, proof needed: Ticket is marked cleared but the money has not arrived; CSP wants proof to show the customer | `customer_txn_failure_customer_debited_money_not_received_ticket_shows_cleared_proof_needed` | 1 | 1 |
+| Failed customer transactions | Transactions failing on portal / CSP insists backend issue: Transactions keep failing with customers waiting; CSP insists the problem is on the backend and wants it fixed | `customer_txn_failure_transactions_failing_on_portal_csp_insists_backend_issue` | 1 | 1 |
 | Devices and terminals | Terminal subscription expired / general: A terminal's subscription has expired and the RM asks for it to be renewed | `device_terminal_terminal_subscription_expired_general` | 3 | 3 |
 | Devices and terminals | Software on CSP computer / general: CSP cannot install or use the Eko application on their laptop or computer; RM gathers details for the tech team | `device_terminal_software_on_csp_computer_general` | 2 | 2 |
 | Devices and terminals | Passbook printer support / New printer request: RM raises a passbook printer request by email and waits for a reply | `device_terminal_passbook_printer_support_new_printer_request` | 1 | 1 |
@@ -176,19 +178,25 @@ New situations found in the latest calls that no reviewed branch covers. Accept,
 | General RM support and coordination | Support availability complaint / Usual contact unreachable: CSP complains the usual support team does not answer calls or has been replaced, so work is not getting done | `rm_support_support_availability_complaint_usual_contact_unreachable` | 2 | 2 |
 | General RM support and coordination | Processing timings not communicated / general: CSP complains they were not told about processing hold windows, such as the lunch hour, and would have planned around them | `rm_support_processing_timings_not_communicated_general` | 1 | 1 |
 | General RM support and coordination | Unclear issue reported / general: CSP reports something not working but the issue is unclear; RM asks for details to be sent | `rm_support_unclear_issue_reported_general` | 1 | 1 |
+| General RM support and coordination | Redirected to distributor for documents / general: CSP is asked for a sign and stamp on a document and the RM tells them to sort it out with their distributor (DC) | `rm_support_redirected_to_distributor_for_documents_general` | 1 | 1 |
+| General RM support and coordination | Support channel complaint / Cumbersome WhatsApp support process: CSP is frustrated by having several support numbers and having to message 'hi' on WhatsApp before getting help | `rm_support_support_channel_complaint_cumbersome_whatsapp_support_process` | 1 | 1 |
+| General RM support and coordination | Transaction status confirmation / general: RM confirms that a transferred amount reached the recipient and offers a screenshot as proof | `rm_support_transaction_status_confirmation_general` | 1 | 1 |
+| General RM support and coordination | Connect on WhatsApp for details / general: Counterpart shares a number and asks the RM to message on WhatsApp so details can be sent | `rm_support_connect_on_whatsapp_for_details_general` | 1 | 1 |
 | ID, login and service access | Unable to log in / Awaiting tech team on raised ticket: CSP still cannot log in after a ticket was raised; RM checks whether the tech team has called back | `service_access_unable_to_log_in_awaiting_tech_team_on_raised_ticket` | 2 | 2 |
 | ID, login and service access | Login credentials creation and sharing / general: RM creates or sends the login ID and password for a CSP ID and confirms they were received | `service_access_login_credentials_creation_and_sharing_general` | 2 | 2 |
+| ID, login and service access | Unable to log in / Server issue suspected: CSP cannot open the ID, portal or site and blames a server problem; issue logged or follow-up promised | `service_access_unable_to_log_in_server_issue_suspected` | 2 | 2 |
 | ID, login and service access | Transaction password reset / general: CSP asks the RM to reset their transaction password | `service_access_transaction_password_reset_general` | 1 | 1 |
 | ID, login and service access | Unable to log in / Biometric prompt at login: CSP cannot log in because the system asks for a biometric step and asks the RM what to do | `service_access_unable_to_log_in_biometric_prompt_at_login` | 1 | 1 |
 | ID, login and service access | Blocking retailers for unpaid dues / general: Counterpart shares a list of retailers whose terminals should be blocked until they clear dues | `service_access_blocking_retailers_for_unpaid_dues_general` | 1 | 1 |
+| ID, login and service access | Unable to log in / After account details changed: CSP cannot log in or get tagged after account details were changed; RM checks the error and asks the CSP to retry | `service_access_unable_to_log_in_after_account_details_changed` | 1 | 1 |
 | Social scheme slab targets | Plain slab reminder / general: RM asks the CSP to reach the slab this month without a warning or counts, and the CSP agrees | `slab_target_plain_slab_reminder_general` | 4 | 4 |
 | Social scheme slab targets | CSP objects to slab target / general: CSP pushes back on the RM's slab push, e.g. saying the same was asked before and only hurt them; no agreement | `slab_target_csp_objects_to_slab_target_general` | 1 | 1 |
 | Social scheme slab targets | CSP asks RM to review slab / general: CSP asks the RM to look into their slab because it has stayed unchanged for months | `slab_target_csp_asks_rm_to_review_slab_general` | 1 | 1 |
 | Territory conflict with nearby agents | Another agent placed near the CSP / Branch not removing the other agent: CSP complains that a new agent was set up close by and the bank branch will not remove them, hurting the CSP's business | `territory_conflict_another_agent_placed_near_the_csp_branch_not_removing_the_other_agent` | 1 | 1 |
 | Training | Bank training session attendance / general: RM tells the CSP about a bank training session and asks that everyone joins | `training_bank_training_session_attendance_general` | 1 | 1 |
 | Wallet, settlement and limits | Wallet balance mismatch / general: CSP says the previous day's closing balance does not match the current balance and asks for it to be checked | `wallet_settlement_wallet_balance_mismatch_general` | 3 | 3 |
+| Wallet, settlement and limits | Unexplained wallet deduction / general: CSP notices a small unexplained deduction from the wallet and asks for a wallet entry report to check it | `wallet_settlement_unexplained_wallet_deduction_general` | 2 | 2 |
 | Wallet, settlement and limits | Deduction status check / general: CSP asks whether an expected amount has been deducted and wants updates sent to them personally | `wallet_settlement_deduction_status_check_general` | 1 | 1 |
-| Wallet, settlement and limits | Unexplained wallet deduction / general: CSP notices a small unexplained deduction from the wallet and asks for a wallet entry report to check it | `wallet_settlement_unexplained_wallet_deduction_general` | 1 | 1 |
 | Wallet, settlement and limits | Settlement OTP not received / general: CSP cannot raise a settlement request because the OTP does not arrive | `wallet_settlement_settlement_otp_not_received_general` | 1 | 1 |
 
 ## Reviewer notes from the first tree (66 calls)
