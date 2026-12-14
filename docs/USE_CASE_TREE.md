@@ -1,35 +1,35 @@
 # Use-case tree from real RM calls
 
-**Updated:** 14 Dec 2026 13:25 (built by `finetune/place_into_tree.py`; counts are real, from `data/finetune/tree.json`)
+**Updated:** 14 Dec 2026 13:26 (built by `finetune/place_into_tree.py`; counts are real, from `data/finetune/tree.json`)
 
 A *call* is one recording; an *instance* is one use case inside a call (a call can hold several).
 
 | | Count |
 |---|---|
-| Calls extracted | 97 |
-| … with at least one business use case | 78 |
-| … no business content (wrong number, broken audio, chit-chat) | 19 |
-| Use-case instances in the reviewed tree | 91 (71 calls) |
-| Instances in proposed new branches | 9 (7 calls) |
+| Calls extracted | 127 |
+| … with at least one business use case | 93 |
+| … no business content (wrong number, broken audio, chit-chat) | 34 |
+| Use-case instances in the reviewed tree | 103 (82 calls) |
+| Instances in proposed new branches | 15 (12 calls) |
 | Instances not yet placed | 0 |
 | Main use cases / sub-cases / sub-sub-cases (reviewed) | 9 / 28 / 41 |
-| Proposed new sub-sub-cases | 8 |
-| Transcripts used | Sarvam 97 |
-| Extraction queue: done / left / failed | 97 / 394 / 0 |
+| Proposed new sub-sub-cases | 13 |
+| Transcripts used | Sarvam 109, Whisper (older) 18 |
+| Extraction queue: done / left / failed | 127 / 364 / 0 |
 | Skipped before extraction: under 5 s of speech | 450 |
 
 
-## 1. Social scheme slab targets (`slab_target`): 27 calls, 31 instances (+2 proposed)
+## 1. Social scheme slab targets (`slab_target`): 35 calls, 39 instances (+5 proposed)
 
 Monthly slab targets for social security scheme enrolments (PMSBY, PMJJBY, APY) and account opening, and the CSP's performance against them
 
 | Sub-case / sub-sub-case | id | Calls | Instances |
 |---|---|---|---|
-| **Missed slab with service-stop warning** | `slab_target_service_stop_warning` | 8 | 8 |
-| &nbsp;&nbsp;Bank regional offices escalating: Warning comes with the point that the bank's regional or head offices (RBO/LHO) are tracking CSPs that keep missing the slab | `slab_target_service_stop_warning_bank_office_pressure` | 4 | 4 |
-| &nbsp;&nbsp;General warning: RM asks the CSP to reach the slab this month or face deactivation by a set date | `slab_target_service_stop_warning_general` | 4 | 4 |
-| **Remaining enrolments to reach slab** | `slab_target_pending_enrolments` | 12 | 13 |
-| &nbsp;&nbsp;Remaining counts shared: RM shares the pending counts per scheme and asks the CSP to complete them | `slab_target_pending_enrolments_general` | 8 | 8 |
+| **Missed slab with service-stop warning** | `slab_target_service_stop_warning` | 13 | 13 |
+| &nbsp;&nbsp;Bank regional offices escalating: Warning comes with the point that the bank's regional or head offices (RBO/LHO) are tracking CSPs that keep missing the slab | `slab_target_service_stop_warning_bank_office_pressure` | 5 | 5 |
+| &nbsp;&nbsp;General warning: RM asks the CSP to reach the slab this month or face deactivation by a set date | `slab_target_service_stop_warning_general` | 8 | 8 |
+| **Remaining enrolments to reach slab** | `slab_target_pending_enrolments` | 15 | 16 |
+| &nbsp;&nbsp;Remaining counts shared: RM shares the pending counts per scheme and asks the CSP to complete them | `slab_target_pending_enrolments_general` | 11 | 11 |
 | &nbsp;&nbsp;Substitute when one column is hard: RM lets the CSP skip or swap a slab column, e.g. skip account opening when accounts are not opening | `slab_target_pending_enrolments_substitute_product` | 3 | 3 |
 | &nbsp;&nbsp;Daily target and status-check advice: RM advises a daily enrolment target or checking slab status before month end so the slab is not missed narrowly | `slab_target_pending_enrolments_tracking_advice` | 2 | 2 |
 | **CSP struggles to find customers** | `slab_target_low_customer_pool` | 4 | 5 |
@@ -40,7 +40,7 @@ Monthly slab targets for social security scheme enrolments (PMSBY, PMJJBY, APY) 
 | **Bank or internal review of RM's slab progress** | `slab_target_rm_review` | 3 | 3 |
 | &nbsp;&nbsp;general: RM is asked for progress and commits to completing the target | `slab_target_rm_review_general` | 3 | 3 |
 
-## 2. Wallet, settlement and limits (`wallet_settlement`): 15 calls, 15 instances
+## 2. Wallet, settlement and limits (`wallet_settlement`): 15 calls, 15 instances (+1 proposed)
 
 CSP e-wallet balance, top-ups, withdrawals to bank account and withdrawal limits
 
@@ -59,7 +59,24 @@ CSP e-wallet balance, top-ups, withdrawals to bank account and withdrawal limits
 | **Withdrawal limit change** | `wallet_settlement_limit_change` | 2 | 2 |
 | &nbsp;&nbsp;general: Follow-up on a limit request that was missed or delayed | `wallet_settlement_limit_change_general` | 2 | 2 |
 
-## 3. ID, login and service access (`service_access`): 10 calls, 11 instances
+## 3. General RM support and coordination (`rm_support`): 10 calls, 12 instances
+
+Follow-ups on pending requests, app and process guidance, meetings, loan leads and support complaints
+
+| Sub-case / sub-sub-case | id | Calls | Instances |
+|---|---|---|---|
+| **Follow-up on a pending request** | `rm_support_pending_request_followup` | 6 | 6 |
+| &nbsp;&nbsp;general: Pending matter for the CSP or another agent, unread message, missing agent data or missing link | `rm_support_pending_request_followup_general` | 6 | 6 |
+| **App and process guidance** | `rm_support_guidance` | 3 | 3 |
+| &nbsp;&nbsp;general: Looking up a transaction in the app, or whether to collect a photo | `rm_support_guidance_general` | 3 | 3 |
+| **Meeting announcement** | `rm_support_meeting_announcement` | 1 | 1 |
+| &nbsp;&nbsp;general: Meeting time shared; CSP asked to watch the group | `rm_support_meeting_announcement_general` | 1 | 1 |
+| **Loan lead status** | `rm_support_loan_lead` | 1 | 1 |
+| &nbsp;&nbsp;general: Lead awaits approval before it shows in the system | `rm_support_loan_lead_general` | 1 | 1 |
+| **Support availability complaint** | `rm_support_availability_complaint` | 1 | 1 |
+| &nbsp;&nbsp;general: Complaint about weekend support hours | `rm_support_availability_complaint_general` | 1 | 1 |
+
+## 4. ID, login and service access (`service_access`): 10 calls, 11 instances (+1 proposed)
 
 CSP IDs, logins and services that are blocked, deactivated or reactivated
 
@@ -75,23 +92,6 @@ CSP IDs, logins and services that are blocked, deactivated or reactivated
 | &nbsp;&nbsp;Retailer escalates to senior management: Retailer complains to seniors about deactivation or about service still being blocked after reopening | `service_access_deactivation_reactivation_escalation` | 1 | 2 |
 | &nbsp;&nbsp;general: Checking whether a CSP wants a service closed, or enabling access for someone | `service_access_deactivation_reactivation_general` | 2 | 2 |
 
-## 4. General RM support and coordination (`rm_support`): 8 calls, 10 instances
-
-Follow-ups on pending requests, app and process guidance, meetings, loan leads and support complaints
-
-| Sub-case / sub-sub-case | id | Calls | Instances |
-|---|---|---|---|
-| **Follow-up on a pending request** | `rm_support_pending_request_followup` | 5 | 5 |
-| &nbsp;&nbsp;general: Pending matter for the CSP or another agent, unread message, missing agent data or missing link | `rm_support_pending_request_followup_general` | 5 | 5 |
-| **App and process guidance** | `rm_support_guidance` | 2 | 2 |
-| &nbsp;&nbsp;general: Looking up a transaction in the app, or whether to collect a photo | `rm_support_guidance_general` | 2 | 2 |
-| **Meeting announcement** | `rm_support_meeting_announcement` | 1 | 1 |
-| &nbsp;&nbsp;general: Meeting time shared; CSP asked to watch the group | `rm_support_meeting_announcement_general` | 1 | 1 |
-| **Loan lead status** | `rm_support_loan_lead` | 1 | 1 |
-| &nbsp;&nbsp;general: Lead awaits approval before it shows in the system | `rm_support_loan_lead_general` | 1 | 1 |
-| **Support availability complaint** | `rm_support_availability_complaint` | 1 | 1 |
-| &nbsp;&nbsp;general: Complaint about weekend support hours | `rm_support_availability_complaint_general` | 1 | 1 |
-
 ## 5. Failed customer transactions (`customer_txn_failure`): 6 calls, 7 instances
 
 Customer cash withdrawals (AePS) that failed or got stuck, and refunds to the customer
@@ -105,7 +105,21 @@ Customer cash withdrawals (AePS) that failed or got stuck, and refunds to the cu
 | **Customer blames the CSP** | `customer_txn_failure_responsibility_dispute` | 1 | 1 |
 | &nbsp;&nbsp;general: RM clarifies who is responsible for the failed transaction | `customer_txn_failure_responsibility_dispute_general` | 1 | 1 |
 
-## 6. Devices and terminals (`device_terminal`): 4 calls, 6 instances (+3 proposed)
+## 6. Onboarding and compliance documents (`onboarding_compliance`): 7 calls, 7 instances
+
+New CSP enquiries, ID creation, agreements and police verification documents
+
+| Sub-case / sub-sub-case | id | Calls | Instances |
+|---|---|---|---|
+| **New CSP centre enquiry** | `onboarding_compliance_new_csp_enquiry` | 3 | 3 |
+| &nbsp;&nbsp;general: Caller referred for location allocation and process details | `onboarding_compliance_new_csp_enquiry_general` | 3 | 3 |
+| **Pending ID creation** | `onboarding_compliance_id_creation` | 1 | 1 |
+| &nbsp;&nbsp;general: Request forwarded; CSP to wait for a call back | `onboarding_compliance_id_creation_general` | 1 | 1 |
+| **Agreement and police verification documents** | `onboarding_compliance_documents` | 3 | 3 |
+| &nbsp;&nbsp;CSP documents: CSP agreement renewal or police verification upload pending or rejected | `onboarding_compliance_documents_csp` | 2 | 2 |
+| &nbsp;&nbsp;Staff onboarding documents: Eko employee gets document reminders while verification is still pending | `onboarding_compliance_documents_staff` | 1 | 1 |
+
+## 7. Devices and terminals (`device_terminal`): 4 calls, 6 instances (+3 proposed)
 
 Biometric devices, micro ATM terminals and tablets used by CSPs
 
@@ -117,28 +131,14 @@ Biometric devices, micro ATM terminals and tablets used by CSPs
 | **Tablet compatibility** | `device_terminal_tablet_setup` | 1 | 1 |
 | &nbsp;&nbsp;general: CSP asks what to buy before enabling the tablet system | `device_terminal_tablet_setup_general` | 1 | 1 |
 
-## 7. Onboarding and compliance documents (`onboarding_compliance`): 6 calls, 6 instances
-
-New CSP enquiries, ID creation, agreements and police verification documents
-
-| Sub-case / sub-sub-case | id | Calls | Instances |
-|---|---|---|---|
-| **New CSP centre enquiry** | `onboarding_compliance_new_csp_enquiry` | 2 | 2 |
-| &nbsp;&nbsp;general: Caller referred for location allocation and process details | `onboarding_compliance_new_csp_enquiry_general` | 2 | 2 |
-| **Pending ID creation** | `onboarding_compliance_id_creation` | 1 | 1 |
-| &nbsp;&nbsp;general: Request forwarded; CSP to wait for a call back | `onboarding_compliance_id_creation_general` | 1 | 1 |
-| **Agreement and police verification documents** | `onboarding_compliance_documents` | 3 | 3 |
-| &nbsp;&nbsp;CSP documents: CSP agreement renewal or police verification upload pending or rejected | `onboarding_compliance_documents_csp` | 2 | 2 |
-| &nbsp;&nbsp;Staff onboarding documents: Eko employee gets document reminders while verification is still pending | `onboarding_compliance_documents_staff` | 1 | 1 |
-
-## 8. Account opening and enrolment process (`account_enrolment_process`): 4 calls, 4 instances (+2 proposed)
+## 8. Account opening and enrolment process (`account_enrolment_process`): 5 calls, 5 instances (+2 proposed)
 
 Problems with opening customer accounts and with scheme enrolment steps on the portal
 
 | Sub-case / sub-sub-case | id | Calls | Instances |
 |---|---|---|---|
-| **Account opening failing** | `account_enrolment_process_account_opening_failing` | 3 | 3 |
-| &nbsp;&nbsp;general: Account opening blocked; usually no fix and CSP told to work around it | `account_enrolment_process_account_opening_failing_general` | 3 | 3 |
+| **Account opening failing** | `account_enrolment_process_account_opening_failing` | 4 | 4 |
+| &nbsp;&nbsp;general: Account opening blocked; usually no fix and CSP told to work around it | `account_enrolment_process_account_opening_failing_general` | 4 | 4 |
 | **Enrolment slip reprint** | `account_enrolment_process_slip_reprint` | 1 | 1 |
 | &nbsp;&nbsp;general: No reprint option on the new portal; slip obtained from the bank | `account_enrolment_process_slip_reprint_general` | 1 | 1 |
 
@@ -164,7 +164,12 @@ New situations found in the latest calls that no reviewed branch covers. Accept,
 | Devices and terminals | Terminal subscription expired / general: A terminal's subscription has expired and the RM asks for it to be renewed | `device_terminal_terminal_subscription_expired_general` | 1 | 1 |
 | Devices and terminals | Passbook printer support / Remote installation: RM installs the passbook printer remotely using remote-access details from the CSP | `device_terminal_passbook_printer_support_remote_installation` | 1 | 1 |
 | Reports and commission | Report figures mismatch / general: CSP says figures shared by the RM do not match their report and asks the RM to check | `reports_commission_report_figures_mismatch_general` | 1 | 1 |
-| Social scheme slab targets | Plain slab reminder / general: RM asks the CSP to reach the slab this month without a warning or counts, and the CSP agrees | `slab_target_plain_slab_reminder_general` | 2 | 2 |
+| Reports and commission | Commission not received / general: CSP says commission has not been credited and no update has been given | `reports_commission_commission_not_received_general` | 1 | 1 |
+| ID, login and service access | Transaction password reset / general: CSP asks the RM to reset their transaction password | `service_access_transaction_password_reset_general` | 1 | 1 |
+| Social scheme slab targets | Plain slab reminder / general: RM asks the CSP to reach the slab this month without a warning or counts, and the CSP agrees | `slab_target_plain_slab_reminder_general` | 3 | 3 |
+| Social scheme slab targets | CSP objects to slab target / general: CSP pushes back on the RM's slab push, e.g. saying the same was asked before and only hurt them; no agreement | `slab_target_csp_objects_to_slab_target_general` | 1 | 1 |
+| Social scheme slab targets | CSP asks RM to review slab / general: CSP asks the RM to look into their slab because it has stayed unchanged for months | `slab_target_csp_asks_rm_to_review_slab_general` | 1 | 1 |
+| Wallet, settlement and limits | Deduction status check / general: CSP asks whether an expected amount has been deducted and wants updates sent to them personally | `wallet_settlement_deduction_status_check_general` | 1 | 1 |
 
 ## Reviewer notes from the first tree (66 calls)
 
