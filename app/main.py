@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
-from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, data_report, db, google_auth, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, voiceprint  # noqa: E402
+from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, data_report, db, google_auth, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, use_cases, voiceprint  # noqa: E402
 from .logging_config import setup_logging  # noqa: E402
 from .seed import seed_if_demo  # noqa: E402
 from .taxonomy import CATEGORIES, SLOT_LABELS, STT_CONFIDENCE_MIN, INTENT_CONFIDENCE_MIN, MAX_MISUNDERSTOOD  # noqa
@@ -700,7 +700,7 @@ def config():
                            "max_misunderstood": MAX_MISUNDERSTOOD},
             "categories": {k: {"label": v["label"], "priority": v["priority"], "slots": v["slots"]}
                            for k, v in CATEGORIES.items()},
-            "slot_labels": SLOT_LABELS}
+            "slot_labels": SLOT_LABELS, "use_cases": use_cases.top_level()}
 
 
 @app.get("/api/rms", dependencies=[Depends(allow("admin", "ops", "rm"))])
@@ -2281,6 +2281,21 @@ def cleanup_recordings():
     """Put every recording that has audio but no transcript back in the queue."""
     n = recordings.requeue_untranscribed()
     return {"requeued": n}
+
+
+@app.post("/api/recordings/extraction-import", dependencies=[Depends(allow("admin"))])
+async def import_extraction(file: UploadFile = File(...)):
+    """The Opus extraction's summaries and use cases, made on the laptop (finetune/export_extraction.py)."""
+    data = await file.read(5_000_001)
+    if len(data) > 5_000_000:
+        raise HTTPException(413, "File too large")
+    try:
+        items = json.loads(data)
+    except ValueError:
+        raise HTTPException(400, "Not a JSON file")
+    if not isinstance(items, dict):
+        raise HTTPException(400, "Expected a JSON object keyed by recording id")
+    return recordings.import_extraction(items)
 
 
 # ------------------------------------------------------------------ Prachi API (Phase 7: DC recording submission)

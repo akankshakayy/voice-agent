@@ -37,7 +37,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from . import call_metrics, db, integrations, llm_chain, llm_engine, misheard, report, sarvam, stt, telemetry, voiceprint
+from . import call_metrics, db, integrations, llm_chain, llm_engine, misheard, report, sarvam, stt, telemetry, use_cases, voiceprint
 from .taxonomy import CATEGORIES, SLOT_LABELS
 
 log = logging.getLogger("eko.recordings")
@@ -754,13 +754,27 @@ REVIEW_TOOL = {
                             "description": "When lines carry voice labels: who each voice is, e.g. {\"A\": \"rm\", "
                                            "\"B\": \"csp\"}."},
             "is_csp_call": {"type": "boolean",
-                            "description": "False if this is not an RM-CSP work conversation (wrong number, "
-                                           "voicemail, personal call, no real conversation)."},
+                            "description": "False ONLY for a wrong number, voicemail/IVR, a personal call or no real "
+                                           "conversation. A hard-to-read transcript is no reason for false. "
+                                           "When unsure, true."},
+            "quality_note": {"type": "string",
+                             "description": "Transcript problems that limit what can be said (garbled, cut off, "
+                                            "one side missing); empty if none."},
+            "use_cases": {"type": "array", "description": "Every matter of the call, in the order they come up.",
+                          "items": {"type": "object", "required": ["node", "summary"], "properties": {
+                              "node": {"type": "string",
+                                       "description": "Code of the deepest fitting node in the tree, e.g. "
+                                                      "\"2.1.3\", or \"proposed\"."},
+                              "proposed_under": {"type": "string",
+                                                 "description": "For a proposed one: code of the closest existing "
+                                                                "node, or empty."},
+                              "proposed_label": {"type": "string",
+                                                 "description": "For a proposed one: short general English label."},
+                              "summary": {"type": "string",
+                                          "description": "One English sentence: this matter, as said in the call."}}}},
             "language": {"type": "string", "enum": ["hi", "hinglish", "en", "other"]},
             "issue_segment": {"type": "integer",
                               "description": "Line number where the CSP first describes their main issue; -1 if none."},
-            "intent": {"type": "string", "enum": llm_engine.INTENTS},
-            "intent_confidence": {"type": "number", "minimum": 0, "maximum": 1},
             "slots": {"type": "object", "properties": {k: {"type": "string", "description": v}
                                                        for k, v in SLOT_LABELS.items()},
                       "description": "Issue details stated anywhere in the call. Leave out what wasn't said."},
@@ -769,33 +783,50 @@ REVIEW_TOOL = {
             "resolution": {"type": "string", "enum": RESOLUTIONS},
             "rm_handling": {"type": "string",
                             "description": "1-3 short English sentences: what the RM checked, explained or "
-                                           "promised. Used to teach the voice agent how RMs solve this issue."},
-            "summary": {"type": "string", "description": "1-2 English sentences: what the call was about."},
+                                           "promised, only as said in the call; \"RM's response unclear\" if unclear."},
+            "summary": {"type": "string", "description": "1-2 English sentences: what the call was about, only as "
+                                                         "said in the call."},
         },
-        "required": ["speakers", "is_csp_call", "language", "issue_segment", "intent", "intent_confidence",
+        "required": ["speakers", "is_csp_call", "quality_note", "language", "issue_segment", "use_cases",
                      "sentiment", "resolution", "rm_handling", "summary"],
     },
 }
 
 
 def _review_prompt() -> str:
-    cats = "\n".join(f"- {k}: {v['label']}" for k, v in CATEGORIES.items())
-    return f"""You review recorded phone calls of Eko Relationship Managers (RMs). On most calls the RM talks to a
-CSP: a retailer who offers Eko services (DMT money transfer, AePS cash withdrawal, BBPS bills, recharge) at
-their shop. The transcript comes from speech-to-text: it has mistakes and does not say who spoke. Personal
+    return f"""You review recorded phone calls of Eko Relationship Managers (RMs). The RM supports CSPs: shopkeepers
+who run a bank's customer service point and offer Eko's services at their shop. Real calls are mostly about:
+monthly slab targets for social security schemes (PMJJBY "JBY", PMSBY "SBY", APY) and account opening, often with a
+warning that the service will be stopped; the CSP's wallet, settlement to the bank and limits; ID, login and service
+access; failed customer transactions (customer debited, money not received); devices and terminals (biometric
+scanner, mapping); onboarding and compliance documents. The RM also talks to distributors, bank staff and colleagues
+about CSP work. The transcript comes from speech-to-text: it has mistakes and does not say who spoke. Personal
 numbers are already masked, e.g. [PHONE], [AADHAAR].
 
 For every numbered line decide who said it: "rm" (the Eko RM: greets the CSP by name, asks for details,
 checks, explains, promises a follow-up), "csp" (the retailer: reports problems, asks about money, commission,
-their ID), "other" (anyone else, e.g. a customer at the shop) or "unknown". Speakers usually alternate, but one
-person often speaks several lines in a row.
+their ID), "other" (anyone else, e.g. a customer at the shop or bank staff) or "unknown". Speakers usually
+alternate, but one person often speaks several lines in a row.
 When lines carry a voice label, e.g. "(voice A)", the voices were separated from the sound itself, so every line
 with the same voice is the same person. Then fill voice_roles (which person each voice is), judging from
 everything that voice says, and give each line its voice's role in speakers.
-Then classify the call into one issue type:
-{cats}
-- unknown: none of these, or no issue
-Use the call_review tool. Write summary and rm_handling in English."""
+
+USE CASES: list every matter the call is about, in the order they come up; a call can have several. Put each at the
+deepest node of this tree that fits, by its code (use case "2", sub-case "2.1", sub-sub-case "2.1.3"). If nothing
+fits, set node to "proposed", proposed_under to the code of the closest existing node (or empty) and proposed_label
+to a short general English label (no names, amounts or dates). Never force a matter into a node that does not fit.
+{use_cases.outline()}
+
+SUMMARY and rm_handling: say only what is in the transcript. Never invent an RM action, promise or follow-up. If
+what the RM did is unclear, write "RM's response unclear". If a product or matter cannot be made out, say so
+instead of guessing one.
+
+is_csp_call: false ONLY for a wrong number, voicemail or IVR, a personal call, or no real conversation (a single
+line, nobody answering). Any real work conversation of the RM, also with a distributor, bank staff or a colleague,
+is true. A hard-to-read transcript is NOT a reason for false: mark it true and describe the problem in quality_note.
+When unsure, true.
+
+Use the call_review tool. Write summary, rm_handling, quality_note and the use case summaries in English."""
 
 
 def _review_input(segs: list[dict], rm_voice: str | None = None, max_chars: int = MAX_PROMPT_CHARS) -> str:
@@ -915,8 +946,9 @@ def clean_review(out: dict, segs: list[dict], rm_voice: str | None = None) -> di
     except (TypeError, ValueError):
         i = -1
     out["issue_segment"] = i if 0 <= i < len(segs) else -1
-    if out.get("intent") not in llm_engine.INTENTS:
-        out["intent"] = "unknown"
+    out["use_cases"] = use_cases.clean(out.get("use_cases"))
+    out["quality_note"] = str(out.get("quality_note") or "").strip()[:300] or None
+    out["intent"] = out["intent_confidence"] = None     # the tree's use cases replace the fixed issue type
     if out.get("resolution") not in RESOLUTIONS:
         out["resolution"] = "unclear"
     return out
@@ -1094,6 +1126,7 @@ def process_one(r: dict, backfill: bool = False):
               is_csp_call=None if not review else int(bool(review.get("is_csp_call"))),
               language=review.get("language"), issue_segment=review.get("issue_segment"),
               intent=review.get("intent"), intent_confidence=review.get("intent_confidence"),
+              use_cases_json=review.get("use_cases") if review else None, quality_note=review.get("quality_note"),
               slots_json=review.get("slots") or {}, sentiment=review.get("sentiment"),
               resolution=review.get("resolution"), rm_handling=review.get("rm_handling"),
               summary=review.get("summary"), model=model)
@@ -1351,10 +1384,40 @@ LIST_COLS = """r.id, r.rm_id, m.name AS rm_name, r.csp_id, c.name AS csp_name, c
                r.duration_sec, r.direction, r.uploaded_at, r.status, r.error, r.attempts, r.is_csp_call, r.language,
                r.intent, r.sentiment, r.resolution, r.summary, r.orig_name, r.intent_confidence, r.stt_confidence,
                r.checked_at, r.issue_checked_at, r.stt_words, r.call_type, r.mode, r.dc_id, r.employee_id,
+               r.use_cases_json, r.quality_note, r.extraction_json,
                CASE WHEN r.status='too_short' THEN json_extract(r.stt_json, '$.too_short.audio_s') END AS short_audio_s,
                CASE WHEN r.transcript_json IS NOT NULL AND r.transcript_json NOT IN ('', '[]') THEN 1 ELSE 0 END AS has_transcript,
                CASE WHEN r.stt_words > 0 THEN ROUND(1.0 * r.stt_errors / r.stt_words, 4) END AS stt_wer,
                CASE WHEN r.token_id IS NULL THEN 'manual' ELSE 'phone' END AS source"""
+
+
+def import_extraction(items: dict) -> dict:
+    """Store the Opus extraction (finetune/export_extraction.py) on its recordings: summary and tree use cases."""
+    known = {r["id"] for r in db.q("SELECT id FROM recordings")}
+    updated, missing = 0, []
+    for key, it in (items or {}).items():
+        try:
+            rec_id = int(key)
+        except ValueError:
+            continue
+        if rec_id not in known or not isinstance(it, dict):
+            missing.append(key)
+            continue
+        db.update("recordings", rec_id, extraction_json={
+            "summary": str(it.get("summary") or "").strip()[:600],
+            "use_cases": use_cases.clean(it.get("use_cases")),
+            "is_real_conversation": bool(it.get("is_real_conversation", True)),
+            "quality_note": str(it.get("quality_note") or "").strip()[:300] or None,
+            "model": str(it.get("model") or "")[:60], "imported_at": time.time()})
+        updated += 1
+    return {"updated": updated, "not_found": len(missing)}
+
+
+def _with_use_cases(r: dict) -> dict:
+    """The page shows the Opus extraction's summary and use cases where there is one, else the review's."""
+    r["use_cases"] = json.loads(r.pop("use_cases_json", None) or "null")
+    r["extraction"] = json.loads(r.pop("extraction_json", None) or "null")
+    return r
 
 
 def list_recordings(status: str | None = None, rm_id: int | None = None, limit: int = 200, call_type: str | None = None, mode: str | None = None, employee_id: int | None = None) -> list[dict]:
@@ -1383,7 +1446,7 @@ def list_recordings(status: str | None = None, rm_id: int | None = None, limit: 
     log.debug(f"  SQL: {sql}")
     log.debug(f"  Args: {args + [limit_val]}")
 
-    result = db.q(sql, (*args, limit_val))
+    result = [_with_use_cases(r) for r in db.q(sql, (*args, limit_val))]
     log.debug(f"  Returned {len(result)} recordings")
     if result and len(result) > 0:
         log.debug(f"  First result keys: {list(result[0].keys())}")
@@ -1400,6 +1463,7 @@ def get_recording(rec_id: int) -> dict | None:
                  FROM recordings r LEFT JOIN rms m ON m.id=r.rm_id
                  LEFT JOIN csps c ON c.id=r.csp_id WHERE r.id=?""", (rec_id,), one=True)
     if r:
+        _with_use_cases(r)
         r["timing"] = json.loads(r.pop("timing_json") or "null")
         r["transcript"] = json.loads(r.pop("transcript_json") or "[]")
         r["slots"] = json.loads(r.pop("slots_json") or "{}")

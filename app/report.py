@@ -225,7 +225,8 @@ The exact value and what it refers to. Masked values like [PHONE] stay masked.
 ## Open questions and unclear parts
 At most 8 bullets: real unanswered questions first, then only the unclear passages that matter.
 The transcript comes from speech-to-text: where a common word was clearly misheard, write the intended word, but never
-guess numbers, amounts, dates, IDs or names: copy them exactly or mark them unclear. Use only what was said."""
+guess numbers, amounts, dates, IDs or names: copy them exactly or mark them unclear. Use only what was said: never
+invent an RM action, promise or follow-up; where what the RM did is unclear, write "RM's response unclear"."""
 SUMMARY_TOOL = {"name": "detailed_summary", "description": "Return the detailed summary of the call.",
                 "parameters": {"type": "object", "required": ["detailed_summary"],
                                "properties": {"detailed_summary": {"type": "string",
