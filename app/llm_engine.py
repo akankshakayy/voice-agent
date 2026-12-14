@@ -161,7 +161,7 @@ def _first_name(name: str | None) -> str:
     return (name or "").split()[0] if (name or "").strip() else ""
 
 
-def _system_prompt(state: dict, split: bool = False):
+def _system_prompt(state: dict, split: bool = False, with_playbook: bool = True):
     """Return (system_prompt_text, tier_tokens_dict) for token accounting.
 
     Tier structure for context accounting:
@@ -221,7 +221,7 @@ commitment the CSP makes, a document to send, a callback promised: each is an op
 CATEGORIES
 {cats}
 
-{playbook("outbound" if outbound else "inbound")}
+{playbook("outbound" if outbound else "inbound") if with_playbook else ""}
 DETAIL (SLOT) KEYS: {slot_keys}
 Record in `slots` EVERY detail the caller has stated anywhere in the call, starting with their very first
 message - e.g. "I deposited 10000 by NEFT, UTR 412398765432" -> amount=10000, payment_mode=NEFT,
@@ -418,6 +418,25 @@ def _compat_tool() -> dict:
                                              "description": AGENT_TURN_TOOL["description"], "parameters": params}}
 
 
+def _salvage(failed: str | None) -> dict | None:
+    """agent_turn arguments from a rejected tool call's generated text, when it holds a usable reply."""
+    if not failed:
+        return None
+    try:
+        data = json.loads(failed[failed.index("{"):failed.rindex("}") + 1])
+    except ValueError:
+        return None
+    for d in (data, data.get("arguments"), data.get("parameters")) if isinstance(data, dict) else ():
+        if isinstance(d, str):
+            try:
+                d = json.loads(d)
+            except ValueError:
+                continue
+        if isinstance(d, dict) and isinstance(d.get("reply"), str) and d["reply"].strip() and d.get("action"):
+            return d
+    return None
+
+
 class OpenAICompatEngine:
     """Groq / Gemini through their OpenAI-compatible APIs (free tiers, rate-limited).
 
@@ -441,7 +460,9 @@ class OpenAICompatEngine:
 
     def decide(self, state: dict, user_text: str) -> dict:
         from openai import BadRequestError, RateLimitError
-        system, tier_tokens = _system_prompt(state)
+        # Groq's free tier allows 8,000 tokens a minute per model; with the playbook (~1,700 tokens) a turn is ~4,000,
+        # so two turns a minute exhaust a model and the rules engine answers. GROQ_PLAYBOOK=on puts it back.
+        system, tier_tokens = _system_prompt(state, with_playbook=os.environ.get("GROQ_PLAYBOOK", "off") == "on")
         messages = [{"role": "system", "content": system}] + _build_messages(state, user_text)
         now = time.time()
         ready = [m for m in self.models if self._cooldown.get(m, 0) <= now] or self.models[-1:]
@@ -473,10 +494,26 @@ class OpenAICompatEngine:
                 if i == len(ready) - 1:
                     raise
             except BadRequestError as e:
-                # The model answered without calling agent_turn, or with arguments that break its schema:
-                # a model-specific slip, so let the next model try before giving up on the LLM
+                # The model answered without calling agent_turn, called it by a wrong name ("agent Turn",
+                # "agent_thinking": gpt-oss on Groq, intermittent) or broke its schema. Use what it generated if
+                # that holds a reply; else ask the same model once more, then the next one.
                 msg = str(e).lower()
-                if not ("tool_use_failed" in msg or "tool call validation" in msg) or i == len(ready) - 1:
+                if not ("tool_use_failed" in msg or "tool call validation" in msg):
+                    raise
+                out = _salvage((e.body or {}).get("failed_generation") if isinstance(e.body, dict) else None)
+                if out:
+                    d = _parse(out, state, self.name, (time.perf_counter() - t0) * 1000, 0, 0, model)
+                    d["trace"] = {"system": system, "messages": messages[1:], "raw": out, "tier_tokens": tier_tokens}
+                    return d
+                try:
+                    resp = self.client.chat.completions.create(
+                        model=model, max_tokens=900, temperature=0.3, messages=messages, tools=[self.tool],
+                        tool_choice={"type": "function", "function": {"name": "agent_turn"}}, **kw)
+                    if resp.choices[0].message.tool_calls:
+                        break
+                except (BadRequestError, RateLimitError):
+                    pass
+                if i == len(ready) - 1:
                     raise
         latency = (time.perf_counter() - t0) * 1000
         calls = resp.choices[0].message.tool_calls

@@ -1,21 +1,21 @@
 # Use-case tree from real RM calls
 
-**Updated:** 14 Dec 2026 13:49 (built by `finetune/place_into_tree.py`; counts are real, from `data/finetune/tree.json`)
+**Updated:** 14 Dec 2026 13:57 (built by `finetune/place_into_tree.py`; counts are real, from `data/finetune/tree.json`)
 
 A *call* is one recording; an *instance* is one use case inside a call (a call can hold several).
 
 | | Count |
 |---|---|
-| Calls extracted | 337 |
-| … with at least one business use case | 183 |
-| … no business content (wrong number, broken audio, chit-chat) | 154 |
+| Calls extracted | 359 |
+| … with at least one business use case | 200 |
+| … no business content (wrong number, broken audio, chit-chat) | 159 |
 | Use-case instances in the reviewed tree | 159 (136 calls) |
 | Instances in proposed new branches | 63 (58 calls) |
 | Instances not yet placed | 0 |
 | Main use cases / sub-cases / sub-sub-cases (reviewed) | 9 / 28 / 41 |
 | Proposed new sub-sub-cases | 47 |
-| Transcripts used | Sarvam 109, Whisper (older) 228 |
-| Extraction queue: done / left / failed | 337 / 154 / 0 |
+| Transcripts used | Sarvam 109, Whisper (older) 250 |
+| Extraction queue: done / left / failed | 359 / 0 / 132 |
 | Skipped before extraction: under 5 s of speech | 450 |
 
 
