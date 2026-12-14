@@ -16,7 +16,8 @@ YES = ["haan", "han", "haa", "ha ji", "ji haan", "yes", "ji", "theek", "thik", "
 NO = ["nahi", "nahin", "no", "galat", "mat", "नहीं", "गलत", "मत", "wrong", "don't", "not correct"]
 BYE = ["bas", "bus itna", "thank", "dhanyavad", "dhanyawad", "shukriya", "bye", "kuch nahi", "बस", "धन्यवाद", "शुक्रिया"]
 DONT_KNOW = ["nahi pata", "pata nahi", "yaad nahi", "malum nahi", "nahi maloom", "don't know", "dont know",
-             "पता नहीं", "याद नहीं", "मालूम नहीं"]
+             "pata nahin", "yaad nahin", "don't remember", "dont remember", "do not remember", "not remember",
+             "no idea", "पता नहीं", "याद नहीं", "मालूम नहीं"]
 
 MONTHS = {
     "jan": "January", "january": "January", "janvari": "January", "जनवरी": "January",

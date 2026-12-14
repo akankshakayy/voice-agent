@@ -1,6 +1,6 @@
 # Training dataset for the agent
 
-**Updated:** 14 Dec 2026 13:50, by `finetune/build_dataset.py` (rebuilt after every extraction batch by `finetune/run_batches.py`). The data itself is in `data/finetune/dataset/` and is **not in git**: it holds real call text (masked).
+**Updated:** 14 Dec 2026 13:58, by `finetune/build_dataset.py` (rebuilt after every extraction batch by `finetune/run_batches.py`). The data itself is in `data/finetune/dataset/` and is **not in git**: it holds real call text (masked).
 
 ## What is in it
 
@@ -10,7 +10,7 @@
 | `scorecard_draft.jsonl` / `.csv` | Test cases: real openings and follow-up turns with the expected branch, details and next action. **DRAFT** until a person reviews them | 507 (180 openings) |
 | `use_case_cards.json` | Per branch: details to collect, right next action, priority, resolution time (majority over its calls, with the votes) | 86 branches |
 | `review.md` | Readable copy for a person to check, up to 3 calls per branch | – |
-| `calls/<id>.json` | Per-call annotation cache (one Claude CLI pass per call) | 337 of 337 extracted calls |
+| `calls/<id>.json` | Per-call annotation cache (one Claude CLI pass per call) | 342 of 359 extracted calls |
 
 ## Examples per use case
 
