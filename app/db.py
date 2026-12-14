@@ -403,6 +403,14 @@ def conn(retry=True) -> sqlite3.Connection:
                 _conn.commit()
             except sqlite3.OperationalError as e:
                 _raise_unless_duplicate_column(e)
+        # Use cases from the tree (app/use_cases.py), the review's transcript note, and the Opus extraction
+        for col in ("use_cases_json", "quality_note", "extraction_json"):
+            if col not in {r[1] for r in _conn.execute("PRAGMA table_info(recordings)")}:
+                try:
+                    _conn.execute(f"ALTER TABLE recordings ADD COLUMN {col} TEXT")
+                    _conn.commit()
+                except sqlite3.OperationalError as e:
+                    _raise_unless_duplicate_column(e)
         # Phase 4+ migrations: mode, dc_id, employee_id for mode-aware recordings
         for col, dtype in [("mode", "TEXT DEFAULT 'rm'"), ("dc_id", "INTEGER"), ("employee_id", "INTEGER")]:
             if col not in {r[1] for r in _conn.execute("PRAGMA table_info(recordings)")}:

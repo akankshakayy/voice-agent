@@ -1,0 +1,1142 @@
+{
+ "use_cases": [
+  {
+   "id": "slab_target",
+   "label": "Social scheme slab targets",
+   "description": "Monthly slab targets for social security scheme enrolments (PMSBY, PMJJBY, APY) and account opening, and the CSP's performance against them",
+   "sub_cases": [
+    {
+     "id": "slab_target_service_stop_warning",
+     "label": "Missed slab with service-stop warning",
+     "description": "CSP has missed the slab for one or more months and is warned that services will be stopped if it is missed again",
+     "sub_sub_cases": [
+      {
+       "id": "slab_target_service_stop_warning_bank_office_pressure",
+       "label": "Bank regional offices escalating",
+       "description": "Warning comes with the point that the bank's regional or head offices (RBO/LHO) are tracking CSPs that keep missing the slab"
+      },
+      {
+       "id": "slab_target_service_stop_warning_general",
+       "label": "General warning",
+       "description": "RM asks the CSP to reach the slab this month or face deactivation by a set date"
+      }
+     ]
+    },
+    {
+     "id": "slab_target_pending_enrolments",
+     "label": "Remaining enrolments to reach slab",
+     "description": "RM tells the CSP how many scheme enrolments are still needed this month to reach the slab",
+     "sub_sub_cases": [
+      {
+       "id": "slab_target_pending_enrolments_general",
+       "label": "Remaining counts shared",
+       "description": "RM shares the pending counts per scheme and asks the CSP to complete them"
+      },
+      {
+       "id": "slab_target_pending_enrolments_substitute_product",
+       "label": "Substitute when one column is hard",
+       "description": "RM lets the CSP skip or swap a slab column, e.g. skip account opening when accounts are not opening"
+      },
+      {
+       "id": "slab_target_pending_enrolments_tracking_advice",
+       "label": "Daily target and status-check advice",
+       "description": "RM advises a daily enrolment target or checking slab status before month end so the slab is not missed narrowly"
+      }
+     ]
+    },
+    {
+     "id": "slab_target_low_customer_pool",
+     "label": "CSP struggles to find customers",
+     "description": "CSP says enrolments are low because customers are already enrolled, rural, or already covered by the bank; RM pushes for more or suggests ways to find customers",
+     "sub_sub_cases": [
+      {
+       "id": "slab_target_low_customer_pool_general",
+       "label": "Few eligible customers",
+       "description": "CSP explains why few new customers can be enrolled"
+      },
+      {
+       "id": "slab_target_low_customer_pool_camp",
+       "label": "Customer camp suggestion",
+       "description": "RM suggests holding a camp, e.g. near a bank branch, to bring in new customers"
+      }
+     ]
+    },
+    {
+     "id": "slab_target_csp_inactive",
+     "label": "CSP inactive due to personal emergency",
+     "description": "Zero or low enrolments because the CSP's shop was closed for a family emergency",
+     "sub_sub_cases": [
+      {
+       "id": "slab_target_csp_inactive_general",
+       "label": "general",
+       "description": "CSP explains the absence and promises to make up next time"
+      }
+     ]
+    },
+    {
+     "id": "slab_target_rm_review",
+     "label": "Bank or internal review of RM's slab progress",
+     "description": "A bank official or colleague asks the RM whether their CSPs will reach this month's slab or target",
+     "sub_sub_cases": [
+      {
+       "id": "slab_target_rm_review_general",
+       "label": "general",
+       "description": "RM is asked for progress and commits to completing the target"
+      }
+     ]
+    },
+    {
+     "id": "slab_target_plain_slab_reminder",
+     "label": "Plain slab reminder",
+     "description": "RM asks the CSP to reach the slab this month without a warning or counts, and the CSP agrees",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "slab_target_plain_slab_reminder_general",
+       "label": "general",
+       "description": "RM asks the CSP to reach the slab this month without a warning or counts, and the CSP agrees",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "slab_target_csp_objects_to_slab_target",
+     "label": "CSP objects to slab target",
+     "description": "CSP pushes back on the RM's slab push, e.g. saying the same was asked before and only hurt them; no agreement",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "slab_target_csp_objects_to_slab_target_general",
+       "label": "general",
+       "description": "CSP pushes back on the RM's slab push, e.g. saying the same was asked before and only hurt them; no agreement",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "slab_target_csp_asks_rm_to_review_slab",
+     "label": "CSP asks RM to review slab",
+     "description": "CSP asks the RM to look into their slab because it has stayed unchanged for months",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "slab_target_csp_asks_rm_to_review_slab_general",
+       "label": "general",
+       "description": "CSP asks the RM to look into their slab because it has stayed unchanged for months",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "slab_target_internal_target_planning_among_staff",
+     "label": "Internal target planning among staff",
+     "description": "Staff split overall scheme targets into daily per-CSP targets in a sheet and plan to collect daily updates",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "slab_target_internal_target_planning_among_staff_per_csp_target_allocation_sheet",
+       "label": "Per-CSP target allocation sheet",
+       "description": "Staff split overall scheme targets into daily per-CSP targets in a sheet and plan to collect daily updates",
+       "proposed": true
+      },
+      {
+       "id": "slab_target_internal_target_planning_among_staff_written_warning_to_underperforming_csps",
+       "label": "Written warning to underperforming CSPs",
+       "description": "Staff discuss that CSPs missing targets can be replaced under bank guidelines and agree to communicate this in writing",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wallet_settlement",
+   "label": "Wallet, settlement and limits",
+   "description": "CSP e-wallet balance, top-ups, withdrawals to bank account and withdrawal limits",
+   "sub_cases": [
+    {
+     "id": "wallet_settlement_withdrawal_pending",
+     "label": "Wallet withdrawal not received in bank",
+     "description": "CSP requested a withdrawal or settlement from the wallet and the money has not been debited or has not reached their bank account",
+     "sub_sub_cases": [
+      {
+       "id": "wallet_settlement_withdrawal_pending_urgent_cash",
+       "label": "Urgent cash need",
+       "description": "CSP needs the money quickly, e.g. waiting at the branch or bank access limited"
+      },
+      {
+       "id": "wallet_settlement_withdrawal_pending_portal_down",
+       "label": "Delayed by portal outage",
+       "description": "Processing is stuck because the internal finance portal is down"
+      },
+      {
+       "id": "wallet_settlement_withdrawal_pending_general",
+       "label": "general",
+       "description": "CSP asks for the status of a pending withdrawal or held amount"
+      }
+     ]
+    },
+    {
+     "id": "wallet_settlement_topup_pending",
+     "label": "Wallet top-up not credited",
+     "description": "A wallet load or top-up request has not been credited to the CSP's e-wallet",
+     "sub_sub_cases": [
+      {
+       "id": "wallet_settlement_topup_pending_general",
+       "label": "general",
+       "description": "Top-up delayed, often during a known issue announced in the group"
+      }
+     ]
+    },
+    {
+     "id": "wallet_settlement_balance_report_unavailable",
+     "label": "Balance or report cannot be checked",
+     "description": "E-wallet balance or transaction report cannot be opened, by the CSP or the RM",
+     "sub_sub_cases": [
+      {
+       "id": "wallet_settlement_balance_report_unavailable_general",
+       "label": "general",
+       "description": "Balance or report check blocked, usually by a portal outage"
+      }
+     ]
+    },
+    {
+     "id": "wallet_settlement_wrong_bank_account",
+     "label": "Settlement to wrong bank account",
+     "description": "Settlements go to a different linked account than the CSP wants and the account details need updating",
+     "sub_sub_cases": [
+      {
+       "id": "wallet_settlement_wrong_bank_account_general",
+       "label": "general",
+       "description": "CSP asks to change the settlement account"
+      }
+     ]
+    },
+    {
+     "id": "wallet_settlement_limit_change",
+     "label": "Withdrawal limit change",
+     "description": "CSP requests a change to their withdrawal limit or follows up on one",
+     "sub_sub_cases": [
+      {
+       "id": "wallet_settlement_limit_change_general",
+       "label": "general",
+       "description": "Follow-up on a limit request that was missed or delayed"
+      }
+     ]
+    },
+    {
+     "id": "wallet_settlement_deduction_status_check",
+     "label": "Deduction status check",
+     "description": "CSP asks whether an expected amount has been deducted and wants updates sent to them personally",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "wallet_settlement_deduction_status_check_general",
+       "label": "general",
+       "description": "CSP asks whether an expected amount has been deducted and wants updates sent to them personally",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "wallet_settlement_wallet_balance_mismatch",
+     "label": "Wallet balance mismatch",
+     "description": "CSP says the previous day's closing balance does not match the current balance and asks for it to be checked",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "wallet_settlement_wallet_balance_mismatch_general",
+       "label": "general",
+       "description": "CSP says the previous day's closing balance does not match the current balance and asks for it to be checked",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "wallet_settlement_unexplained_wallet_deduction",
+     "label": "Unexplained wallet deduction",
+     "description": "CSP notices a small unexplained deduction from the wallet and asks for a wallet entry report to check it",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "wallet_settlement_unexplained_wallet_deduction_general",
+       "label": "general",
+       "description": "CSP notices a small unexplained deduction from the wallet and asks for a wallet entry report to check it",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "wallet_settlement_settlement_otp_not_received",
+     "label": "Settlement OTP not received",
+     "description": "CSP cannot raise a settlement request because the OTP does not arrive",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "wallet_settlement_settlement_otp_not_received_general",
+       "label": "general",
+       "description": "CSP cannot raise a settlement request because the OTP does not arrive",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "wallet_settlement_unspecified_settlement_matter",
+     "label": "Unspecified settlement matter",
+     "description": "RM briefly raises a settlement matter but the call does not make clear what it is",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "wallet_settlement_unspecified_settlement_matter_general",
+       "label": "general",
+       "description": "RM briefly raises a settlement matter but the call does not make clear what it is",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "customer_txn_failure",
+   "label": "Failed customer transactions",
+   "description": "Customer cash withdrawals (AePS) that failed or got stuck, and refunds to the customer",
+   "sub_cases": [
+    {
+     "id": "customer_txn_failure_debited_not_credited",
+     "label": "Customer debited, money not received",
+     "description": "Customer's bank account was debited but the transaction failed, or an expected credit has not arrived",
+     "sub_sub_cases": [
+      {
+       "id": "customer_txn_failure_debited_not_credited_csp_wallet",
+       "label": "Not credited to CSP wallet",
+       "description": "Withdrawal left the customer's account but the CSP's wallet was not credited"
+      },
+      {
+       "id": "customer_txn_failure_debited_not_credited_refund_pending",
+       "label": "Refund to customer delayed",
+       "description": "Stuck withdrawal not refunded to the customer's account after the expected time"
+      },
+      {
+       "id": "customer_txn_failure_debited_not_credited_check_statement",
+       "label": "Check bank statement first",
+       "description": "Customer says a credit is late; RM advises checking the bank statement and complaining at the branch if missing"
+      }
+     ]
+    },
+    {
+     "id": "customer_txn_failure_responsibility_dispute",
+     "label": "Customer blames the CSP",
+     "description": "Customer holds the CSP responsible for stuck money and the RM explains it is a bank-side issue",
+     "sub_sub_cases": [
+      {
+       "id": "customer_txn_failure_responsibility_dispute_general",
+       "label": "general",
+       "description": "RM clarifies who is responsible for the failed transaction"
+      }
+     ]
+    },
+    {
+     "id": "customer_txn_failure_failed_transaction_amount_not_returned_to_wallet",
+     "label": "Failed transaction amount not returned to wallet",
+     "description": "CSP says money from a failed transaction was not refunded to their wallet; RM asks for the transaction report to check",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "customer_txn_failure_failed_transaction_amount_not_returned_to_wallet_general",
+       "label": "general",
+       "description": "CSP says money from a failed transaction was not refunded to their wallet; RM asks for the transaction report to check",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "customer_txn_failure_wrongful_debit_needing_reversal",
+     "label": "Wrongful debit needing reversal",
+     "description": "CSP says money was wrongly deducted, e.g. after a retry, and wants it reversed, but the colleague who handles it is on leave",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "customer_txn_failure_wrongful_debit_needing_reversal_handler_unavailable",
+       "label": "Handler unavailable",
+       "description": "CSP says money was wrongly deducted, e.g. after a retry, and wants it reversed, but the colleague who handles it is on leave",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "customer_txn_failure_customer_debited_money_not_received",
+     "label": "Customer debited, money not received",
+     "description": "Ticket is marked cleared but the money has not arrived; CSP wants proof to show the customer",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "customer_txn_failure_customer_debited_money_not_received_ticket_shows_cleared_proof_needed",
+       "label": "Ticket shows cleared, proof needed",
+       "description": "Ticket is marked cleared but the money has not arrived; CSP wants proof to show the customer",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "customer_txn_failure_transactions_failing_on_portal",
+     "label": "Transactions failing on portal",
+     "description": "Transactions keep failing with customers waiting; CSP insists the problem is on the backend and wants it fixed",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "customer_txn_failure_transactions_failing_on_portal_csp_insists_backend_issue",
+       "label": "CSP insists backend issue",
+       "description": "Transactions keep failing with customers waiting; CSP insists the problem is on the backend and wants it fixed",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "service_access",
+   "label": "ID, login and service access",
+   "description": "CSP IDs, logins and services that are blocked, deactivated or reactivated",
+   "sub_cases": [
+    {
+     "id": "service_access_transactions_blocked",
+     "label": "Transactions blocked on CSP ID",
+     "description": "CSP cannot do transactions or apply for a service on their ID and wants it fixed",
+     "sub_sub_cases": [
+      {
+       "id": "service_access_transactions_blocked_error_message",
+       "label": "Permission or type error shown",
+       "description": "App shows an error such as 'you do not have permission' or 'type not allowed'"
+      },
+      {
+       "id": "service_access_transactions_blocked_redirect_distributor",
+       "label": "Redirected to distributor",
+       "description": "RM says the CSP's distributor (DC) must handle the block"
+      },
+      {
+       "id": "service_access_transactions_blocked_general",
+       "label": "general",
+       "description": "CSP asks for transactions to be switched back on"
+      }
+     ]
+    },
+    {
+     "id": "service_access_login_locked",
+     "label": "Login password locked",
+     "description": "CSP's login is locked and needs unlocking",
+     "sub_sub_cases": [
+      {
+       "id": "service_access_login_locked_general",
+       "label": "general",
+       "description": "CSP asks the RM to unlock the login"
+      }
+     ]
+    },
+    {
+     "id": "service_access_deactivation_reactivation",
+     "label": "Service deactivation and reactivation",
+     "description": "Closing, stopping, enabling or reopening a CSP's services",
+     "sub_sub_cases": [
+      {
+       "id": "service_access_deactivation_reactivation_escalation",
+       "label": "Retailer escalates to senior management",
+       "description": "Retailer complains to seniors about deactivation or about service still being blocked after reopening"
+      },
+      {
+       "id": "service_access_deactivation_reactivation_general",
+       "label": "general",
+       "description": "Checking whether a CSP wants a service closed, or enabling access for someone"
+      }
+     ]
+    },
+    {
+     "id": "service_access_transaction_password_reset",
+     "label": "Transaction password reset",
+     "description": "CSP asks the RM to reset their transaction password",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "service_access_transaction_password_reset_general",
+       "label": "general",
+       "description": "CSP asks the RM to reset their transaction password",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "service_access_unable_to_log_in",
+     "label": "Unable to log in",
+     "description": "CSP cannot log in because the system asks for a biometric step and asks the RM what to do",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "service_access_unable_to_log_in_biometric_prompt_at_login",
+       "label": "Biometric prompt at login",
+       "description": "CSP cannot log in because the system asks for a biometric step and asks the RM what to do",
+       "proposed": true
+      },
+      {
+       "id": "service_access_unable_to_log_in_awaiting_tech_team_on_raised_ticket",
+       "label": "Awaiting tech team on raised ticket",
+       "description": "CSP still cannot log in after a ticket was raised; RM checks whether the tech team has called back",
+       "proposed": true
+      },
+      {
+       "id": "service_access_unable_to_log_in_after_account_details_changed",
+       "label": "After account details changed",
+       "description": "CSP cannot log in or get tagged after account details were changed; RM checks the error and asks the CSP to retry",
+       "proposed": true
+      },
+      {
+       "id": "service_access_unable_to_log_in_server_issue_suspected",
+       "label": "Server issue suspected",
+       "description": "CSP cannot open the ID, portal or site and blames a server problem; issue logged or follow-up promised",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "service_access_blocking_retailers_for_unpaid_dues",
+     "label": "Blocking retailers for unpaid dues",
+     "description": "Counterpart shares a list of retailers whose terminals should be blocked until they clear dues",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "service_access_blocking_retailers_for_unpaid_dues_general",
+       "label": "general",
+       "description": "Counterpart shares a list of retailers whose terminals should be blocked until they clear dues",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "service_access_login_credentials_creation_and_sharing",
+     "label": "Login credentials creation and sharing",
+     "description": "RM creates or sends the login ID and password for a CSP ID and confirms they were received",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "service_access_login_credentials_creation_and_sharing_general",
+       "label": "general",
+       "description": "RM creates or sends the login ID and password for a CSP ID and confirms they were received",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "service_access_login_block_warning_for_missed_biometric_login",
+     "label": "Login block warning for missed biometric login",
+     "description": "CSP warned the login will be shut off for missing the periodic fingerprint login but cannot reach the device",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "service_access_login_block_warning_for_missed_biometric_login_csp_away_from_device",
+       "label": "CSP away from device",
+       "description": "CSP warned the login will be shut off for missing the periodic fingerprint login but cannot reach the device",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "device_terminal",
+   "label": "Devices and terminals",
+   "description": "Biometric devices, micro ATM terminals and tablets used by CSPs",
+   "sub_cases": [
+    {
+     "id": "device_terminal_mapping",
+     "label": "Device or terminal mapping",
+     "description": "Mapping biometric devices or micro ATM terminals to a CSP or agent ID",
+     "sub_sub_cases": [
+      {
+       "id": "device_terminal_mapping_new_request",
+       "label": "New mapping request",
+       "description": "CSP has sent device details or serial numbers and asks for mapping"
+      },
+      {
+       "id": "device_terminal_mapping_pending_followup",
+       "label": "Follow-up on pending mapping",
+       "description": "An earlier mapping or micro ATM request is still not done or the actual issue is unclear"
+      }
+     ]
+    },
+    {
+     "id": "device_terminal_tablet_setup",
+     "label": "Tablet compatibility",
+     "description": "Which tablet or processor is supported for the tablet-based system",
+     "sub_sub_cases": [
+      {
+       "id": "device_terminal_tablet_setup_general",
+       "label": "general",
+       "description": "CSP asks what to buy before enabling the tablet system"
+      }
+     ]
+    },
+    {
+     "id": "device_terminal_passbook_printer_support",
+     "label": "Passbook printer support",
+     "description": "RM raises a passbook printer request by email and waits for a reply",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "device_terminal_passbook_printer_support_new_printer_request",
+       "label": "New printer request",
+       "description": "RM raises a passbook printer request by email and waits for a reply",
+       "proposed": true
+      },
+      {
+       "id": "device_terminal_passbook_printer_support_remote_installation",
+       "label": "Remote installation",
+       "description": "RM installs the passbook printer remotely using remote-access details from the CSP",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "device_terminal_terminal_subscription_expired",
+     "label": "Terminal subscription expired",
+     "description": "A terminal's subscription has expired and the RM asks for it to be renewed",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "device_terminal_terminal_subscription_expired_general",
+       "label": "general",
+       "description": "A terminal's subscription has expired and the RM asks for it to be renewed",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "device_terminal_software_on_csp_computer",
+     "label": "Software on CSP computer",
+     "description": "CSP cannot install or use the Eko application on their laptop or computer; RM gathers details for the tech team",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "device_terminal_software_on_csp_computer_general",
+       "label": "general",
+       "description": "CSP cannot install or use the Eko application on their laptop or computer; RM gathers details for the tech team",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "device_terminal_device_installation_help",
+     "label": "Device installation help",
+     "description": "A device sent to the CSP, such as a sensor or printer, is not working and needs installing; CSP pointed to the seller or tech team",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "device_terminal_device_installation_help_general",
+       "label": "general",
+       "description": "A device sent to the CSP, such as a sensor or printer, is not working and needs installing; CSP pointed to the seller or tech team",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "account_enrolment_process",
+   "label": "Account opening and enrolment process",
+   "description": "Problems with opening customer accounts and with scheme enrolment steps on the portal",
+   "sub_cases": [
+    {
+     "id": "account_enrolment_process_account_opening_failing",
+     "label": "Account opening failing",
+     "description": "CSP cannot open customer accounts because of system errors or customer bank constraints",
+     "sub_sub_cases": [
+      {
+       "id": "account_enrolment_process_account_opening_failing_general",
+       "label": "general",
+       "description": "Account opening blocked; usually no fix and CSP told to work around it"
+      }
+     ]
+    },
+    {
+     "id": "account_enrolment_process_slip_reprint",
+     "label": "Enrolment slip reprint",
+     "description": "CSP needs to reprint an insurance enrolment slip on the new portal",
+     "sub_sub_cases": [
+      {
+       "id": "account_enrolment_process_slip_reprint_general",
+       "label": "general",
+       "description": "No reprint option on the new portal; slip obtained from the bank"
+      }
+     ]
+    },
+    {
+     "id": "account_enrolment_process_scheme_enrolment_failing",
+     "label": "Scheme enrolment failing",
+     "description": "New social scheme enrolments such as PMJJBY are not going through",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "account_enrolment_process_scheme_enrolment_failing_general",
+       "label": "general",
+       "description": "New social scheme enrolments such as PMJJBY are not going through",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "account_enrolment_process_enrolment_without_customer_consent",
+     "label": "Enrolment without customer consent",
+     "description": "Customer complains of a scheme enrolment or deduction done without consent; RM asks CSP to explain schemes and get consent",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "account_enrolment_process_enrolment_without_customer_consent_general",
+       "label": "general",
+       "description": "Customer complains of a scheme enrolment or deduction done without consent; RM asks CSP to explain schemes and get consent",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "onboarding_compliance",
+   "label": "Onboarding and compliance documents",
+   "description": "New CSP enquiries, ID creation, agreements and police verification documents",
+   "sub_cases": [
+    {
+     "id": "onboarding_compliance_new_csp_enquiry",
+     "label": "New CSP centre enquiry",
+     "description": "Someone wants to open a CSP centre and asks about location availability and process",
+     "sub_sub_cases": [
+      {
+       "id": "onboarding_compliance_new_csp_enquiry_general",
+       "label": "general",
+       "description": "Caller referred for location allocation and process details"
+      }
+     ]
+    },
+    {
+     "id": "onboarding_compliance_id_creation",
+     "label": "Pending ID creation",
+     "description": "Follow-up on a requested new ID",
+     "sub_sub_cases": [
+      {
+       "id": "onboarding_compliance_id_creation_general",
+       "label": "general",
+       "description": "Request forwarded; CSP to wait for a call back"
+      }
+     ]
+    },
+    {
+     "id": "onboarding_compliance_documents",
+     "label": "Agreement and police verification documents",
+     "description": "Uploading agreements, certificates and police verification, and handling pending-document reminders",
+     "sub_sub_cases": [
+      {
+       "id": "onboarding_compliance_documents_csp",
+       "label": "CSP documents",
+       "description": "CSP agreement renewal or police verification upload pending or rejected"
+      },
+      {
+       "id": "onboarding_compliance_documents_staff",
+       "label": "Staff onboarding documents",
+       "description": "Eko employee gets document reminders while verification is still pending"
+      }
+     ]
+    },
+    {
+     "id": "onboarding_compliance_company_documents_for_bank_branch",
+     "label": "Company documents for bank branch",
+     "description": "Bank branch asks the CSP for company-issued documents, such as a certificate, ID card or appointment letter, and the RM arranges to send them",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "onboarding_compliance_company_documents_for_bank_branch_general",
+       "label": "general",
+       "description": "Bank branch asks the CSP for company-issued documents, such as a certificate, ID card or appointment letter, and the RM arranges to send them",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rm_support",
+   "label": "General RM support and coordination",
+   "description": "Follow-ups on pending requests, app and process guidance, meetings, loan leads and support complaints",
+   "sub_cases": [
+    {
+     "id": "rm_support_pending_request_followup",
+     "label": "Follow-up on a pending request",
+     "description": "CSP asks the RM to action a pending request, message, report or issue",
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_pending_request_followup_general",
+       "label": "general",
+       "description": "Pending matter for the CSP or another agent, unread message, missing agent data or missing link"
+      }
+     ]
+    },
+    {
+     "id": "rm_support_guidance",
+     "label": "App and process guidance",
+     "description": "RM guides the CSP through app screens or process steps",
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_guidance_general",
+       "label": "general",
+       "description": "Looking up a transaction in the app, or whether to collect a photo"
+      }
+     ]
+    },
+    {
+     "id": "rm_support_meeting_announcement",
+     "label": "Meeting announcement",
+     "description": "RM informs the CSP about a meeting or training shared through the group",
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_meeting_announcement_general",
+       "label": "general",
+       "description": "Meeting time shared; CSP asked to watch the group"
+      }
+     ]
+    },
+    {
+     "id": "rm_support_loan_lead",
+     "label": "Loan lead status",
+     "description": "RM asks for an update on a loan lead submitted by the CSP",
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_loan_lead_general",
+       "label": "general",
+       "description": "Lead awaits approval before it shows in the system"
+      }
+     ]
+    },
+    {
+     "id": "rm_support_availability_complaint",
+     "label": "Support availability complaint",
+     "description": "CSP complains that the team is unavailable on weekends",
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_availability_complaint_general",
+       "label": "general",
+       "description": "Complaint about weekend support hours"
+      }
+     ]
+    },
+    {
+     "id": "rm_support_processing_timings_not_communicated",
+     "label": "Processing timings not communicated",
+     "description": "CSP complains they were not told about processing hold windows, such as the lunch hour, and would have planned around them",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_processing_timings_not_communicated_general",
+       "label": "general",
+       "description": "CSP complains they were not told about processing hold windows, such as the lunch hour, and would have planned around them",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "rm_support_support_availability_complaint",
+     "label": "Support availability complaint",
+     "description": "CSP complains the usual support team does not answer calls or has been replaced, so work is not getting done",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_support_availability_complaint_usual_contact_unreachable",
+       "label": "Usual contact unreachable",
+       "description": "CSP complains the usual support team does not answer calls or has been replaced, so work is not getting done",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "rm_support_unclear_issue_reported",
+     "label": "Unclear issue reported",
+     "description": "CSP reports something not working but the issue is unclear; RM asks for details to be sent",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_unclear_issue_reported_general",
+       "label": "general",
+       "description": "CSP reports something not working but the issue is unclear; RM asks for details to be sent",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "rm_support_redirected_to_distributor_for_documents",
+     "label": "Redirected to distributor for documents",
+     "description": "CSP is asked for a sign and stamp on a document and the RM tells them to sort it out with their distributor (DC)",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_redirected_to_distributor_for_documents_general",
+       "label": "general",
+       "description": "CSP is asked for a sign and stamp on a document and the RM tells them to sort it out with their distributor (DC)",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "rm_support_support_channel_complaint",
+     "label": "Support channel complaint",
+     "description": "CSP is frustrated by having several support numbers and having to message 'hi' on WhatsApp before getting help",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_support_channel_complaint_cumbersome_whatsapp_support_process",
+       "label": "Cumbersome WhatsApp support process",
+       "description": "CSP is frustrated by having several support numbers and having to message 'hi' on WhatsApp before getting help",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "rm_support_transaction_status_confirmation",
+     "label": "Transaction status confirmation",
+     "description": "RM confirms that a transferred amount reached the recipient and offers a screenshot as proof",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_transaction_status_confirmation_general",
+       "label": "general",
+       "description": "RM confirms that a transferred amount reached the recipient and offers a screenshot as proof",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "rm_support_connect_on_whatsapp_for_details",
+     "label": "Connect on WhatsApp for details",
+     "description": "Counterpart shares a number and asks the RM to message on WhatsApp so details can be sent",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_connect_on_whatsapp_for_details_general",
+       "label": "general",
+       "description": "Counterpart shares a number and asks the RM to message on WhatsApp so details can be sent",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "rm_support_loan_lead_status",
+     "label": "Loan lead status",
+     "description": "CSP cannot create loan leads in the system and asks the RM to resolve it",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "rm_support_loan_lead_status_lead_creation_failing",
+       "label": "Lead creation failing",
+       "description": "CSP cannot create loan leads in the system and asks the RM to resolve it",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "not_business",
+   "label": "Not business",
+   "description": "Calls with no Eko business content",
+   "sub_cases": [
+    {
+     "id": "not_business_wrong_number",
+     "label": "Wrong number",
+     "description": "Person who answered says the number is wrong",
+     "sub_sub_cases": [
+      {
+       "id": "not_business_wrong_number_general",
+       "label": "general",
+       "description": "Call could not reach the CSP"
+      }
+     ]
+    },
+    {
+     "id": "not_business_personal_conversation",
+     "label": "Personal conversation",
+     "description": "Call is about a personal, non-Eko matter such as a job interview",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "not_business_personal_conversation_general",
+       "label": "general",
+       "description": "Call is about a personal, non-Eko matter such as a job interview",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reports_commission",
+   "label": "Reports and commission",
+   "description": "",
+   "proposed": true,
+   "sub_cases": [
+    {
+     "id": "reports_commission_report_figures_mismatch",
+     "label": "Report figures mismatch",
+     "description": "CSP says figures shared by the RM do not match their report and asks the RM to check",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "reports_commission_report_figures_mismatch_general",
+       "label": "general",
+       "description": "CSP says figures shared by the RM do not match their report and asks the RM to check",
+       "proposed": true
+      }
+     ]
+    },
+    {
+     "id": "reports_commission_commission_not_received",
+     "label": "Commission not received",
+     "description": "CSP says commission has not been credited and no update has been given",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "reports_commission_commission_not_received_general",
+       "label": "general",
+       "description": "CSP says commission has not been credited and no update has been given",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "agent_activity",
+   "label": "Agent activity monitoring",
+   "description": "",
+   "proposed": true,
+   "sub_cases": [
+    {
+     "id": "agent_activity_inactive_agents_flagged",
+     "label": "Inactive agents flagged",
+     "description": "RM points out agents under the CSP who have stopped working or have zero transactions",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "agent_activity_inactive_agents_flagged_general",
+       "label": "general",
+       "description": "RM points out agents under the CSP who have stopped working or have zero transactions",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "territory_conflict",
+   "label": "Territory conflict with nearby agents",
+   "description": "",
+   "proposed": true,
+   "sub_cases": [
+    {
+     "id": "territory_conflict_another_agent_placed_near_the_csp",
+     "label": "Another agent placed near the CSP",
+     "description": "CSP complains that a new agent was set up close by and the bank branch will not remove them, hurting the CSP's business",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "territory_conflict_another_agent_placed_near_the_csp_branch_not_removing_the_other_agent",
+       "label": "Branch not removing the other agent",
+       "description": "CSP complains that a new agent was set up close by and the bank branch will not remove them, hurting the CSP's business",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "internal_staff_coordination",
+   "label": "Internal staff coordination",
+   "description": "",
+   "proposed": true,
+   "sub_cases": [
+    {
+     "id": "internal_staff_coordination_office_attendance_instruction",
+     "label": "Office attendance instruction",
+     "description": "Eko staff discuss whether an official office-attendance instruction was received and whether they need to come in",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "internal_staff_coordination_office_attendance_instruction_general",
+       "label": "general",
+       "description": "Eko staff discuss whether an official office-attendance instruction was received and whether they need to come in",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "marketing_material",
+   "label": "Marketing material",
+   "description": "",
+   "proposed": true,
+   "sub_cases": [
+    {
+     "id": "marketing_material_banner_customisation",
+     "label": "Banner customisation",
+     "description": "Banner must be edited to add the CSP name; counterpart asks for the banner file and written instructions",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "marketing_material_banner_customisation_adding_csp_name",
+       "label": "Adding CSP name",
+       "description": "Banner must be edited to add the CSP name; counterpart asks for the banner file and written instructions",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "training",
+   "label": "Training",
+   "description": "",
+   "proposed": true,
+   "sub_cases": [
+    {
+     "id": "training_bank_training_session_attendance",
+     "label": "Bank training session attendance",
+     "description": "RM tells the CSP about a bank training session and asks that everyone joins",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "training_bank_training_session_attendance_general",
+       "label": "general",
+       "description": "RM tells the CSP about a bank training session and asks that everyone joins",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "credit_facility",
+   "label": "Credit facility",
+   "description": "",
+   "proposed": true,
+   "sub_cases": [
+    {
+     "id": "credit_facility_credit_limit_enquiry",
+     "label": "Credit limit enquiry",
+     "description": "CSP asks how much credit they can get; RM says no credit is possible because the ID is not active",
+     "proposed": true,
+     "sub_sub_cases": [
+      {
+       "id": "credit_facility_credit_limit_enquiry_not_eligible_due_to_inactive_id",
+       "label": "Not eligible due to inactive ID",
+       "description": "CSP asks how much credit they can get; RM says no credit is possible because the ID is not active",
+       "proposed": true
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

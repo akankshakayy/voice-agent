@@ -7,6 +7,8 @@ A Claude CLI (Opus) judge reads the numbered transcript, the Opus extraction and
 is_csp_call and the issue type. Judgments are cached; the report goes to data/finetune/review_compare/report_<name>.md.
 
     .venv/bin/python -m finetune.compare_review --variant live
+    RECORDINGS_LLM_CHAIN=gemini:gemini-3.8-flash .venv/bin/python -m finetune.compare_review --run gemini_new
+      (--run first writes the variant with the current review prompt on the Gemini chain, no Groq fallback)
 """
 import argparse
 import collections
@@ -31,14 +33,16 @@ TYPES = "\n".join(f"- {k}: {v['label']}" for k, v in CATEGORIES.items())
 SYSTEM = f"""You check an automatic review of a recorded Eko RM phone call. A CSP is a shopkeeper offering Eko's
 banking services; the RM (Relationship Manager) supports them. The transcript is Hindi/Hinglish speech-to-text with
 errors; numbers are masked. You get: the numbered transcript, a careful reference analysis of the call (use cases,
-purpose), and the REVIEW to check: its summary, is_csp_call and issue type.
+purpose), and the REVIEW to check: its summary, is_csp_call and either one issue type or a list of use cases.
 
 Judge from the transcript; use the reference analysis as a guide, not as truth.
 - summary: "accurate" (main points right, nothing invented), "partly" (right topic but misses the main matter or
   has a wrong detail), "wrong" (wrong topic, invented facts, or says nothing useful about a real conversation).
 - is_csp_call should be false ONLY for a wrong number, voicemail/IVR, a personal call, or no real conversation;
   any real work conversation of the RM (with a CSP, distributor, bank staff or colleague about CSP work) is true.
-- issue type: does the review's type fit the call's main matter? "fits", "partly", "wrong". Separately name the
+- issue type: does the review's type fit the call's main matter? "fits", "partly", "wrong". When the review gives
+  use cases instead (paths in a tree of real call topics), rate them on the same scale: do they cover the call's
+  matters and is each placed sensibly ("partly" if one is missing or misplaced). Separately name the
   best fitting type from this list, or "none" if no type in it fits the real matter:
 {TYPES}
 - severity 0-3: how misleading the review is for someone reading the recordings page (0 fine, 3 badly wrong).
@@ -72,10 +76,39 @@ def review(variant: str, rec_id: int) -> dict:
     return json.loads((DIR / variant / f"{rec_id}.json").read_text())
 
 
+def run_review(variant: str, rec_id: int) -> str:
+    """The live review code (prompt, tool, cleaning) on the Gemini chain, for one sampled call."""
+    from app import llm_chain, recordings
+    out = DIR / variant / f"{rec_id}.json"
+    if out.exists():
+        return "cached"
+    segs = json.loads((RAW / f"{rec_id}.json").read_text())["transcript"]
+
+    def no_groq():
+        raise RuntimeError("Gemini chain failed; no Groq fallback here")
+    system = recordings._review_prompt() + recordings.report.SUMMARY_RULES
+    try:
+        res, model, _ = llm_chain.structured(system, recordings._review_input(segs, None, llm_chain.MAX_TRANSCRIPT_CHARS),
+                                             recordings.COMBINED_TOOL, groq_fallback=no_groq)
+    except Exception as e:                       # noqa: BLE001 - reported per call
+        return f"error {type(e).__name__} {str(e)[:200]}"
+    res.pop("detailed_summary", None)
+    rv = recordings.clean_review(res, segs)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"summary": rv.get("summary"), "is_csp_call": bool(rv.get("is_csp_call")), "intent": None,
+                               "use_cases": [" > ".join(u["path"]) + (" (proposed)" if u["proposed"] else "")
+                                             for u in rv["use_cases"]],
+                               "quality_note": rv.get("quality_note"), "rm_handling": rv.get("rm_handling"),
+                               "model": model}, ensure_ascii=False, indent=1))
+    return "ok"
+
+
 def judge(variant: str, rec_id: int) -> dict | str:
     out = DIR / f"judge_{variant}" / f"{rec_id}.json"
     if out.exists():
         return json.loads(out.read_text())
+    if variant != "live" and not (DIR / variant / f"{rec_id}.json").exists():
+        return "error no review for this call yet"
     raw = json.loads((RAW / f"{rec_id}.json").read_text())
     ext = json.loads((EXTRACTED / f"{rec_id}.json").read_text())["extraction"]
     ref = {k: ext[k] for k in ("call_purpose", "counterpart", "is_real_conversation", "quality_note")}
@@ -135,9 +168,15 @@ def report(variant: str, verdicts: list[dict]) -> str:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", default="live")
+    ap.add_argument("--run", help="write this variant with the current review on the Gemini chain, then judge it")
     ap.add_argument("--workers", type=int, default=3)
     args = ap.parse_args()
     ids = sample()
+    if args.run:
+        args.variant = args.run
+        for i in ids:
+            r = run_review(args.run, i)
+            print(i, r, flush=True)
     with cf.ThreadPoolExecutor(args.workers) as ex:
         results = dict(zip(ids, ex.map(lambda i: judge(args.variant, i), ids)))
     errors = {i: r for i, r in results.items() if isinstance(r, str)}

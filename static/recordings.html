@@ -24,6 +24,7 @@
   .results .err { color: var(--bad); } .results .ok { color: var(--ok); }
   @media (max-width: 900px) { .upload .row { grid-template-columns: 1fr 1fr; } }
   td .sum { max-width: 420px; }
+  .uc-list { margin: 4px 0 6px; padding-left: 18px; } .uc-list li { margin: 6px 0; } .uc-list .cat { white-space: normal; }
   audio { width: 100%; margin: 4px 0 12px; }
   .badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
   .lines { display: grid; gap: 2px; }
@@ -116,6 +117,11 @@
       </div>
       <div class="results" id="uResults"></div>
     </form>
+    <div id="importBox" hidden style="margin-top:12px">
+      <label class="small">Opus analysis (admin): <input type="file" id="xFile" accept=".json,application/json"></label>
+      <button class="secondary" onclick="importExtraction()">Import</button> <span class="small" id="xResult"></span>
+      <div class="small muted">data/finetune/extraction_import.json from <code>python -m finetune.export_extraction</code> on the laptop.</div>
+    </div>
   </section>
 
   <section class="panel" style="--tone:var(--c5)">
@@ -177,6 +183,14 @@ let ROWS = [], RMS = [], EMPLOYEES = [], OPEN = null, STAFF = false, EDITING = f
 let ALL_ROWS = [];  // Keep unfiltered rows for counting
 
 // The calls to check: processed CSP calls nobody has checked, the ones the machine was least sure of first
+// The Opus analysis of a call (imported) wins over the quick review; older reviews only have the fixed issue type
+const recUseCases = r => r.extraction?.use_cases?.length ? r.extraction.use_cases : (r.use_cases || []);
+const recSummary = r => r.extraction?.summary || r.summary;
+const notCspCall = r => r.extraction ? !r.extraction.is_real_conversation : r.is_csp_call === 0;
+const UC_TONE = { slab_target: "--c3", wallet_settlement: "--c6", customer_txn_failure: "--c1", service_access: "--c9",
+  device_terminal: "--c5", account_enrolment_process: "--c10", onboarding_compliance: "--c7", rm_support: "--c2" };
+const ucChip = (u, full) => `<span class="cat" style="--tone:var(${UC_TONE[u.top] || "--c8"})" title="${esc(u.path.join(" › "))}">${esc(full ? u.path.join(" › ") : u.path[0] || "Other")}${u.proposed ? " · proposed" : ""}</span>`;
+const ucChips = r => { const seen = new Set(); return recUseCases(r).filter(u => !seen.has(u.path[0]) && seen.add(u.path[0])).map(u => ucChip(u)).join(" "); };
 const needsCheck = r => r.status === "done" && r.has_transcript && !r.checked_at && r.is_csp_call !== 0;
 const sureness = r => { const v = [r.stt_confidence, r.intent_confidence].filter(x => x != null); return v.length ? Math.min(...v) : null; };
 const checkQueue = () => ROWS.filter(needsCheck).sort((a, b) => (sureness(a) ?? .5) - (sureness(b) ?? .5));
@@ -192,10 +206,13 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
     RMS = await api("api/rms");
     EMPLOYEES = await api("api/employees");
     $("nav").innerHTML = navHtml("recordings") + `<div class="right"><span class="small muted" id="updated"></span></div>`;
-    $("fCat").innerHTML += Object.entries(CONFIG.categories).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("")
-      + `<option value="unknown">No issue / unknown</option>`;
+    $("fCat").innerHTML += `<optgroup label="Use cases (from real calls)">`
+      + (CONFIG.use_cases || []).map(u => `<option value="uc:${u.id}">${esc(u.label)}</option>`).join("") + `</optgroup>`
+      + `<optgroup label="Older issue types">` + Object.entries(CONFIG.categories).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("")
+      + `<option value="unknown">No issue / unknown</option></optgroup>`;
     if (STAFF) {
       $("uploadPanel").hidden = false;
+      $("importBox").hidden = me.role !== "admin";
       $("fRm").hidden = false;
       $("fEmployee").hidden = false;
       const opts = RMS.map(r => `<option value="${r.id}">${esc(r.name)} · ${esc(r.region)}</option>`).join("");
@@ -310,6 +327,18 @@ function setMode(mode) {
   loadMetrics();
 }
 
+function useCasesHtml(r) {
+  const ucs = recUseCases(r), x = r.extraction, note = x?.quality_note || r.quality_note;
+  if (!ucs.length && !x && !note) return "";
+  const src = x?.use_cases?.length ? `From the Opus analysis of the call${x.model ? ` (${esc(x.model)})` : ""}` : "From the review";
+  return `<div class="sec-head"><h3>Use cases</h3></div>
+    ${x?.summary ? `<p><b>In short:</b> ${esc(x.summary)}</p>` : ""}
+    ${ucs.length ? `<ul class="uc-list">${ucs.map(u => `<li>${ucChip(u, true)}${u.new ? ' <span class="small muted">new branch</span>' : ""}
+      ${u.summary ? `<div class="small">${esc(u.summary)}</div>` : ""}</li>`).join("")}</ul>
+      <p class="report-meta">${src}. Placed in the use-case tree from real RM calls; "proposed" branches are not reviewed yet.</p>` : ""}
+    ${note ? `<div class="note">Transcript note: ${esc(note)}</div>` : ""}`;
+}
+
 function render() {
   if ($("listWrap").hidden) toggleList(false);           // keep the count on the closed button current
   const st = $("fStatus").value, cat = $("fCat").value, rm = $("fRm").value, emp = $("fEmployee").value, q = $("fSearch").value.toLowerCase();
@@ -319,7 +348,7 @@ function render() {
   const base = st === "check" ? checkQueue() : ROWS;
   const rows = base.filter(r => {
     if (st && st !== "check" && r.status !== st) return false;
-    if (cat && (r.intent || "unknown") !== cat) return false;
+    if (cat && (cat.startsWith("uc:") ? !recUseCases(r).some(u => u.top === cat.slice(3)) : recUseCases(r).length || (r.intent || "unknown") !== cat)) return false;
     if (rm && String(r.rm_id) !== rm) return false;
     if (emp && String(r.employee_id) !== emp) return false;
     const idQ = /^#?\d+$/.test(q.trim()) ? Number(q.trim().replace("#", "")) : null;
@@ -349,8 +378,8 @@ function render() {
       <td>${caller}</td>
       <td>${who(r)}${r.csp_code ? `<div class="small muted">${esc(r.csp_code)}</div>` : ""}</td>
       <td class="mono nowrap">${fmtDur(r.duration_sec)}</td>
-      <td>${r.intent && r.intent !== "unknown" ? catChip(r.intent) : r.status === "done" ? '<span class="muted small">No issue</span>' : ""}
-        ${r.summary ? `<div class="small muted sum">${esc(r.summary.slice(0, 110))}</div>` : ""}</td>
+      <td>${recUseCases(r).length ? ucChips(r) : r.intent && r.intent !== "unknown" ? catChip(r.intent) : r.status === "done" ? '<span class="muted small">No issue</span>' : ""}
+        ${recSummary(r) ? `<div class="small muted sum">${esc(recSummary(r).slice(0, 110))}</div>` : ""}</td>
       <td>${statusBadge(r)}${r.status === "too_short" ? ` <span class="muted small">${r.short_audio_s ?? "?"} s of audio</span>` : ""}${r.checked_at ? ' <span class="badge b-ok">✓ Checked</span>' : ""}
         ${st === "check" && sureness(r) != null ? `<div class="sure">Machine ${Math.round(sureness(r) * 100)}% sure</div>` : ""}</td>
       <td><span class="badge ${r.source === "phone" ? "b-accent" : ""}">${r.source === "phone" ? "Phone app" : "Added by hand"}</span></td></tr>`;
@@ -386,10 +415,10 @@ async function openRec(id) {
       <button class="secondary" onclick="closeDrawer()">Close</button></div></div>
     <audio id="player" controls preload="metadata" src="api/recordings/${r.id}/audio"></audio>
     <div class="badges">${statusBadge(r)}
-      ${r.intent && r.intent !== "unknown" ? catChip(r.intent) : ""}
+      ${recUseCases(r).length ? ucChips(r) : r.intent && r.intent !== "unknown" ? catChip(r.intent) : ""}
       ${res ? `<span class="badge ${res[1]}">${res[0]}</span>` : ""}
       ${mood ? `<span class="badge ${mood[1]}">${mood[0]}</span>` : ""}
-      ${r.is_csp_call === 0 ? '<span class="badge b-warn">Not a CSP work call</span>' : ""}</div>
+      ${notCspCall(r) ? '<span class="badge b-warn">Not a CSP work call</span>' : ""}</div>
     ${r.status === "new" ? `<div class="note">${r.attempts ? `Last try failed: ${esc(r.error || "")}. Trying again soon.` : "Being transcribed and summarised. This page updates by itself."}</div>` : ""}
     ${r.status === "too_short" ? `<div class="note">Too short: the file holds only ${r.short_audio_s ?? "?"} s of audio${r.duration_sec ? ` (the phone says the call lasted ${fmtDur(r.duration_sec)})` : ""}. The phone cut the recording short, so it isn't transcribed, reviewed or summarised. Nothing was deleted.</div>` : ""}
     ${r.status === "failed" ? `<div class="note bad">Couldn't process this recording: ${esc(r.error || "unknown error")}</div>` : ""}
@@ -408,12 +437,13 @@ async function openRec(id) {
       : r.status === "done" && r.transcript?.length ? `<div class="note">Writing the detailed summary… This page updates by itself.</div>`
       : r.summary ? `<div class="sec-head"><h3>Summary</h3>${canEdit ? `<button class="secondary" onclick="editSummary()">✎ Correct summary</button>` : ""}</div>
         ${sumFixed ? fixedNote(r) : ""}<p>${esc(r.summary)}</p>` : ""}</div>
+    ${useCasesHtml(r)}
     ${r.rm_handling ? `<h3>How the RM handled it</h3><p>${esc(r.rm_handling)}</p>` : ""}
     ${canEdit && r.is_csp_call !== 0 ? `<div id="issueBox"><div class="sec-head"><h3>Issue and details</h3><span style="display:flex;gap:6px">
         ${!r.issue_checked_at ? `<button class="secondary" onclick="markChecked('issue')">✓ Issue is right</button>` : ""}
         <button class="secondary" onclick="editIssue()">✎ Correct issue</button></span></div>${issueNote(r)}</div>` : ""}
     <dl class="kv">
-      <dt>Issue type</dt><dd>${r.intent && r.intent !== "unknown" ? catChip(r.intent) : '<span class="muted">No issue / unknown</span>'}</dd>
+      ${recUseCases(r).length ? "" : `<dt>Issue type</dt><dd>${r.intent && r.intent !== "unknown" ? catChip(r.intent) : '<span class="muted">No issue / unknown</span>'}</dd>`}
       ${slots.map(([k, v]) => `<dt>${esc(CONFIG.slot_labels[k] || k)}</dt><dd>${esc(v)}</dd>`).join("")}
       ${r.intent_confidence != null ? `<dt>Issue type confidence</dt><dd>${Math.round(r.intent_confidence * 100)}%</dd>` : ""}
       ${r.language ? `<dt>Language</dt><dd>${esc({ hi: "Hindi", hinglish: "Hinglish", en: "English" }[r.language] || r.language)}</dd>` : ""}
@@ -757,6 +787,21 @@ async function reprocess(id) {
 async function removeRec(id) {
   if (!confirm("Delete this recording and its transcript for good?")) return;
   await api(`api/recordings/${id}`, { method: "DELETE" }); closeDrawer(); toast("Recording deleted"); refresh();
+}
+
+async function importExtraction() {
+  const f = $("xFile").files[0];
+  if (!f) return;
+  const fd = new FormData();
+  fd.append("file", f, f.name);
+  $("xResult").textContent = "Importing…";
+  try {
+    const r = await fetch("api/recordings/extraction-import", { method: "POST", body: fd, credentials: "include" });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Import failed (${r.status})`);
+    const x = await r.json();
+    $("xResult").textContent = `✓ ${x.updated} recordings updated${x.not_found ? `, ${x.not_found} not found` : ""}`;
+    refresh();
+  } catch (err) { $("xResult").textContent = `✗ ${err.message}`; }
 }
 
 async function upload(e) {
