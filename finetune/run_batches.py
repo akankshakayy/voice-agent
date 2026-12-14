@@ -16,7 +16,7 @@ import pathlib
 import subprocess
 import time
 
-from . import place_into_tree, tree_doc
+from . import build_dataset, place_into_tree, tree_doc
 from .extract_calls import OUT, RAW, _safe
 
 IDS_5S = pathlib.Path("data/finetune/all_ids_5s.json")
@@ -42,10 +42,11 @@ def queue() -> tuple[list[int], int]:
 
 
 def commit(msg: str):
-    subprocess.run(["git", "add", str(tree_doc.DOC)], check=True)
-    if subprocess.run(["git", "diff", "--cached", "--quiet", "--", str(tree_doc.DOC)]).returncode == 0:
+    docs = [str(tree_doc.DOC), str(build_dataset.DOC)]
+    subprocess.run(["git", "add", *docs], check=True)
+    if subprocess.run(["git", "diff", "--cached", "--quiet", "--", *docs]).returncode == 0:
         return
-    subprocess.run(["git", "commit", "-q", "--only", str(tree_doc.DOC), "-m",
+    subprocess.run(["git", "commit", "-q", "--only", *docs, "-m",
                     msg + "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"], check=True)
     subprocess.run(["git", "push", "-q"], check=False)
 
@@ -84,11 +85,17 @@ def main():
         tree_doc.STATE.write_text(json.dumps({"done": done, "left": len(ids) - done - n_failed, "failed": n_failed,
                                               "short": short, "at": time.time()}))
         tree_doc.main()
+        extracted = sorted(int(p.stem) for p in OUT.glob("*.json"))
+        ds = build_dataset.run(extracted, args.workers)
+        stats = build_dataset.assemble()
+        build_dataset.write_doc(stats, len(extracted))
+        print(time.strftime("%H:%M:%S"), f"dataset: {ds}; {stats['train_examples']} train examples, "
+              f"{stats['scorecard_cases']} scorecard cases", flush=True)
         ok = sum(1 for r in results.values() if r == "ok")
         print(time.strftime("%H:%M:%S"), f"batch: {ok}/{len(batch)} extracted in {time.time() - t0:.0f} s; "
               f"placed {placed}; total {done}/{len(ids)}", flush=True)
         if not args.no_commit:
-            commit(f"DOCS: Use-case tree after {done} of {len(ids)} calls extracted")
+            commit(f"DOCS: Use-case tree and training dataset after {done} of {len(ids)} calls extracted")
     print("queue finished", flush=True)
 
 
