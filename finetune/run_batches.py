@@ -1,8 +1,9 @@
-"""Use-case extraction in batches, in the background, with progress committed after every batch.
+"""Use-case extraction in batches, in the background; progress is written under data/ and docs/ and logged.
 
 Queue: every downloaded RM recording (data/finetune/raw) with at least 5 s of speech (all_ids_5s.json), Sarvam
 transcripts first, newest call first. Per batch: extract (cached per call), place new instances into the existing
-tree, rewrite docs/USE_CASE_TREE.md, commit and push that file only.
+tree, rewrite docs/USE_CASE_TREE.md and docs/TRAINING_DATASET.md, log progress. It never commits or pushes: the docs
+are committed by hand at the end of a run.
 
 It never competes with the call console: while a console Claude CLI session runs (`--input-format stream-json`)
 or data/finetune/PAUSE exists, it waits.
@@ -41,21 +42,10 @@ def queue() -> tuple[list[int], int]:
     return [m[0] for m in meta], short
 
 
-def commit(msg: str):
-    docs = [str(tree_doc.DOC), str(build_dataset.DOC)]
-    subprocess.run(["git", "add", *docs], check=True)
-    if subprocess.run(["git", "diff", "--cached", "--quiet", "--", *docs]).returncode == 0:
-        return
-    subprocess.run(["git", "commit", "-q", "--only", *docs, "-m",
-                    msg + "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"], check=True)
-    subprocess.run(["git", "push", "-q"], check=False)
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--batch", type=int, default=30)
     ap.add_argument("--workers", type=int, default=3)
-    ap.add_argument("--no-commit", action="store_true")
     args = ap.parse_args()
     ids, short = queue()
     failed = json.loads(FAILED.read_text()) if FAILED.exists() else {}
@@ -94,8 +84,6 @@ def main():
         ok = sum(1 for r in results.values() if r == "ok")
         print(time.strftime("%H:%M:%S"), f"batch: {ok}/{len(batch)} extracted in {time.time() - t0:.0f} s; "
               f"placed {placed}; total {done}/{len(ids)}", flush=True)
-        if not args.no_commit:
-            commit(f"DOCS: Use-case tree and training dataset after {done} of {len(ids)} calls extracted")
     print("queue finished", flush=True)
 
 
