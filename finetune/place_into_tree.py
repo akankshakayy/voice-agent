@@ -14,7 +14,7 @@ import tempfile
 from pydantic import BaseModel, Field, ValidationError
 
 from .build_tree import TREE, instances
-from .extract_calls import _cli_env
+from .extract_calls import _cli_env, cli_error
 
 BATCH = 40
 
@@ -81,7 +81,7 @@ def ask(t: dict, rows: list[dict]) -> Placements:
     with tempfile.TemporaryDirectory() as cwd:
         r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=1200, env=_cli_env(), cwd=cwd)
     if r.returncode != 0:
-        raise RuntimeError(f"claude CLI failed: {r.stderr.strip()[:300]}")
+        raise RuntimeError(f"claude CLI failed: {cli_error(r)}")
     res = json.loads(r.stdout)
     if res.get("is_error") or not res.get("structured_output"):
         raise RuntimeError(f"no placements: {res.get('subtype')} {str(res.get('result'))[:300]}")

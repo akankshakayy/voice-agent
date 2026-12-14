@@ -18,7 +18,7 @@ import subprocess
 import time
 
 from . import build_dataset, place_into_tree, tree_doc
-from .extract_calls import OUT, RAW, _safe
+from .extract_calls import OUT, RAW, _safe, is_limit
 
 IDS_5S = pathlib.Path("data/finetune/all_ids_5s.json")
 PAUSE = pathlib.Path("data/finetune/PAUSE")
@@ -60,15 +60,17 @@ def main():
         t0 = time.time()
         with cf.ThreadPoolExecutor(args.workers) as ex:
             results = dict(zip(batch, ex.map(_safe, batch)))
+        limited = [i for i, r in results.items() if r not in ("ok", "cached") and is_limit(r)]
         for i, r in results.items():
-            if r not in ("ok", "cached"):
+            if r not in ("ok", "cached") and i not in limited:    # a usage limit is not the call's fault
                 f = failed.setdefault(str(i), {"tries": 0})
                 f["tries"] += 1
                 f["last"] = r[:300]
-                if "limit" in r.lower():
-                    print(time.strftime("%H:%M:%S"), "CLI usage limit: waiting 30 min", flush=True)
-                    time.sleep(1800)
         FAILED.write_text(json.dumps(failed, indent=1))
+        if limited:
+            print(time.strftime("%H:%M:%S"), f"CLI usage limit on {len(limited)} calls: waiting 30 min", flush=True)
+            time.sleep(1800)
+            continue
         placed = place_into_tree.main()
         done = sum(1 for i in ids if (OUT / f"{i}.json").exists())
         n_failed = sum(1 for v in failed.values() if v["tries"] >= 2)

@@ -89,6 +89,19 @@ def _cli_env() -> dict:
     return env
 
 
+def cli_error(r: subprocess.CompletedProcess) -> str:
+    """The CLI's own error text. A usage limit comes in stdout's JSON `result`, with stderr empty."""
+    try:
+        msg = json.loads(r.stdout).get("result") if r.stdout.strip().startswith("{") else None
+    except ValueError:
+        msg = None
+    return str(msg or r.stderr or r.stdout).strip()[:200]
+
+
+def is_limit(error: str) -> bool:
+    return "limit" in error.lower()
+
+
 def extract(rec_id: int) -> str:
     out = OUT / f"{rec_id}.json"
     if out.exists():
@@ -101,7 +114,7 @@ def extract(rec_id: int) -> str:
     with tempfile.TemporaryDirectory() as cwd:
         r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=600, env=_cli_env(), cwd=cwd)
     if r.returncode != 0:
-        return f"error cli rc={r.returncode} {r.stderr.strip()[:200]}"
+        return f"error cli rc={r.returncode} {cli_error(r)}"
     res = json.loads(r.stdout)
     if res.get("is_error") or not res.get("structured_output"):
         return f"error {res.get('subtype')} {res.get('stop_reason')} {str(res.get('result'))[:200]}"
