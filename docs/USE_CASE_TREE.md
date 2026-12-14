@@ -1,21 +1,21 @@
 # Use-case tree from real RM calls
 
-**Updated:** 14 Dec 2026 13:46 (built by `finetune/place_into_tree.py`; counts are real, from `data/finetune/tree.json`)
+**Updated:** 14 Dec 2026 13:49 (built by `finetune/place_into_tree.py`; counts are real, from `data/finetune/tree.json`)
 
 A *call* is one recording; an *instance* is one use case inside a call (a call can hold several).
 
 | | Count |
 |---|---|
-| Calls extracted | 307 |
-| … with at least one business use case | 168 |
-| … no business content (wrong number, broken audio, chit-chat) | 139 |
-| Use-case instances in the reviewed tree | 144 (123 calls) |
-| Instances in proposed new branches | 60 (55 calls) |
+| Calls extracted | 337 |
+| … with at least one business use case | 183 |
+| … no business content (wrong number, broken audio, chit-chat) | 154 |
+| Use-case instances in the reviewed tree | 159 (136 calls) |
+| Instances in proposed new branches | 63 (58 calls) |
 | Instances not yet placed | 0 |
 | Main use cases / sub-cases / sub-sub-cases (reviewed) | 9 / 28 / 41 |
-| Proposed new sub-sub-cases | 46 |
-| Transcripts used | Sarvam 109, Whisper (older) 198 |
-| Extraction queue: done / left / failed | 307 / 184 / 0 |
+| Proposed new sub-sub-cases | 47 |
+| Transcripts used | Sarvam 109, Whisper (older) 228 |
+| Extraction queue: done / left / failed | 337 / 154 / 0 |
 | Skipped before extraction: under 5 s of speech | 450 |
 
 
@@ -40,7 +40,21 @@ Monthly slab targets for social security scheme enrolments (PMSBY, PMJJBY, APY) 
 | **Bank or internal review of RM's slab progress** | `slab_target_rm_review` | 3 | 3 |
 | &nbsp;&nbsp;general: RM is asked for progress and commits to completing the target | `slab_target_rm_review_general` | 3 | 3 |
 
-## 2. Wallet, settlement and limits (`wallet_settlement`): 26 calls, 26 instances (+8 proposed)
+## 2. Onboarding and compliance documents (`onboarding_compliance`): 33 calls, 35 instances (+1 proposed)
+
+New CSP enquiries, ID creation, agreements and police verification documents
+
+| Sub-case / sub-sub-case | id | Calls | Instances |
+|---|---|---|---|
+| **New CSP centre enquiry** | `onboarding_compliance_new_csp_enquiry` | 5 | 5 |
+| &nbsp;&nbsp;general: Caller referred for location allocation and process details | `onboarding_compliance_new_csp_enquiry_general` | 5 | 5 |
+| **Pending ID creation** | `onboarding_compliance_id_creation` | 1 | 1 |
+| &nbsp;&nbsp;general: Request forwarded; CSP to wait for a call back | `onboarding_compliance_id_creation_general` | 1 | 1 |
+| **Agreement and police verification documents** | `onboarding_compliance_documents` | 27 | 29 |
+| &nbsp;&nbsp;CSP documents: CSP agreement renewal or police verification upload pending or rejected | `onboarding_compliance_documents_csp` | 26 | 28 |
+| &nbsp;&nbsp;Staff onboarding documents: Eko employee gets document reminders while verification is still pending | `onboarding_compliance_documents_staff` | 1 | 1 |
+
+## 3. Wallet, settlement and limits (`wallet_settlement`): 27 calls, 27 instances (+9 proposed)
 
 CSP e-wallet balance, top-ups, withdrawals to bank account and withdrawal limits
 
@@ -52,26 +66,12 @@ CSP e-wallet balance, top-ups, withdrawals to bank account and withdrawal limits
 | &nbsp;&nbsp;general: CSP asks for the status of a pending withdrawal or held amount | `wallet_settlement_withdrawal_pending_general` | 10 | 10 |
 | **Wallet top-up not credited** | `wallet_settlement_topup_pending` | 6 | 6 |
 | &nbsp;&nbsp;general: Top-up delayed, often during a known issue announced in the group | `wallet_settlement_topup_pending_general` | 6 | 6 |
-| **Balance or report cannot be checked** | `wallet_settlement_balance_report_unavailable` | 2 | 2 |
-| &nbsp;&nbsp;general: Balance or report check blocked, usually by a portal outage | `wallet_settlement_balance_report_unavailable_general` | 2 | 2 |
+| **Balance or report cannot be checked** | `wallet_settlement_balance_report_unavailable` | 3 | 3 |
+| &nbsp;&nbsp;general: Balance or report check blocked, usually by a portal outage | `wallet_settlement_balance_report_unavailable_general` | 3 | 3 |
 | **Settlement to wrong bank account** | `wallet_settlement_wrong_bank_account` | 1 | 1 |
 | &nbsp;&nbsp;general: CSP asks to change the settlement account | `wallet_settlement_wrong_bank_account_general` | 1 | 1 |
 | **Withdrawal limit change** | `wallet_settlement_limit_change` | 3 | 3 |
 | &nbsp;&nbsp;general: Follow-up on a limit request that was missed or delayed | `wallet_settlement_limit_change_general` | 3 | 3 |
-
-## 3. Onboarding and compliance documents (`onboarding_compliance`): 21 calls, 21 instances
-
-New CSP enquiries, ID creation, agreements and police verification documents
-
-| Sub-case / sub-sub-case | id | Calls | Instances |
-|---|---|---|---|
-| **New CSP centre enquiry** | `onboarding_compliance_new_csp_enquiry` | 5 | 5 |
-| &nbsp;&nbsp;general: Caller referred for location allocation and process details | `onboarding_compliance_new_csp_enquiry_general` | 5 | 5 |
-| **Pending ID creation** | `onboarding_compliance_id_creation` | 1 | 1 |
-| &nbsp;&nbsp;general: Request forwarded; CSP to wait for a call back | `onboarding_compliance_id_creation_general` | 1 | 1 |
-| **Agreement and police verification documents** | `onboarding_compliance_documents` | 15 | 15 |
-| &nbsp;&nbsp;CSP documents: CSP agreement renewal or police verification upload pending or rejected | `onboarding_compliance_documents_csp` | 14 | 14 |
-| &nbsp;&nbsp;Staff onboarding documents: Eko employee gets document reminders while verification is still pending | `onboarding_compliance_documents_staff` | 1 | 1 |
 
 ## 4. General RM support and coordination (`rm_support`): 17 calls, 19 instances (+9 proposed)
 
@@ -119,7 +119,7 @@ Customer cash withdrawals (AePS) that failed or got stuck, and refunds to the cu
 | **Customer blames the CSP** | `customer_txn_failure_responsibility_dispute` | 1 | 1 |
 | &nbsp;&nbsp;general: RM clarifies who is responsible for the failed transaction | `customer_txn_failure_responsibility_dispute_general` | 1 | 1 |
 
-## 7. Devices and terminals (`device_terminal`): 4 calls, 6 instances (+8 proposed)
+## 7. Devices and terminals (`device_terminal`): 4 calls, 6 instances (+9 proposed)
 
 Biometric devices, micro ATM terminals and tablets used by CSPs
 
@@ -166,13 +166,14 @@ New situations found in the latest calls that no reviewed branch covers. Accept,
 | Failed customer transactions | Customer debited, money not received / Ticket shows cleared, proof needed: Ticket is marked cleared but the money has not arrived; CSP wants proof to show the customer | `customer_txn_failure_customer_debited_money_not_received_ticket_shows_cleared_proof_needed` | 1 | 1 |
 | Failed customer transactions | Transactions failing on portal / CSP insists backend issue: Transactions keep failing with customers waiting; CSP insists the problem is on the backend and wants it fixed | `customer_txn_failure_transactions_failing_on_portal_csp_insists_backend_issue` | 1 | 1 |
 | Devices and terminals | Terminal subscription expired / general: A terminal's subscription has expired and the RM asks for it to be renewed | `device_terminal_terminal_subscription_expired_general` | 3 | 3 |
+| Devices and terminals | Passbook printer support / New printer request: RM raises a passbook printer request by email and waits for a reply | `device_terminal_passbook_printer_support_new_printer_request` | 2 | 2 |
 | Devices and terminals | Software on CSP computer / general: CSP cannot install or use the Eko application on their laptop or computer; RM gathers details for the tech team | `device_terminal_software_on_csp_computer_general` | 2 | 2 |
-| Devices and terminals | Passbook printer support / New printer request: RM raises a passbook printer request by email and waits for a reply | `device_terminal_passbook_printer_support_new_printer_request` | 1 | 1 |
 | Devices and terminals | Passbook printer support / Remote installation: RM installs the passbook printer remotely using remote-access details from the CSP | `device_terminal_passbook_printer_support_remote_installation` | 1 | 1 |
 | Devices and terminals | Device installation help / general: A device sent to the CSP, such as a sensor or printer, is not working and needs installing; CSP pointed to the seller or tech team | `device_terminal_device_installation_help_general` | 1 | 1 |
 | Internal staff coordination | Office attendance instruction / general: Eko staff discuss whether an official office-attendance instruction was received and whether they need to come in | `internal_staff_coordination_office_attendance_instruction_general` | 1 | 1 |
 | Marketing material | Banner customisation / Adding CSP name: Banner must be edited to add the CSP name; counterpart asks for the banner file and written instructions | `marketing_material_banner_customisation_adding_csp_name` | 1 | 1 |
 | Not business | Personal conversation / general: Call is about a personal, non-Eko matter such as a job interview | `not_business_personal_conversation_general` | 1 | 1 |
+| Onboarding and compliance documents | Company documents for bank branch / general: Bank branch asks the CSP for company-issued documents, such as a certificate, ID card or appointment letter, and the RM arranges to send them | `onboarding_compliance_company_documents_for_bank_branch_general` | 1 | 1 |
 | Reports and commission | Report figures mismatch / general: CSP says figures shared by the RM do not match their report and asks the RM to check | `reports_commission_report_figures_mismatch_general` | 1 | 1 |
 | Reports and commission | Commission not received / general: CSP says commission has not been credited and no update has been given | `reports_commission_commission_not_received_general` | 1 | 1 |
 | General RM support and coordination | Support availability complaint / Usual contact unreachable: CSP complains the usual support team does not answer calls or has been replaced, so work is not getting done | `rm_support_support_availability_complaint_usual_contact_unreachable` | 2 | 2 |
@@ -199,7 +200,7 @@ New situations found in the latest calls that no reviewed branch covers. Accept,
 | Territory conflict with nearby agents | Another agent placed near the CSP / Branch not removing the other agent: CSP complains that a new agent was set up close by and the bank branch will not remove them, hurting the CSP's business | `territory_conflict_another_agent_placed_near_the_csp_branch_not_removing_the_other_agent` | 1 | 1 |
 | Training | Bank training session attendance / general: RM tells the CSP about a bank training session and asks that everyone joins | `training_bank_training_session_attendance_general` | 1 | 1 |
 | Wallet, settlement and limits | Wallet balance mismatch / general: CSP says the previous day's closing balance does not match the current balance and asks for it to be checked | `wallet_settlement_wallet_balance_mismatch_general` | 3 | 3 |
-| Wallet, settlement and limits | Unexplained wallet deduction / general: CSP notices a small unexplained deduction from the wallet and asks for a wallet entry report to check it | `wallet_settlement_unexplained_wallet_deduction_general` | 2 | 2 |
+| Wallet, settlement and limits | Unexplained wallet deduction / general: CSP notices a small unexplained deduction from the wallet and asks for a wallet entry report to check it | `wallet_settlement_unexplained_wallet_deduction_general` | 3 | 3 |
 | Wallet, settlement and limits | Deduction status check / general: CSP asks whether an expected amount has been deducted and wants updates sent to them personally | `wallet_settlement_deduction_status_check_general` | 1 | 1 |
 | Wallet, settlement and limits | Settlement OTP not received / general: CSP cannot raise a settlement request because the OTP does not arrive | `wallet_settlement_settlement_otp_not_received_general` | 1 | 1 |
 | Wallet, settlement and limits | Unspecified settlement matter / general: RM briefly raises a settlement matter but the call does not make clear what it is | `wallet_settlement_unspecified_settlement_matter_general` | 1 | 1 |
