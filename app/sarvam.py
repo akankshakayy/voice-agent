@@ -64,9 +64,14 @@ def _as_mp3(path: str) -> str:
     if not stt.ffmpeg():
         return path
     out = os.path.join(tempfile.mkdtemp(prefix="sarvam-"), "call.mp3")
-    done = subprocess.run([stt.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", path, "-ac", "1", "-ar", "16000",
-                           "-b:a", "48k", out], capture_output=True, timeout=600)
+    try:
+        done = subprocess.run([stt.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", path, "-ac", "1",
+                               "-ar", "16000", "-b:a", "48k", out], capture_output=True, timeout=600)
+    except BaseException:
+        shutil.rmtree(os.path.dirname(out), ignore_errors=True)
+        raise
     if done.returncode != 0:
+        shutil.rmtree(os.path.dirname(out), ignore_errors=True)
         raise ValueError(f"Couldn't read this audio file: {done.stderr.decode(errors='replace')[:200]}")
     return out
 
@@ -74,42 +79,44 @@ def _as_mp3(path: str) -> str:
 def transcribe(path: str, sleep=time.sleep) -> list[dict]:
     """The whole recording as lines, one speaker each: [{"start", "end", "text", "voice": "A"}]."""
     mp3 = _as_mp3(path)
-    name = "call.mp3" if mp3 != path else os.path.basename(path)
-    params = {"model": MODEL, "mode": MODE, "language_code": LANGUAGE, "with_diarization": True}
-    if speakers():
-        params["num_speakers"] = speakers()
-    with _client() as c:
-        job = _check(c.post(API, json={"job_parameters": params}), "job creation")["job_id"]
-        urls = _check(c.post(f"{API}/upload-files", json={"job_id": job, "files": [name]}), "upload request")
-        url = (urls.get("upload_urls") or {}).get(name, {}).get("file_url")
-        if not url:
-            raise SarvamError(f"Sarvam gave no upload address: {str(urls)[:200]}")
-        with open(mp3, "rb") as f:
-            _check(c.put(url, content=f.read(), headers={"x-ms-blob-type": "BlockBlob", "Content-Type": "audio/mpeg"},
-                         timeout=600), "upload")
-        _check(c.post(f"{API}/{job}/start"), "job start")
-        waited = 0
-        while True:
-            status = _check(c.get(f"{API}/{job}/status"), "status check")
-            state = status.get("job_state")
-            if state == "Completed":
-                break
-            if state == "Failed" or waited > MAX_WAIT_S:
-                details = "; ".join(str(d.get("error_message") or "") for d in status.get("job_details") or [])
-                raise SarvamError(f"Sarvam job {state or 'timed out'}: {status.get('error_message') or details}")
-            sleep(POLL_S)
-            waited += POLL_S
-        files = [o["file_name"] for d in status.get("job_details") or [] for o in d.get("outputs") or []]
-        if not files:
-            raise SarvamError("Sarvam finished but returned no transcript")
-        links = _check(c.post(f"{API}/download-files", json={"job_id": job, "files": files}), "download request")
-        file_url = next(iter((links.get("download_urls") or {}).values()), {}).get("file_url")
-        if not file_url:
-            raise SarvamError(f"Sarvam gave no download address: {str(links)[:200]}")
-        import httpx
-        result = _check(httpx.get(file_url, timeout=120), "download")
-    if mp3 != path:
-        shutil.rmtree(os.path.dirname(mp3), ignore_errors=True)
+    try:
+        name = "call.mp3" if mp3 != path else os.path.basename(path)
+        params = {"model": MODEL, "mode": MODE, "language_code": LANGUAGE, "with_diarization": True}
+        if speakers():
+            params["num_speakers"] = speakers()
+        with _client() as c:
+            job = _check(c.post(API, json={"job_parameters": params}), "job creation")["job_id"]
+            urls = _check(c.post(f"{API}/upload-files", json={"job_id": job, "files": [name]}), "upload request")
+            url = (urls.get("upload_urls") or {}).get(name, {}).get("file_url")
+            if not url:
+                raise SarvamError(f"Sarvam gave no upload address: {str(urls)[:200]}")
+            with open(mp3, "rb") as f:
+                _check(c.put(url, content=f.read(), headers={"x-ms-blob-type": "BlockBlob", "Content-Type": "audio/mpeg"},
+                             timeout=600), "upload")
+            _check(c.post(f"{API}/{job}/start"), "job start")
+            waited = 0
+            while True:
+                status = _check(c.get(f"{API}/{job}/status"), "status check")
+                state = status.get("job_state")
+                if state == "Completed":
+                    break
+                if state == "Failed" or waited > MAX_WAIT_S:
+                    details = "; ".join(str(d.get("error_message") or "") for d in status.get("job_details") or [])
+                    raise SarvamError(f"Sarvam job {state or 'timed out'}: {status.get('error_message') or details}")
+                sleep(POLL_S)
+                waited += POLL_S
+            files = [o["file_name"] for d in status.get("job_details") or [] for o in d.get("outputs") or []]
+            if not files:
+                raise SarvamError("Sarvam finished but returned no transcript")
+            links = _check(c.post(f"{API}/download-files", json={"job_id": job, "files": files}), "download request")
+            file_url = next(iter((links.get("download_urls") or {}).values()), {}).get("file_url")
+            if not file_url:
+                raise SarvamError(f"Sarvam gave no download address: {str(links)[:200]}")
+            import httpx
+            result = _check(httpx.get(file_url, timeout=120), "download")
+    finally:
+        if mp3 != path:
+            shutil.rmtree(os.path.dirname(mp3), ignore_errors=True)
     return lines_from(result)
 
 
