@@ -87,7 +87,8 @@ def test_flash_out_for_the_day_falls_to_gemma_in_json_mode(monkeypatch):
     seen = fake_google(monkeypatch, handler)
     review, model, summary = recordings.review_and_summary(SEGS)
     assert model == "gemini:gemma-x" and summary == "## In short\nX"
-    assert [m for m, _ in seen] == ["flash-x", "gemma-x", "gemma-x"]
+    assert [m for m, _ in seen] == ["flash-x", "gemma-x"]       # Gemma: schema in the prompt, no tool call tried
+    assert "tools" not in seen[1][1]
     assert llm_chain._learned["flash-x"]["rpd"] == 250
     # flash is skipped for the rest of the day without another request
     seen.clear()
@@ -131,3 +132,90 @@ def test_groq_at_the_end_keeps_the_old_path(monkeypatch):
     monkeypatch.setattr(recordings, "review_call", lambda segs, rv=None: (dict(REVIEW), "openai/gpt-oss-120b"))
     review, model, summary = recordings.review_and_summary(SEGS)
     assert model == "openai/gpt-oss-120b" and summary is None
+
+
+def _pending_row(monkeypatch):
+    from app import db, recordings
+    monkeypatch.setattr(recordings.sarvam, "available", lambda: True)
+    monkeypatch.setattr(recordings, "_transcribe", lambda r, p: {"lines": SEGS})
+    monkeypatch.setattr(recordings, "_lines", lambda c: SEGS)
+    monkeypatch.setattr(recordings, "_voiceprint", lambda *a: None)
+    monkeypatch.setattr(recordings, "MIN_AUDIO_S", 0)
+    monkeypatch.setattr(recordings.os.path, "exists", lambda p: True)
+    return db.x("""INSERT INTO recordings(sha256, rm_id, mode, file_path, status, uploaded_at, attempts)
+                   VALUES('s', 1, 'rm', 'x.m4a', 'new', ?, 0)""", (time.time(),))
+
+
+def test_high_demand_is_retried_then_groq_writes_it(monkeypatch):
+    from app import llm_chain, recordings
+    monkeypatch.setenv("RECORDINGS_LLM_CHAIN", "gemini:gemma-x,groq")
+    monkeypatch.setenv("GROQ_API_KEY", "g")
+    fake_google(monkeypatch, lambda m, b: httpx.Response(503, json={"error": {"message": "high demand"}}))
+    monkeypatch.setattr(recordings, "review_call", lambda segs, rv=None: (dict(REVIEW), "openai/gpt-oss-20b"))
+    waits = []
+    monkeypatch.setattr(llm_chain.time, "sleep", waits.append)
+    review, model, summary = recordings.review_and_summary(SEGS)
+    assert model == "openai/gpt-oss-20b" and summary is None
+    assert waits == [20, 60, 120]                                # 1 try + 3 retries on Gemma, then Groq
+    tries = review["_tries"]
+    assert [t["model"] for t in tries] == ["gemini:gemma-x"] * 4 + ["openai/gpt-oss-20b"]
+    assert tries[-1]["error"] is None and "(503)" in tries[0]["error"]
+
+
+def test_empty_summary_is_not_accepted(monkeypatch):
+    from app import llm_chain, recordings
+    monkeypatch.setenv("RECORDINGS_LLM_CHAIN", "gemini:flash-x,gemini:gemma-x")
+    monkeypatch.setattr(llm_chain, "RETRIES", 0)
+    def handler(model, body):
+        if model == "flash-x":
+            return call_ok({**REVIEW, "summary": " ", "detailed_summary": "x"})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [
+            {"text": json.dumps({**REVIEW, "detailed_summary": "## In short\nY"})}]}}]})
+    fake_google(monkeypatch, handler)
+    review, model, _ = recordings.review_and_summary(SEGS)
+    assert model == "gemini:gemma-x" and review["summary"] == "Money stuck."
+    assert "empty summary" in review["_tries"][0]["error"]
+
+
+def test_no_usable_review_stays_new_and_is_tried_later_never_done_empty(monkeypatch):
+    from app import db, llm_chain, recordings
+    monkeypatch.setenv("RECORDINGS_LLM_CHAIN", "gemini:gemma-x")
+    monkeypatch.setattr(llm_chain, "RETRIES", 1)
+    fake_google(monkeypatch, lambda m, b: httpx.Response(503, json={"error": {"message": "high demand"}}))
+    monkeypatch.setattr(llm_chain.time, "sleep", lambda s: None)
+    rid = _pending_row(monkeypatch)
+    t0 = time.time()
+    res = recordings.process_pending(now=t0, sleep=lambda s: None)
+    row = db.q("SELECT status, attempts, error, next_try_at, summary FROM recordings WHERE id=?", (rid,), one=True)
+    assert row["status"] == "new" and row["attempts"] == 1 and row["summary"] is None
+    assert row["error"].startswith("Review not written yet") and row["next_try_at"] == pytest.approx(t0 + 1800)
+    assert res["failed"] == 0
+
+
+def test_no_review_model_at_all_is_not_done(monkeypatch):
+    from app import db, recordings
+    monkeypatch.setenv("RECORDINGS_LLM_CHAIN", "")
+    monkeypatch.setattr(recordings.llm_chain, "chain", lambda: [])
+    monkeypatch.setattr(recordings.llm_engine, "provider", lambda: None)
+    rid = _pending_row(monkeypatch)
+    recordings.process_pending(sleep=lambda s: None)
+    assert db.q("SELECT status FROM recordings WHERE id=?", (rid,), one=True)["status"] == "new"
+
+
+def test_self_hosted_endpoint_is_one_setting(monkeypatch):
+    from app import llm_chain, recordings
+    monkeypatch.setenv("RECORDINGS_LLM_CHAIN", "openai:gemma4:31b")
+    monkeypatch.setenv("LLM_SELFHOST_URL", "http://gpu-box:11434/v1/")
+    seen = []
+    def h(req):
+        body = json.loads(req.content)
+        seen.append((str(req.url), body))
+        args = json.dumps({**REVIEW, "detailed_summary": "## In short\nZ"})
+        return httpx.Response(200, json={"choices": [{"message": {"tool_calls": [{"function": {"arguments": args}}]}}],
+                                         "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
+    real = httpx.Client
+    monkeypatch.setattr("app.llm_chain.httpx.Client", lambda **kw: real(transport=httpx.MockTransport(h)))
+    assert llm_chain.enabled()
+    review, model, summary = recordings.review_and_summary(SEGS)
+    assert seen[0][0] == "http://gpu-box:11434/v1/chat/completions" and seen[0][1]["model"] == "gemma4:31b"
+    assert model == "openai:gemma4:31b" and summary == "## In short\nZ"
