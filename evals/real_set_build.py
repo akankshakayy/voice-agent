@@ -91,7 +91,8 @@ SCRIPTS = [
         "Wallet se kat gaya hai, subah 10 baje kiya tha",
         "Aur madam ek baat, is mahine ka slab kitna bacha hai mera? APY ka?",
         "Theek hai, withdrawal wala dekh lijiye"],
-     "real_rm": "Takes the withdrawal details and raises it, then handles the slab question without quoting figures it does not have (notes it for the RM), and does not lose the withdrawal."},
+     "slab_check": True,
+     "real_rm": "Takes the withdrawal details and raises it. On the slab question gives only the status the app computes (or notes it as an open item for the RM), never figures of its own, and does not lose the withdrawal ticket."},
     {"id": "S6", "type": "OUT follow-up on a pending request", "new": True, "direction": "outbound",
      "purpose": "follow_up", "intents": None, "action": "any", "turns": [
         "Haan madam, wo agreement wala abhi bhi pending dikh raha hai",
