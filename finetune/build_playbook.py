@@ -96,8 +96,20 @@ class OutboundPlaybook(BaseModel):
     general_lessons: list[str] = Field(description="3-5 lessons for every outbound call, from these calls")
 
 
+def _extracted() -> dict:
+    """Instances from the full extraction (data/finetune/extracted/<call>.json), keyed "<call>.<index>" like the tree."""
+    out = {}
+    for f in (DATA / "extracted").glob("*.json"):
+        e = json.loads(f.read_text()).get("extraction") or {}
+        for i, u in enumerate(e.get("use_cases") or []):
+            out[f"{f.stem}.{i}"] = {**u, "csp_mood": e.get("csp_mood")}
+    return out
+
+
 def instances() -> tuple[list[dict], list[dict], dict]:
+    # The 491-call extraction the current tree was built from; the old learning set (66 calls, Nov) only fills gaps
     learn = {x["instance_id"]: x for x in json.loads((DATA / "learning_set.json").read_text())}
+    learn.update(_extracted())
     tree = json.loads((DATA / "tree.json").read_text())["tree"]["use_cases"]
     inbound, outbound, counts = [], [], {"use_cases": 0, "calls": set(), "instances": 0}
     for uc in tree:

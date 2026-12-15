@@ -87,3 +87,25 @@ C. Rerun this A/B for Groq after the deploy, on a stable network:
 To get under 3 s: the brain is now most of the time. Options in order of effort: try the 0.6 s silence wait with real
 speakers; stream the reply from the CLI (`--include-partial-messages`) and start the voice on the first sentence
 before the JSON is complete; shorten the per-turn prompt (the playbook is ~1,600 tokens of every turn).
+
+## Rerun with the rebuilt playbook (15 Dec 2026)
+
+The playbook (`app/playbook_inbound.md`, `app/playbook_outbound.md`) was rebuilt from the full use-case tree:
+202 call parts from 178 calls (113 inbound -> 20 call types, 89 outbound -> 5 call types), up from 86 parts / 66 calls.
+`finetune/build_playbook.py` had been reading only the November learning set (66 calls), so it now reads the
+491-call extraction (`data/finetune/extracted/`). Size: inbound 6,280 -> 6,597 chars, outbound 6,691 -> 5,226 chars.
+
+Same 20 scripted calls, Claude CLI only (Groq not run: its quota is shared with live), on a scratch copy of the DB.
+Data: `data/ab/ab_playbook_1215.json`.
+
+| | 12 Dec playbook | 15 Dec playbook |
+|---|---|---|
+| Use case / details / open items right | 20/20 · 20/20 · 20/20 | 20/20 · 20/20 · 20/20 |
+| Notes: key facts present | 100% | 100% |
+| Turn time, median / worst | 2.0 s / 4.1 s | 1.8 s / 4.6 s |
+| Notes written in (median) | 4.7 s | 3.3 s |
+| Fallbacks to rules | 0 | 0 |
+
+No slowdown and no regression. These four scripted cases were already at 20/20, so they cannot show a gain:
+measuring whether the new playbook helps needs the real-call scorecard (`data/finetune/real_cases.csv`) or new
+scripted cases from the call types added (settlement account, withdrawal limit, pending documents push-back).
