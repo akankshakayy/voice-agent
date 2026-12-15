@@ -225,20 +225,32 @@ def judge_one(case: dict, a: dict, b: dict, seed: int) -> dict:
     return {"case": case["id"], "scores": {m["X"]: v["X"], m["Y"]: v["Y"]}, "better": better, "why": v.get("why")}
 
 
-def cmd_judge(workers: int):
+def _load(spec: str) -> dict:
+    """'<brain>@<playbook>' -> {case: run}."""
+    global BRAIN
+    brain, pb = spec.split("@")
+    saved, BRAIN = BRAIN, brain
+    path = runs_path()
+    BRAIN = saved
+    return {r["case"]: {**r, "pb": spec} for r in json.load(open(path)) if r["pb"] == pb}
+
+
+def cmd_judge(workers: int, a: str = "session:haiku@dec12", b: str = "session:haiku@dec15"):
+    """Blind pairwise judge of two runs, each '<brain>@<playbook>'. Default: the two playbooks on the Claude CLI."""
     cases = {c["id"]: c for c in json.load(open(SET))}
-    runs = defaultdict(dict)
-    for r in json.load(open(RUNS)):
-        runs[r["case"]][r["pb"]] = r
-    out = {v["case"]: v for v in (json.load(open(JUDGED)) if os.path.exists(JUDGED) else []) if "error" not in v}
-    todo = [cid for cid, d in runs.items() if len(d) == 2 and cid not in out]
+    ra, rb = _load(a), _load(b)
+    out_path = JUDGED if (a, b) == ("session:haiku@dec12", "session:haiku@dec15") else \
+        f"data/ab/judged_{a}_vs_{b}.json".replace(":", "_").replace("/", "_").replace("@", "-")
+    out_path = out_path.replace("data_ab_", "data/ab/")
+    out = {v["case"]: v for v in (json.load(open(out_path)) if os.path.exists(out_path) else []) if "error" not in v}
+    todo = [cid for cid in ra if cid in rb and cid not in out]
     with ThreadPoolExecutor(workers) as ex:
-        for v in ex.map(lambda cid: judge_one(cases[cid], runs[cid]["dec12"], runs[cid]["dec15"], sum(map(ord, cid))),
-                        todo):
+        for v in ex.map(lambda cid: judge_one(cases[cid], ra[cid], rb[cid], sum(map(ord, cid))), todo):
             print(v["case"], v.get("better") or v.get("error"), flush=True)
             if "error" not in v:
                 out[v["case"]] = v
-                json.dump(list(out.values()), open(JUDGED, "w"), ensure_ascii=False, indent=1)
+                json.dump(list(out.values()), open(out_path, "w"), ensure_ascii=False, indent=1)
+    print("judged:", len(out), "->", out_path)
 
 
 def cmd_report():
@@ -300,6 +312,7 @@ def main():
     ap.add_argument("cmd", choices=["run", "judge", "report"])
     ap.add_argument("--only", help="comma-separated case ids")
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--pair", help="judge: two runs '<brain>@<playbook>,<brain>@<playbook>'")
     ap.add_argument("--brain", default="session:haiku", help="session:haiku (Claude CLI) or groq:<model>")
     ap.add_argument("--playbooks", default="dec12,dec15", help="which playbooks to run, e.g. fixed or dec15,fixed")
     a = ap.parse_args()
@@ -308,7 +321,7 @@ def main():
     if a.cmd == "run":
         cmd_run(a.only.split(",") if a.only else None, a.playbooks.split(","))
     elif a.cmd == "judge":
-        cmd_judge(a.workers)
+        cmd_judge(a.workers, *(a.pair.split(",") if a.pair else []))
     else:
         cmd_report()
 
