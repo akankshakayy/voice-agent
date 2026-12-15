@@ -33,7 +33,7 @@ SET = "data/ab/real_set.json"
 RUNS = "data/ab/real_ab_runs.json"
 JUDGED = "data/ab/real_ab_judged.json"
 _APP = os.path.dirname(llm_engine.__file__)
-PLAYBOOKS = {"dec12": "data/ab/playbook_1212", "dec15": "data/ab/playbook_1215", "fixed": _APP}
+PLAYBOOKS = {"dec12": "data/ab/playbook_1212", "dec15": "data/ab/playbook_1215", "fixed": _APP, "fixed2": _APP}
 BRAIN = "session:haiku"        # or groq:<model> (one Groq model, no fallback chain), set by --brain
 
 
@@ -307,11 +307,41 @@ def _report(cases, runs):
     print("\n".join(out))
 
 
+
+def cmd_table(specs: list[str], judged: list[str]):
+    """Same table for any runs ('<brain>@<playbook>'), split 3+ CSP lines vs 1-2 lines. Judge scores come from the
+    judged files given (each a pairwise judge that included the run)."""
+    import statistics
+    cases = {c["id"]: c for c in json.load(open(SET))}
+    scores = {}
+    for f in judged:
+        for v in json.load(open(f)):
+            for spec, sc in (v.get("scores") or {}).items():
+                scores.setdefault(spec, {})[v["case"]] = sc
+    print(f"{'run':44} {'lines':6} {'n':>3} {'categ ok':>9} {'action ok':>9} {'overall':>7} {'rules':>5} "
+          f"{'>3 sent':>7} {'fallbk':>6} {'med ms':>7}")
+    for spec in specs:
+        runs = _load(spec)
+        for long_, label in ((True, "3+"), (False, "1-2")):
+            rs = [r for cid, r in runs.items() if (len(cases[cid]["turns"]) >= 3) == long_]
+            if not rs:
+                continue
+            sc = [scores.get(spec, {}).get(r["case"]) for r in rs]
+            sc = [x for x in sc if x]
+            ms = [t["wall_ms"] for r in rs for t in r["turns"]]
+            avg = lambda k: f"{statistics.mean(x[k] for x in sc):.2f}" if sc else "-"
+            print(f"{spec:44} {label:6} {len(rs):>3} "
+                  f"{sum(r['checks']['intent_ok'] for r in rs):>5}/{len(rs):<3} "
+                  f"{sum(r['checks']['action_ok'] for r in rs):>5}/{len(rs):<3} {avg('overall'):>7} {avg('rules'):>5} "
+                  f"{sum(r['checks']['long_replies'] for r in rs):>7} {sum(r['checks']['fallbacks'] for r in rs):>6} "
+                  f"{statistics.median(ms):>7.0f}")
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["run", "judge", "report"])
+    ap.add_argument("cmd", choices=["run", "judge", "report", "table"])
     ap.add_argument("--only", help="comma-separated case ids")
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--judged", help="table: judged files to take scores from, comma-separated")
     ap.add_argument("--pair", help="judge: two runs '<brain>@<playbook>,<brain>@<playbook>'")
     ap.add_argument("--brain", default="session:haiku", help="session:haiku (Claude CLI) or groq:<model>")
     ap.add_argument("--playbooks", default="dec12,dec15", help="which playbooks to run, e.g. fixed or dec15,fixed")
@@ -320,6 +350,8 @@ def main():
     BRAIN = a.brain
     if a.cmd == "run":
         cmd_run(a.only.split(",") if a.only else None, a.playbooks.split(","))
+    elif a.cmd == "table":
+        cmd_table(a.pair.split(","), a.judged.split(",") if a.judged else [])
     elif a.cmd == "judge":
         cmd_judge(a.workers, *(a.pair.split(",") if a.pair else []))
     else:
