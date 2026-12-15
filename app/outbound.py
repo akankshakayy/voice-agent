@@ -83,8 +83,9 @@ def opening(purpose: str, csp: dict | None, lang: str) -> str:
         st = slab_status(csp["id"])
         if not st:
             return ("I am calling about this month's slab. " if en else "मैं इस महीने के slab के बारे में call कर रही हूँ। ")
-        ask = (" How many can you complete, and by when?" if en
-               else " आप कितने और कब तक कर पाएँगे?") if st["next_slab"] else ""
+        # One question only: a two-part "how many and by when" confused CSPs in the 15 Dec blind review
+        ask = (" Can you complete these this month?" if en
+               else " क्या आप इस महीने ये पूरे कर पाएँगे?") if st["next_slab"] else ""
         return slab_sentence(st, lang) + ask
     if purpose == "pending_documents":
         doc = pending_document(csp["id"], lang)
