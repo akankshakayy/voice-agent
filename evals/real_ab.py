@@ -33,7 +33,45 @@ SET = "data/ab/real_set.json"
 RUNS = "data/ab/real_ab_runs.json"
 JUDGED = "data/ab/real_ab_judged.json"
 _APP = os.path.dirname(llm_engine.__file__)
-PLAYBOOKS = {"dec12": "data/ab/playbook_1212", "dec15": _APP}
+PLAYBOOKS = {"dec12": "data/ab/playbook_1212", "dec15": "data/ab/playbook_1215", "fixed": _APP}
+BRAIN = "session:haiku"        # or groq:<model> (one Groq model, no fallback chain), set by --brain
+
+
+class QuotaDone(Exception):
+    """The brain's free daily request quota is used up: stop; the run resumes from here tomorrow."""
+
+
+class PatientGroq(llm_engine.OpenAICompatEngine):
+    """One Groq model with the playbook, waiting out the per-minute token limit instead of falling back to rules
+    (an A/B must measure the model, not Groq's free-tier pacing)."""
+    def __init__(self, model: str):
+        super().__init__("groq", model)
+
+    def decide(self, state, user_text):
+        from openai import RateLimitError
+        os.environ["GROQ_PLAYBOOK"] = "on"
+        for _ in range(8):
+            try:
+                self._cooldown.clear()
+                return super().decide(state, user_text)
+            except RateLimitError as e:
+                msg = str(e)
+                if "per day" in msg or "RPD" in msg or "TPD" in msg:
+                    raise QuotaDone(msg[:200]) from e
+                time.sleep(min(float(e.response.headers.get("retry-after", 20)) + 1, 65))
+        raise RuntimeError("Groq kept rate-limiting this turn")
+
+
+def _set_brain() -> str:
+    if BRAIN.startswith("groq:"):
+        agent._llm["groq"] = PatientGroq(BRAIN.split(":", 1)[1])
+        os.environ["CALL_NOTES_LLM"] = "0"          # notes are not scored here; they would spend the daily quota
+        return "groq"
+    return _brain(BRAIN)
+
+
+def runs_path() -> str:
+    return RUNS if BRAIN == "session:haiku" else RUNS.replace(".json", f"_{BRAIN.replace(':', '_').replace('/', '_')}.json")
 CSP = {"inbound": "TST01004", "ticket": "TST01003", "slab_target": "TST01012", "pending_documents": "TST01005",
        "activation": "TST01006", "follow_up": "TST01003"}
 
@@ -56,7 +94,7 @@ def run_case(case: dict, pb: str, think_s: float = 6.0) -> dict:
     db.x("UPDATE tickets SET status='closed', closed_at=? WHERE csp_id=? AND status IN ('open','in_progress') "
          "AND summary<>?", (time.time(), csp["id"], C_TICKET))
     db.x("UPDATE tickets SET status='in_progress' WHERE summary=?", (C_TICKET,))
-    brain = _brain("session:haiku")
+    brain = _set_brain()
     r = agent.start_call(case["direction"], purpose=case["purpose"], lang="hi", csp_id=csp["id"], brain=brain)
     cid = r["call_id"]
     for t in [t for t in threading.enumerate() if t.name == f"prewarm-{cid}"]:
@@ -67,6 +105,9 @@ def run_case(case: dict, pb: str, think_s: float = 6.0) -> dict:
         t0 = time.perf_counter()
         res = agent.handle_turn(cid, text)
         tu = res.get("turn") or {}
+        if "QuotaDone" in str(tu.get("error") or ""):
+            agent.hangup(cid)
+            raise QuotaDone(tu["error"])
         turns.append({"wall_ms": round((time.perf_counter() - t0) * 1000), "fallback": bool(tu.get("fallback")),
                       "error": tu.get("error")})
         convo += [{"who": "csp", "text": text}, {"who": "agent", "text": res["reply"]}]
@@ -75,7 +116,7 @@ def run_case(case: dict, pb: str, think_s: float = 6.0) -> dict:
     if db.q("SELECT status FROM calls WHERE id=?", (cid,), one=True)["status"] != "ended":
         agent.hangup(cid)
     c = agent.public_call(cid)
-    return {"case": case["id"], "pb": pb, "call_id": cid, "convo": convo, "turns": turns, "intent": c["intent"],
+    return {"case": case["id"], "pb": pb, "brain": BRAIN, "call_id": cid, "convo": convo, "turns": turns, "intent": c["intent"],
             "slots": c["slots"], "outcome": c["outcome"], "open_items": c["open_items"], "ticket": c.get("ticket_no"),
             "escalated": bool(c.get("escalated"))}
 
@@ -115,20 +156,26 @@ def slab_check(case: dict, r: dict) -> dict:
             "slab_app_figures": gave_app}
 
 
-def cmd_run(only: list[str] | None):
+def cmd_run(only: list[str] | None, pbs: list[str]):
     seed_c_ticket()
     cases = [c for c in json.load(open(SET)) if not only or c["id"] in only]
-    rows = json.load(open(RUNS)) if os.path.exists(RUNS) else []
+    path = runs_path()
+    rows = json.load(open(path)) if os.path.exists(path) else []
     done = {(r["case"], r["pb"]) for r in rows}
     for i, case in enumerate(cases):
-        order = ["dec12", "dec15"] if i % 2 == 0 else ["dec15", "dec12"]   # alternate who goes first
+        order = pbs if i % 2 == 0 else pbs[::-1]                          # alternate who goes first
         for pb in order:
             if (case["id"], pb) in done:
                 continue
-            r = run_case(case, pb)
+            try:
+                r = run_case(case, pb)
+            except QuotaDone as e:
+                print(f"daily quota used up at {case['id']} ({e}); rerun the same command tomorrow to resume",
+                      flush=True)
+                return
             r["checks"] = checks(case, r)
             rows.append(r)
-            json.dump(rows, open(RUNS, "w"), ensure_ascii=False, indent=1)
+            json.dump(rows, open(path, "w"), ensure_ascii=False, indent=1)
             ms = [t["wall_ms"] for t in r["turns"]]
             print(f"{case['id']:8} {pb} intent={r['intent']} {r['checks']} ms={ms}", flush=True)
 
@@ -253,9 +300,13 @@ def main():
     ap.add_argument("cmd", choices=["run", "judge", "report"])
     ap.add_argument("--only", help="comma-separated case ids")
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--brain", default="session:haiku", help="session:haiku (Claude CLI) or groq:<model>")
+    ap.add_argument("--playbooks", default="dec12,dec15", help="which playbooks to run, e.g. fixed or dec15,fixed")
     a = ap.parse_args()
+    global BRAIN
+    BRAIN = a.brain
     if a.cmd == "run":
-        cmd_run(a.only.split(",") if a.only else None)
+        cmd_run(a.only.split(",") if a.only else None, a.playbooks.split(","))
     elif a.cmd == "judge":
         cmd_judge(a.workers)
     else:

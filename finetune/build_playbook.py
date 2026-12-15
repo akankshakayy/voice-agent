@@ -61,7 +61,16 @@ handle push-back the way real RMs did, and record the commitment as an open item
 {RULES}
 - Map every call type to exactly one of the outbound purpose keys. Skip a purpose if no call supports it.
 - `pushback` lists what CSPs actually said back (few eligible customers, accounts not opening, shop was closed, ...)
-  and how real RMs answered, e.g. offering the substitute scheme."""
+  and how real RMs answered, e.g. offering the substitute scheme.
+- How the agent runs these calls (a blind review of test calls found these failures; write the playbook to prevent
+  them): ONE short question per turn, never a two-part "how many and by when" question. Never ask again what the CSP
+  already answered; if an answer is unclear, rephrase once in simpler words, then move on. Keep EVERY scheme or
+  document still pending in view; never narrow the talk to one scheme. If the CSP is ill, confused or upset:
+  acknowledge it, explain in one simple line what is needed and why, and ask for a smaller commitment. If the CSP's
+  own counts differ from what the system said, do not argue: note it for the RM. If someone else holds the CSP's
+  documents (a coordinator, the branch), ask when the CSP will have them back. Every call ends with a commitment the
+  agent repeats back, what and by which date, recorded as an open item for the CSP with that date; if the CSP will
+  not commit, say the RM will call and record that."""
 
 
 class CallType(BaseModel):
@@ -182,12 +191,17 @@ def render_outbound(pb: OutboundPlaybook, n: int) -> str:
 
 
 def main():
+    import sys
+    only_out = "--only-outbound" in sys.argv          # rebuild just the outbound half; the inbound file is kept
     inbound, outbound, counts = instances()
     cats = "\n".join(f"- {k}: {v['label']} (details collected: {', '.join(v['slots']) or 'none'})"
                      for k, v in CATEGORIES.items())
     purposes = "\n".join(f"- {k}: {v['label']}" for k, v in OUTBOUND_PURPOSES.items())
-    pin = _claude(SYSTEM_IN, f"Agent categories:\n{cats}\n\nReal inbound calls ({len(inbound)}):\n"
-                             f"{json.dumps(inbound, ensure_ascii=False, indent=0)}", InboundPlaybook)
+    if only_out:
+        pin = InboundPlaybook.model_validate(json.loads((DATA / "playbook.json").read_text())["inbound"])
+    else:
+        pin = _claude(SYSTEM_IN, f"Agent categories:\n{cats}\n\nReal inbound calls ({len(inbound)}):\n"
+                                 f"{json.dumps(inbound, ensure_ascii=False, indent=0)}", InboundPlaybook)
     bad = [t.category for t in pin.call_types if t.category not in CATEGORIES]
     if bad:
         raise SystemExit(f"unknown categories from Claude: {bad}")
@@ -196,7 +210,8 @@ def main():
     bad = [t.purpose for t in pout.call_types if t.purpose not in OUTBOUND_PURPOSES]
     if bad:
         raise SystemExit(f"unknown purposes from Claude: {bad}")
-    OUT_IN.write_text(render_inbound(pin, len(inbound)))
+    if not only_out:
+        OUT_IN.write_text(render_inbound(pin, len(inbound)))
     OUT_OUT.write_text(render_outbound(pout, len(outbound)))
     (DATA / "playbook.json").write_text(json.dumps({"inbound": pin.model_dump(), "outbound": pout.model_dump(),
                                                     "source": counts}, ensure_ascii=False, indent=1))

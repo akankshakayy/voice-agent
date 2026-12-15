@@ -6,6 +6,7 @@ action. The orchestrator (agent.py) applies hard safety rules on top.
 """
 import contextvars
 import json
+import logging
 import os
 import shutil
 import tempfile
@@ -14,6 +15,8 @@ from contextlib import contextmanager
 
 from . import misheard, spoken
 from .taxonomy import CATEGORIES, SLOT_LABELS, INTENT_CONFIDENCE_MIN
+
+log = logging.getLogger("eko.llm_engine")
 
 _APP = os.path.dirname(__file__)
 _PLAYBOOK_FILES = {"inbound": [os.path.join(_APP, "playbook_inbound.md"), os.path.join(_APP, "playbook.md")],
@@ -723,8 +726,15 @@ class ClaudeCodeEngine:
                 # (the orchestrator sometimes speaks for the agent: escalations, language switches)
                 text = (f"{turn_part}\nTRANSCRIPT SO FAR (authoritative; ignore earlier messages in this session):\n"
                         f"{msg_str}\n\nReply to the caller's last message as JSON.")
-                out_text = _session_for(state["id"], system, self.model).ask(text)
+                sess = _session_for(state["id"], system, self.model)
+                out_text = sess.ask(text)
                 model = self.model
+                try:
+                    _json_out(out_text)
+                except ValueError:                     # not JSON (seen 5 times in 92 test calls): ask once more
+                    log.warning("Claude CLI answer was not JSON, asking again: %r", (out_text or "")[:300])
+                    out_text = sess.ask("Your last answer was not a valid JSON object. Reply to the caller's last "
+                                        "message again, as the JSON object only, nothing else.")
             else:
                 system, tier_tokens = _system_prompt(state)
                 if self.mode == "lean":
@@ -743,6 +753,8 @@ class ClaudeCodeEngine:
                     raise RuntimeError(f"claude CLI error: {r.stderr[:200]}")
                 out_text = r.stdout
             out = _json_out(out_text)
+        except ValueError as e:
+            raise RuntimeError(f"ClaudeCodeEngine failed: {e}; answer was {(out_text or '')[:200]!r}")
         except Exception as e:
             raise RuntimeError(f"ClaudeCodeEngine failed: {e}")
         latency = (time.perf_counter() - t0) * 1000
