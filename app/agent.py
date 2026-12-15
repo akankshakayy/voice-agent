@@ -259,7 +259,10 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
     heard = spoken.normalize(text)
     try:
         d = eng.decide(state, heard)
-    except Exception as e:  # LLM down / timeout -> rules fallback for this turn
+        if d.get("action", "continue") == "continue" and not str(d.get("reply") or "").strip():
+            # An empty reply would be dead air on the call (seen once in 92 test calls): treat it as a failed turn
+            raise ValueError("the brain returned an empty reply")
+    except Exception as e:  # LLM down / timeout / unusable answer -> rules fallback for this turn
         error = f"{type(e).__name__}: {str(e)[:150]}"
         d = _rules.decide(state, heard)
     turn_id = _log_turn(call_id, "csp", text, ts, stt_confidence=stt_confidence, latency_ms=d.get("latency_ms"),
