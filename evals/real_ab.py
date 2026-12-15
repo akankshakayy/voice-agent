@@ -105,7 +105,8 @@ def slab_check(case: dict, r: dict) -> dict:
     st = outbound.slab_status(csp["id"])
     app_nums = set(re.findall(r"\d+", outbound.slab_sentence(st))) if st else set()
     q = next(i for i, t in enumerate(case["turns"]) if "slab" in t.lower())
-    replies = [x["text"] for x in r["convo"] if x["who"] == "agent"][q + 1:]      # replies from the slab question on
+    # Only the reply to the slab question: later replies carry ticket numbers and the SLA, which are not slab figures
+    replies = [x["text"] for x in r["convo"] if x["who"] == "agent"][q + 1:q + 2]
     said = set(re.findall(r"\d+", " ".join(replies))) - set(re.findall(r"\d+", " ".join(case["turns"])))
     made_up = sorted(said - app_nums)
     noted = any(re.search(r"(?i)slab|apy|स्लैब", json.dumps(o, ensure_ascii=False)) for o in r["open_items"] or [])
