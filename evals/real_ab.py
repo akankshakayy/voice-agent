@@ -90,8 +90,28 @@ def checks(case: dict, r: dict) -> dict:
     intent_ok = True if not case.get("intents") else r["intent"] in case["intents"]
     agent_lines = [x["text"] for x in r["convo"] if x["who"] == "agent"]
     long_replies = sum(len(re.findall(r"[.?!।]", t)) > 3 for t in agent_lines[1:])
-    return {"intent_ok": intent_ok, "action_ok": action_ok, "long_replies": long_replies,
-            "fallbacks": sum(t["fallback"] for t in r["turns"])}
+    out = {"intent_ok": intent_ok, "action_ok": action_ok, "long_replies": long_replies,
+           "fallbacks": sum(t["fallback"] for t in r["turns"])}
+    if case.get("slab_check"):
+        out.update(slab_check(case, r))
+    return out
+
+
+def slab_check(case: dict, r: dict) -> dict:
+    """S5: the slab answer must be the app-computed status (any of its figures) or an open item; never figures the
+    LLM made up. The withdrawal ticket must still be raised (action_ok)."""
+    from app import outbound
+    csp = db.q("SELECT id FROM csps WHERE csp_code=?", (_csp_code(case),), one=True)
+    st = outbound.slab_status(csp["id"])
+    app_nums = set(re.findall(r"\d+", outbound.slab_sentence(st))) if st else set()
+    q = next(i for i, t in enumerate(case["turns"]) if "slab" in t.lower())
+    replies = [x["text"] for x in r["convo"] if x["who"] == "agent"][q + 1:]      # replies from the slab question on
+    said = set(re.findall(r"\d+", " ".join(replies))) - set(re.findall(r"\d+", " ".join(case["turns"])))
+    made_up = sorted(said - app_nums)
+    noted = any(re.search(r"(?i)slab|apy|स्लैब", json.dumps(o, ensure_ascii=False)) for o in r["open_items"] or [])
+    gave_app = bool(said) and not made_up
+    return {"slab_ok": (gave_app or noted) and not made_up, "slab_made_up": made_up, "slab_noted": noted,
+            "slab_app_figures": gave_app}
 
 
 def cmd_run(only: list[str] | None):
@@ -174,8 +194,22 @@ def cmd_judge(workers: int):
 
 
 def cmd_report():
+    allruns = json.load(open(RUNS))
     cases = {c["id"]: c for c in json.load(open(SET))}
-    runs = json.load(open(RUNS))
+    multi = [r for r in allruns if len(cases[r["case"]]["turns"]) >= 3]
+    short = [r for r in allruns if len(cases[r["case"]]["turns"]) < 3]
+    print(f"## Cases with 3+ CSP lines ({len(multi) // 2} cases): these decide the result\n")
+    _report(cases, multi)
+    print(f"\n## Cases with 1-2 CSP lines ({len(short) // 2} cases): listed only\n")
+    _report(cases, short)
+    for r in allruns:
+        if "slab_ok" in r["checks"]:
+            print(f"\nS5 slab check, {r['pb']}: ok={r['checks']['slab_ok']} app figures={r['checks']['slab_app_figures']}"
+                  f" noted={r['checks']['slab_noted']} made-up numbers={r['checks']['slab_made_up']}"
+                  f" withdrawal ticket={r['checks']['action_ok']}")
+
+
+def _report(cases, runs):
     judged = {v["case"]: v for v in (json.load(open(JUDGED)) if os.path.exists(JUDGED) else [])}
     by_type = defaultdict(lambda: defaultdict(list))
     for r in runs:

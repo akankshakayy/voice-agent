@@ -1,4 +1,10 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sahayak Use-Case Tree</title>
+<meta name="claude:search" content="A review page for a tree of phone-call topics: use cases, sub-cases and leaf branches with call counts and example call summaries. Reviewers approve each branch, ask for a change, or merge it into another branch, with suggested merges listed at the top. Works like a taxonomy review or card-sorting board.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
@@ -82,88 +88,192 @@ textarea { min-height: 54px; resize: vertical; }
 .flag p { margin: 0; max-width: 80ch; }
 .note-box { font-size: 0.85rem; color: var(--muted); max-width: 75ch; }
 @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+.chip.prop { background: var(--warn-soft); color: var(--warn); }
+.chip.acc { background: var(--accent-soft); color: var(--accent); }
+.chip.merge { background: var(--accent-soft); color: var(--accent); }
+.sugg { font-size: 0.85rem; border-left: 3px solid var(--warn); padding: 4px 10px; background: var(--surface); border-radius: 0 6px 6px 0; }
+.sugg b { font-weight: 600; }
+.leaf.is-prop { border: 1px dashed var(--warn); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.9rem; }
+.filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.filters input { max-width: 260px; }
+select { font: inherit; font-size: 0.9rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+.short { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 12px; }
+.short h2 { font-size: 1.2rem; }
+.short h3 { font-size: 0.95rem; margin-top: 4px; }
+.short ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 0.9rem; }
+.short .tally { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--mono); font-size: 0.85rem; color: var(--muted); }
+.short .tally b { color: var(--fg); font-weight: 500; }
+a.jump { color: var(--accent); text-decoration: none; }
+a.jump:hover, a.jump:focus-visible { text-decoration: underline; }
+.hidden { display: none !important; }
+button { min-height: 36px; }
 </style>
-
+</head>
+<body>
 <div class="wrap">
   <header>
     <h1>Sahayak Use-Case Tree</h1>
-    <p class="lede">Built only from what was said in real RM calls transcribed by Sarvam. No issue types were given in
-      advance. Review each branch: approve it, or mark it for a change with the name or note you want.</p>
+    <p class="lede">Every topic found in the real RM calls (491 extracted), as one tree for the ops team to review.
+      Nothing here has been approved by a person yet: <b>accepted</b> branches came from the first 66 calls, <b>proposed</b>
+      ones were added while placing the rest. For each branch choose Approve, Needs change, or Merge into another branch.</p>
   </header>
   <div class="stats" id="stats"></div>
-  <div class="finding" id="finding"></div>
   <div>
-    <div class="progress"><span id="progress-text">Loading your saved review…</span><div class="meter"><i id="meter"></i></div></div>
+    <div class="progress"><span id="progress-text">Loading saved reviews…</span><div class="meter"><i id="meter"></i></div></div>
     <div class="status-line" id="status-line"></div>
   </div>
-  <main id="tree" style="display:grid;gap:14px"></main>
-  <section>
-    <h2 style="font-size:1.2rem;margin-bottom:6px">Placements to double-check</h2>
-    <p class="note-box">The model was unsure about these calls. Say where each should go, if it should move.</p>
-    <div class="flags" id="flags" style="margin-top:10px"></div>
+  <section class="short" id="short">
+    <h2>Suggested merges for the proposed branches</h2>
+    <p class="note-box" id="short-summary"></p>
+    <div class="tally" id="short-tally"></div>
+    <div id="short-body" style="display:grid;gap:10px"></div>
+    <p class="note-box">Suggestions by Claude (Opus) from each branch's description and example calls. They are not
+      applied: each branch below shows its suggestion next to the controls.</p>
   </section>
+  <div class="filters" role="group" aria-label="Show">
+    <span>Show:</span>
+    <button type="button" data-f="all" aria-pressed="true">All branches</button>
+    <button type="button" data-f="prop" aria-pressed="false">Proposed only</button>
+    <button type="button" data-f="acc" aria-pressed="false">Accepted only</button>
+    <button type="button" data-f="todo" aria-pressed="false">Not reviewed</button>
+    <input id="q" type="search" placeholder="Search branches" aria-label="Search branches">
+  </div>
+  <main id="tree" style="display:grid;gap:14px"></main>
 </div>
 
 <script>
+{
 const DATA = __DATA__;
 const reviews = {};
-let db = null, canWrite = false;
-const total = DATA.use_cases.reduce((n, u) => n + 1 + u.subs.length + u.subs.reduce((m, s) => m + s.leaves.length, 0), 0);
+let db = null, canWrite = false, filter = "all", query = "";
+const ids = [];
+DATA.use_cases.forEach(u => { ids.push(u.id); u.subs.forEach(s => { ids.push(s.id); s.leaves.forEach(x => ids.push(x.id)); }); });
+const total = ids.length;
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+const label = id => DATA.labels[id] || id;
 
 function header() {
   const st = document.getElementById("stats");
+  const S = DATA.stats;
   const nSub = DATA.use_cases.reduce((n, u) => n + u.subs.length, 0);
-  const nLeaf = DATA.use_cases.reduce((n, u) => n + u.subs.reduce((m, s) => m + s.leaves.length, 0), 0);
-  [["calls", DATA.calls], ["use-case instances", DATA.instances], ["use cases", DATA.use_cases.length],
-   ["sub-cases", nSub], ["sub-sub-cases", nLeaf]].forEach(([k, v]) => {
-    const s = el("span"); const b = el("b", null, String(v)); s.append(b, " " + k); st.append(s);
+  [["calls extracted", S.extracted], ["calls with a branch", S.calls], ["use-case instances", S.instances],
+   ["use cases", DATA.use_cases.length], ["sub-cases", nSub], ["accepted leaves", S.accepted_leaves],
+   ["proposed leaves", S.proposed_leaves]].forEach(([k, v]) => {
+    const s = el("span"); s.append(el("b", null, String(v)), " " + k); st.append(s);
   });
-  const top = DATA.use_cases[0];
-  const f = document.getElementById("finding");
-  const strong = el("strong", null, top.label);
-  f.append(strong, ` is the largest use case: ${top.calls} of ${DATA.calls} calls. The agent's current 11 issue types
-    have no branch for it, which is why most recordings were labelled "unknown" or "general".`);
+}
+
+function jump(id) {
+  const a = el("a", "jump", label(id)); a.href = "#b-" + id;
+  a.addEventListener("click", ev => {
+    ev.preventDefault();
+    const t = document.getElementById("b-" + id); if (!t) return;
+    let p = t.closest("details"); while (p) { p.open = true; p = p.parentElement.closest("details"); }
+    t.scrollIntoView({ behavior: "smooth", block: "center" }); t.focus({ preventScroll: true });
+  });
+  return a;
+}
+
+function shortlist() {
+  const L = DATA.shortlist;
+  document.getElementById("short-summary").textContent = L.summary || "";
+  const names = { merge_existing: "merge into an accepted branch", merge_proposed: "merge with other proposed branches",
+                  new: "keep as a new branch", drop: "drop" };
+  const t = document.getElementById("short-tally");
+  Object.entries(L.counts).forEach(([k, v]) => { const s = el("span"); s.append(el("b", null, String(v)), " " + (names[k] || k)); t.append(s); });
+  const body = document.getElementById("short-body");
+  const block = (title, items) => {
+    if (!items.length) return;
+    const d = el("details"); const sm = el("summary", null, `${title} (${items.length})`); sm.style.cursor = "pointer";
+    const ul = el("ul"); items.forEach(li => ul.append(li)); d.append(sm, ul); body.append(d);
+  };
+  block("Merge into an accepted branch", L.into_existing.map(g => {
+    const li = el("li"); li.append(jump(g.target), " ← ");
+    g.members.forEach((m, i) => { if (i) li.append(", "); li.append(jump(m)); });
+    return li;
+  }));
+  block("Combine proposed branches into one new branch", L.new_groups.map(g => {
+    const li = el("li"); li.append(el("b", null, g.label), ": ");
+    g.members.forEach((m, i) => { if (i) li.append(", "); li.append(jump(m)); });
+    return li;
+  }));
+  block("Keep as a new branch", L.keep_new.map(m => { const li = el("li"); li.append(jump(m)); return li; }));
+  block("Drop (too vague or no business content)", L.drop.map(m => { const li = el("li"); li.append(jump(m)); return li; }));
 }
 
 function chip(id) {
   const r = reviews[id];
   if (!r || !r.status) return el("span", "chip none", "Not reviewed");
-  return r.status === "approve" ? el("span", "chip ok", "Approved") : el("span", "chip change", "Needs change");
+  if (r.status === "approve") return el("span", "chip ok", "Approved");
+  if (r.status === "merge") return el("span", "chip merge", "Merge");
+  return el("span", "chip change", "Needs change");
 }
 
-function reviewBlock(id, label) {
+function mergeSelect(selfId) {
+  const sel = el("select"); sel.id = "merge-" + selfId;
+  sel.append(new Option("Choose the branch to merge into…", ""));
+  DATA.use_cases.forEach(u => {
+    const g = document.createElement("optgroup"); g.label = u.label;
+    u.subs.forEach(s => s.leaves.forEach(x => {
+      if (x.id !== selfId) g.append(new Option(`${s.label} › ${x.label}${x.proposed ? " (proposed)" : ""}`, x.id));
+    }));
+    sel.append(g);
+  });
+  return sel;
+}
+
+function reviewBlock(id, name, isLeaf) {
   const box = el("div");
   const row = el("div", "review");
   const chipSlot = el("span"); chipSlot.dataset.chip = id; chipSlot.append(chip(id));
   const approve = el("button", null, "Approve"); approve.type = "button";
   const change = el("button", null, "Needs change"); change.type = "button";
   row.append(chipSlot, approve, change);
+  let merge = null;
+  if (isLeaf) { merge = el("button", null, "Merge into…"); merge.type = "button"; row.append(merge); }
   const saved = el("div", "saved-note"); saved.dataset.saved = id;
   const form = el("div", "form"); form.hidden = true;
   const l1 = el("label", null, "Rename to (leave empty to keep the name)");
-  const rename = el("input"); rename.id = "rename-" + id; rename.placeholder = label;
-  l1.append(rename);
-  const l2 = el("label", null, "What should change? Merge, split, move, or anything else");
-  const note = el("textarea"); note.id = "note-" + id;
-  l2.append(note);
+  const rename = el("input"); rename.id = "rename-" + id; rename.placeholder = name; l1.append(rename);
+  const l2 = el("label", null, "What should change? Split, move, reword, or anything else");
+  const note = el("textarea"); note.id = "note-" + id; l2.append(note);
   const actions = el("div", "review");
   const save = el("button", "primary", "Save change request"); save.type = "button";
   const cancel = el("button", null, "Cancel"); cancel.type = "button";
-  actions.append(save, cancel);
-  form.append(l1, l2, actions);
+  actions.append(save, cancel); form.append(l1, l2, actions);
   box.append(row, saved, form);
-  approve.addEventListener("click", () => write(id, { status: "approve", rename: "", note: "" }));
+  let mform = null;
+  if (isLeaf) {
+    mform = el("div", "form"); mform.hidden = true;
+    const l3 = el("label", null, "Merge this branch into"); const sel = mergeSelect(id); l3.append(sel);
+    const l4 = el("label", null, "Note (optional)"); const mnote = el("input"); mnote.id = "mnote-" + id; l4.append(mnote);
+    const ma = el("div", "review");
+    const msave = el("button", "primary", "Save merge"); msave.type = "button";
+    const mcancel = el("button", null, "Cancel"); mcancel.type = "button";
+    ma.append(msave, mcancel); mform.append(l3, l4, ma); box.append(mform);
+    merge.addEventListener("click", () => {
+      const r = reviews[id] || {};
+      sel.value = r.merge_into || ""; mnote.value = r.status === "merge" ? (r.note || "") : "";
+      form.hidden = true; mform.hidden = false; sel.focus();
+    });
+    mcancel.addEventListener("click", () => { mform.hidden = true; });
+    msave.addEventListener("click", async () => {
+      if (!sel.value) { sel.focus(); return; }
+      if (await write(id, { status: "merge", merge_into: sel.value, rename: "", note: mnote.value.trim() })) mform.hidden = true;
+    });
+  }
+  approve.addEventListener("click", () => write(id, { status: "approve", rename: "", note: "", merge_into: "" }));
   change.addEventListener("click", () => {
     const r = reviews[id] || {};
-    rename.value = r.rename || ""; note.value = r.note || "";
+    rename.value = r.rename || ""; note.value = r.status === "change" ? (r.note || "") : "";
+    if (mform) mform.hidden = true;
     form.hidden = false; rename.focus();
   });
   cancel.addEventListener("click", () => { form.hidden = true; });
   save.addEventListener("click", async () => {
-    const ok = await write(id, { status: "change", rename: rename.value.trim(), note: note.value.trim() });
-    if (ok) form.hidden = true;
+    if (await write(id, { status: "change", rename: rename.value.trim(), note: note.value.trim(), merge_into: "" })) form.hidden = true;
   });
   box.dataset.reviewFor = id;
   return box;
@@ -171,85 +281,100 @@ function reviewBlock(id, label) {
 
 function renderSaved(id) {
   const slot = document.querySelector(`[data-chip="${CSS.escape(id)}"]`);
-  if (slot) { slot.replaceChildren(chip(id)); }
+  if (slot) slot.replaceChildren(chip(id));
   const s = document.querySelector(`[data-saved="${CSS.escape(id)}"]`);
   if (!s) return;
   s.replaceChildren();
   const r = reviews[id];
-  if (r && r.status === "change") {
-    if (r.rename) { s.append("Rename to: "); s.append(el("b", null, r.rename)); s.append(". "); }
-    if (r.note) { s.append("Note: " + r.note); }
+  if (!r) return;
+  if (r.status === "change") {
+    if (r.rename) s.append("Rename to: ", el("b", null, r.rename), ". ");
+    if (r.note) s.append("Note: " + r.note);
+  } else if (r.status === "merge") {
+    s.append("Merge into: ", el("b", null, label(r.merge_into)));
+    if (r.note) s.append(". Note: " + r.note);
   }
 }
 
-function flagSaved(id) {
-  const s = document.querySelector(`[data-saved="${CSS.escape(id)}"]`);
-  if (!s) return;
-  s.replaceChildren();
-  const r = reviews[id];
-  if (r && r.note) s.append("Your decision: ", el("b", null, r.note));
+function suggestion(x) {
+  const g = x.suggestion; if (!g) return null;
+  const d = el("div", "sugg");
+  d.append(el("b", null, "Suggested: "));
+  if (g.decision === "merge_existing") d.append("merge into ", jump(g.into));
+  else if (g.decision === "merge_proposed") d.append("combine into a new branch ", el("b", null, `“${g.group_label || g.group}”`));
+  else if (g.decision === "new") d.append("keep as a new branch");
+  else d.append("drop" + (g.into ? " (calls to " : ""), ...(g.into ? [jump(g.into), ")"] : []));
+  if (g.why) d.append(". " + g.why);
+  return d;
 }
 
 function render() {
-  const max = DATA.use_cases[0]?.count || 1;
+  const max = Math.max(...DATA.use_cases.map(u => u.count), 1);
   const root = document.getElementById("tree");
   DATA.use_cases.forEach((u, idx) => {
-    const sec = el("section", "uc");
+    const sec = el("section", "uc"); sec.dataset.node = u.id;
     const det = el("details"); if (idx === 0) det.open = true;
     const sum = el("summary");
     const head = el("div", "uc-head");
-    const chev = el("span", "chev", "›");
-    head.append(chev, el("h2", null, u.label), el("span", "count", `${u.count} instances · ${u.calls} calls`));
+    head.append(el("span", "chev", "›"), el("h2", null, u.label),
+      el("span", "count", `${u.count} instances · ${u.calls} calls` + (u.proposed_count ? ` · ${u.proposed_count} in proposed branches` : "")));
+    if (u.proposed) head.append(el("span", "chip prop", "Proposed"));
     const bar = el("div", "bar"); const fill = el("i"); fill.style.width = (100 * u.count / max) + "%"; bar.append(fill);
-    sum.append(head, bar, el("p", "desc", u.description));
+    sum.append(head, bar);
+    if (u.description) sum.append(el("p", "desc", u.description));
     det.append(sum);
     const body = el("div", "uc-body");
-    body.append(reviewBlock(u.id, u.label));
+    const ub = reviewBlock(u.id, u.label, false); ub.id = "b-" + u.id; ub.tabIndex = -1; body.append(ub);
     u.subs.forEach(s => {
-      const sub = el("div", "sub");
+      const sub = el("div", "sub"); sub.dataset.node = s.id;
       const sh = el("div", "leaf-head");
-      sh.append(el("h3", null, s.label), el("span", "count", `${s.count}`));
-      sub.append(sh, el("p", "desc", s.description), reviewBlock(s.id, s.label));
+      sh.append(el("h3", null, s.label), el("span", "count", `${s.count} instances · ${s.calls} calls`));
+      if (s.proposed) sh.append(el("span", "chip prop", "Proposed"));
+      sub.append(sh);
+      if (s.description) sub.append(el("p", "desc", s.description));
+      const sb = reviewBlock(s.id, s.label, false); sb.id = "b-" + s.id; sb.tabIndex = -1; sub.append(sb);
       s.leaves.forEach(x => {
-        const leaf = el("div", "leaf");
+        const leaf = el("div", "leaf" + (x.proposed ? " is-prop" : "")); leaf.dataset.leaf = x.id; leaf.dataset.prop = x.proposed ? "1" : "0";
+        leaf.id = "b-" + x.id; leaf.tabIndex = -1;
+        leaf.dataset.text = `${u.label} ${s.label} ${x.label} ${x.description}`.toLowerCase();
         const lh = el("div", "leaf-head");
-        lh.append(el("strong", null, x.label), el("span", "count", `${x.count}`), el("span", "code", x.id));
+        lh.append(el("strong", null, x.label), el("span", "count", `${x.count} instances · ${x.calls} calls`),
+          el("span", x.proposed ? "chip prop" : "chip acc", x.proposed ? "Proposed" : "Accepted"), el("span", "code", x.id));
         leaf.append(lh, el("p", "desc", x.description));
         const ul = el("ul", "examples");
-        x.examples.slice(0, 3).forEach(e => {
+        x.examples.forEach(e => {
           const li = el("li");
           const a = el("a", null, "#" + e.call); a.href = DATA.recordings_url + e.call; a.target = "_blank"; a.rel = "noopener";
           li.append(a, " " + e.summary + " ", el("span", "oc", "Outcome: " + e.outcome));
           ul.append(li);
         });
         leaf.append(ul);
-        if (x.examples.length > 3) leaf.append(el("div", "more", `+ ${x.examples.length - 3} more calls: ` +
-          x.examples.slice(3).map(e => "#" + e.call).join(", ")));
-        leaf.append(reviewBlock(x.id, x.label));
+        if (x.more.length) leaf.append(el("div", "more", `+ ${x.more.length} more calls: ` + x.more.map(c => "#" + c).join(", ")));
+        const sg = suggestion(x); if (sg) leaf.append(sg);
+        leaf.append(reviewBlock(x.id, x.label, true));
         sub.append(leaf);
       });
       body.append(sub);
     });
     det.append(body); sec.append(det); root.append(sec);
   });
-  const fl = document.getElementById("flags");
-  DATA.flags.forEach((t, i) => {
-    const id = "flag_" + (i + 1);
-    const card = el("div", "flag");
-    card.append(el("p", null, `${i + 1}. ${t}`));
-    const lab = el("label", null); lab.style.cssText = "display:grid;gap:3px;font-size:.8rem;color:var(--muted)";
-    lab.append("Your decision (e.g. keep, or move to …)");
-    const inp = el("input"); inp.id = "flag-input-" + id; lab.append(inp);
-    const row = el("div", "review");
-    const save = el("button", "primary", "Save decision"); save.type = "button";
-    row.append(save);
-    const saved = el("div", "saved-note"); saved.dataset.saved = id;
-    card.append(lab, row, saved);
-    save.addEventListener("click", async () => {
-      if (await write(id, { status: "flag", note: inp.value.trim() })) inp.value = "";
-    });
-    card.dataset.reviewFor = id;
-    fl.append(card);
+}
+
+function applyFilter() {
+  document.querySelectorAll("[data-leaf]").forEach(l => {
+    const r = reviews[l.dataset.leaf];
+    let show = filter === "all" || (filter === "prop" && l.dataset.prop === "1") || (filter === "acc" && l.dataset.prop === "0")
+      || (filter === "todo" && !(r && r.status));
+    if (query && !l.dataset.text.includes(query)) show = false;
+    l.classList.toggle("hidden", !show);
+  });
+  document.querySelectorAll(".sub").forEach(s => {
+    s.classList.toggle("hidden", filter !== "all" && !query ? !s.querySelector("[data-leaf]:not(.hidden)") : !!query && !s.querySelector("[data-leaf]:not(.hidden)"));
+  });
+  document.querySelectorAll("section.uc").forEach(u => {
+    const any = u.querySelector("[data-leaf]:not(.hidden)");
+    u.classList.toggle("hidden", (filter !== "all" || query) && !any);
+    if ((filter !== "all" || query) && any) u.querySelector("details").open = true;
   });
 }
 
@@ -258,7 +383,7 @@ function setControls() {
 }
 
 function progress() {
-  const done = Object.entries(reviews).filter(([k, r]) => !k.startsWith("flag_") && r.status).length;
+  const done = ids.filter(id => reviews[id] && reviews[id].status).length;
   document.getElementById("progress-text").textContent = `${done} of ${total} branches reviewed`;
   document.getElementById("meter").style.width = (100 * done / total) + "%";
 }
@@ -278,7 +403,15 @@ async function write(id, body) {
   }
 }
 
+document.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => {
+  filter = b.dataset.f;
+  document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  applyFilter();
+}));
+document.getElementById("q").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); applyFilter(); });
+
 header();
+shortlist();
 render();
 setControls();
 progress();
@@ -301,12 +434,13 @@ progress();
     clearTimeout(timer);
     for (const k of Object.keys(reviews)) delete reviews[k];
     snap.docs.forEach(d => { reviews[d.id] = d.data() || {}; });
-    document.querySelectorAll("[data-saved]").forEach(s => {
-      const id = s.dataset.saved; id.startsWith("flag_") ? flagSaved(id) : renderSaved(id);
-    });
-    document.querySelectorAll("[data-chip]").forEach(s => renderSaved(s.dataset.chip));
+    ids.forEach(renderSaved);
     progress();
+    if (filter === "todo") applyFilter();
     if (!canWrite) line.textContent = "You can view this page but not save reviews.";
   }, () => { clearTimeout(timer); line.textContent = "Saved reviews could not be loaded. Reload the page to try again."; });
 })();
+}
 </script>
+</body>
+</html>
