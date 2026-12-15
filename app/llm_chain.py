@@ -28,6 +28,7 @@ from . import llm_engine
 
 log = logging.getLogger("eko.llm_chain")
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+SARVAM_URL = "https://api.sarvam.ai/v1/chat/completions"     # OpenAI-style; "sarvam:sarvam-105b" in the chain
 PACIFIC = ZoneInfo("America/Los_Angeles")      # Gemini's free daily quota resets at midnight Pacific time
 MAX_TRANSCRIPT_CHARS = 120_000                  # Gemini takes the whole call; far below its context
 
@@ -53,7 +54,7 @@ def chain() -> list[str]:
 def enabled() -> bool:
     """True when the chain starts with a Gemini model; otherwise recordings keep the old Groq-only path."""
     c = chain()
-    return bool(c) and c[0].startswith("gemini:")
+    return bool(c) and c[0].startswith(("gemini:", "sarvam:"))
 
 
 # ---------------------------------------------------------------- pacing and quotas
@@ -221,6 +222,36 @@ def gemini_call(model_id: str, system: str, user: str, tool: dict, max_tokens: i
     raise ValueError(f"{model_id} returned no {tool['name']}")
 
 
+def sarvam_call(model_id: str, system: str, user: str, tool: dict, max_tokens: int = 16000,
+                client: httpx.Client | None = None) -> tuple[dict, dict]:
+    """One request to a Sarvam chat model (SARVAM_API_KEY), forced to answer with `tool`'s arguments."""
+    body = {"model": model_id, "temperature": 0, "max_tokens": max_tokens,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "tools": [{"type": "function", "function": {"name": tool["name"], "description": tool["description"],
+                                                        "parameters": tool["parameters"]}}],
+            "tool_choice": {"type": "function", "function": {"name": tool["name"]}}}
+    c = client or httpx.Client(timeout=300)
+    try:
+        resp = c.post(SARVAM_URL, json=body, headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]})
+    finally:
+        if client is None:
+            c.close()
+    data = resp.json() if resp.content else {}
+    if resp.status_code == 429:
+        raise _ModelLimit(60, False)
+    if resp.status_code >= 400:
+        raise RuntimeError(f"Sarvam {model_id} ({resp.status_code}): {json.dumps(data)[:300]}")
+    u = data.get("usage") or {}
+    usage = {"in": u.get("prompt_tokens"), "out": u.get("completion_tokens")}
+    msg = ((data.get("choices") or [{}])[0].get("message") or {})
+    for tc in msg.get("tool_calls") or []:
+        return json.loads(tc["function"]["arguments"]), usage
+    m = re.search(r"\{.*\}", msg.get("content") or "", re.S)
+    if m:
+        return json.loads(m.group(0)), usage
+    raise ValueError(f"{model_id} returned no {tool['name']}")
+
+
 def _estimate(text: str, max_out: int) -> int:
     return int(len(text) / 3) + max_out // 2
 
@@ -244,7 +275,8 @@ def structured(system: str, user: str, tool: dict, groq_fallback=None, max_token
                 continue
             try:
                 _count(m, tokens)
-                args, usage = gemini_call(m.split(":", 1)[1], system, user, tool, max_tokens)
+                call = sarvam_call if m.startswith("sarvam:") else gemini_call
+                args, usage = call(m.split(":", 1)[1], system, user, tool, max_tokens)
             except _ModelLimit as e:
                 if e.daily:
                     mark_out_for_day(m)
