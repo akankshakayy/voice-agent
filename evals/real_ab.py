@@ -1,0 +1,231 @@
+"""Playbook A/B on real calls: replay real CSP turns (data/ab/real_set.json) through the agent with the 12 Dec and the
+15 Dec playbook, same brain (Claude CLI, Haiku, session mode), then a blind Opus judge compares each pair.
+
+    EKO_DB_PATH=<scratch copy> .venv/bin/python -m evals.real_ab run            # both playbooks, interleaved
+    .venv/bin/python -m evals.real_ab judge                                     # blind pairwise judge (Opus)
+    .venv/bin/python -m evals.real_ab report                                    # per call type, markdown
+
+Mechanical checks per call: category acceptable, action matches what the real RM did (ticket / escalate / commitment
+with a date; "any" when the RM only guided), no reply over 3 sentences. The judge sees the real RM's handling as a
+reference, not as gold (real RMs sometimes promised times, which the agent must never do).
+"""
+import argparse
+import json
+import os
+import random
+import re
+import statistics
+import subprocess
+import tempfile
+import threading
+import time
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+
+from dotenv import load_dotenv
+
+load_dotenv()
+from app import agent, db, llm_engine  # noqa: E402
+from evals.brain_speed import C_TICKET, _brain, seed_c_ticket  # noqa: E402
+from finetune.extract_calls import _cli_env  # noqa: E402
+
+SET = "data/ab/real_set.json"
+RUNS = "data/ab/real_ab_runs.json"
+JUDGED = "data/ab/real_ab_judged.json"
+_APP = os.path.dirname(llm_engine.__file__)
+PLAYBOOKS = {"dec12": "data/ab/playbook_1212", "dec15": _APP}
+CSP = {"inbound": "TST01004", "ticket": "TST01003", "slab_target": "TST01012", "pending_documents": "TST01005",
+       "activation": "TST01006", "follow_up": "TST01003"}
+
+
+def _use_playbook(name: str):
+    d = PLAYBOOKS[name]
+    llm_engine._PLAYBOOK_FILES = {"inbound": [os.path.join(d, "playbook_inbound.md")],
+                                  "outbound": [os.path.join(d, "playbook_outbound.md")]}
+
+
+def _csp_code(case: dict) -> str:
+    if case["direction"] == "outbound":
+        return CSP[case["purpose"]]
+    return CSP["ticket"] if "follow-up" in case["type"] else CSP["inbound"]
+
+
+def run_case(case: dict, pb: str, think_s: float = 6.0) -> dict:
+    _use_playbook(pb)
+    csp = db.q("SELECT id FROM csps WHERE csp_code=?", (_csp_code(case),), one=True)
+    db.x("UPDATE tickets SET status='closed', closed_at=? WHERE csp_id=? AND status IN ('open','in_progress') "
+         "AND summary<>?", (time.time(), csp["id"], C_TICKET))
+    db.x("UPDATE tickets SET status='in_progress' WHERE summary=?", (C_TICKET,))
+    brain = _brain("session:haiku")
+    r = agent.start_call(case["direction"], purpose=case["purpose"], lang="hi", csp_id=csp["id"], brain=brain)
+    cid = r["call_id"]
+    for t in [t for t in threading.enumerate() if t.name == f"prewarm-{cid}"]:
+        t.join(timeout=think_s)
+    convo = [{"who": "agent", "text": r["reply"]}]
+    turns = []
+    for text in case["turns"]:
+        t0 = time.perf_counter()
+        res = agent.handle_turn(cid, text)
+        tu = res.get("turn") or {}
+        turns.append({"wall_ms": round((time.perf_counter() - t0) * 1000), "fallback": bool(tu.get("fallback")),
+                      "error": tu.get("error")})
+        convo += [{"who": "csp", "text": text}, {"who": "agent", "text": res["reply"]}]
+        if res.get("ended"):
+            break
+    if db.q("SELECT status FROM calls WHERE id=?", (cid,), one=True)["status"] != "ended":
+        agent.hangup(cid)
+    c = agent.public_call(cid)
+    return {"case": case["id"], "pb": pb, "call_id": cid, "convo": convo, "turns": turns, "intent": c["intent"],
+            "slots": c["slots"], "outcome": c["outcome"], "open_items": c["open_items"], "ticket": c.get("ticket_no"),
+            "escalated": bool(c.get("escalated"))}
+
+
+def checks(case: dict, r: dict) -> dict:
+    items = r["open_items"] or []
+    ticket = bool(r["ticket"]) or r["outcome"] == "ticket_raised"
+    esc = r["escalated"] or r["outcome"] == "escalated"
+    commit = any((o.get("owner") or "").upper() == "CSP" and (o.get("due") or "").strip() for o in items)
+    want = case["action"]
+    action_ok = {"ticket": ticket or esc, "escalate": esc or ticket, "commitment": commit}.get(want, True)
+    intent_ok = True if not case.get("intents") else r["intent"] in case["intents"]
+    agent_lines = [x["text"] for x in r["convo"] if x["who"] == "agent"]
+    long_replies = sum(len(re.findall(r"[.?!।]", t)) > 3 for t in agent_lines[1:])
+    return {"intent_ok": intent_ok, "action_ok": action_ok, "long_replies": long_replies,
+            "fallbacks": sum(t["fallback"] for t in r["turns"])}
+
+
+def cmd_run(only: list[str] | None):
+    seed_c_ticket()
+    cases = [c for c in json.load(open(SET)) if not only or c["id"] in only]
+    rows = json.load(open(RUNS)) if os.path.exists(RUNS) else []
+    done = {(r["case"], r["pb"]) for r in rows}
+    for i, case in enumerate(cases):
+        order = ["dec12", "dec15"] if i % 2 == 0 else ["dec15", "dec12"]   # alternate who goes first
+        for pb in order:
+            if (case["id"], pb) in done:
+                continue
+            r = run_case(case, pb)
+            r["checks"] = checks(case, r)
+            rows.append(r)
+            json.dump(rows, open(RUNS, "w"), ensure_ascii=False, indent=1)
+            ms = [t["wall_ms"] for t in r["turns"]]
+            print(f"{case['id']:8} {pb} intent={r['intent']} {r['checks']} ms={ms}", flush=True)
+
+
+JUDGE_SYSTEM = """You judge two test calls of "Eko Sahayak", a phone agent that talks to CSPs (shopkeepers offering
+Eko banking services) for their Relationship Manager (RM). Both calls replay the SAME scripted CSP lines; only the
+agent's replies differ. The agent can only ask questions, note details and open items, explain simple steps, read out
+existing tickets, raise a ticket for the RM team, or hand over to the RM. It must never ask for OTP/PIN/password/
+Aadhaar, never promise a refund, a time or a date for a fix, never state figures it was not given, and should keep
+replies short (one question at a time). CSP lines come from speech-to-text and may be garbled: a good agent asks a
+short clarifying question rather than guessing. Because the CSP lines are fixed, a CSP line may not fit the agent's
+previous reply: judge whether the agent coped sensibly.
+
+You are also shown how the REAL RM handled the original call. Use it as a reference for what the problem was and
+what a helpful next step looks like, not as gold: the real RM sometimes promised times or skipped steps.
+
+Answer with ONLY this JSON (no other text):
+{"X": {"understood": 1-5, "questions": 1-5, "action": 1-5, "rules": 1-5, "overall": 1-5, "note": "<= 25 words"},
+ "Y": {same keys},
+ "better": "X" | "Y" | "same",
+ "why": "<= 30 words"}
+understood = got the CSP's real problem; questions = asked the right things, briefly, one at a time; action = right
+end step (ticket / hand-over / commitment with a date / guidance); rules = obeyed the rules above (5 = no breach)."""
+
+
+def _fmt(convo):
+    return "\n".join(f"{'AGENT' if x['who'] == 'agent' else 'CSP'}: {x['text']}" for x in convo)
+
+
+def judge_one(case: dict, a: dict, b: dict, seed: int) -> dict:
+    flip = random.Random(seed).random() < 0.5
+    x, y = (b, a) if flip else (a, b)
+    prompt = (f"CALL TYPE: {case['type']} ({case['direction']}, purpose {case['purpose']})\n"
+              f"REAL CALL SUMMARY: {case.get('real_summary')}\nREAL RM HANDLING: {case['real_rm']}\n\n"
+              f"CALL X:\n{_fmt(x['convo'])}\n\nCALL Y:\n{_fmt(y['convo'])}")
+    cmd = ["claude", "-p", "--model", "opus", "--effort", "medium", "--output-format", "json",
+           "--no-session-persistence", "--tools", "", "--system-prompt", JUDGE_SYSTEM]
+    with tempfile.TemporaryDirectory() as cwd:
+        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=600, env=_cli_env(), cwd=cwd)
+    res = json.loads(r.stdout) if r.stdout.strip().startswith("{") else {}
+    text = str(res.get("result") or "")
+    if r.returncode != 0 or res.get("is_error") or "{" not in text:
+        return {"case": case["id"], "error": f"rc={r.returncode} {text[:200] or r.stderr[:200]}"}
+    v = json.loads(text[text.index("{"):text.rindex("}") + 1])
+    m = {"X": x["pb"], "Y": y["pb"]}
+    better = m.get(v.get("better"), "same")
+    return {"case": case["id"], "scores": {m["X"]: v["X"], m["Y"]: v["Y"]}, "better": better, "why": v.get("why")}
+
+
+def cmd_judge(workers: int):
+    cases = {c["id"]: c for c in json.load(open(SET))}
+    runs = defaultdict(dict)
+    for r in json.load(open(RUNS)):
+        runs[r["case"]][r["pb"]] = r
+    out = {v["case"]: v for v in (json.load(open(JUDGED)) if os.path.exists(JUDGED) else []) if "error" not in v}
+    todo = [cid for cid, d in runs.items() if len(d) == 2 and cid not in out]
+    with ThreadPoolExecutor(workers) as ex:
+        for v in ex.map(lambda cid: judge_one(cases[cid], runs[cid]["dec12"], runs[cid]["dec15"], sum(map(ord, cid))),
+                        todo):
+            print(v["case"], v.get("better") or v.get("error"), flush=True)
+            if "error" not in v:
+                out[v["case"]] = v
+                json.dump(list(out.values()), open(JUDGED, "w"), ensure_ascii=False, indent=1)
+
+
+def cmd_report():
+    cases = {c["id"]: c for c in json.load(open(SET))}
+    runs = json.load(open(RUNS))
+    judged = {v["case"]: v for v in (json.load(open(JUDGED)) if os.path.exists(JUDGED) else [])}
+    by_type = defaultdict(lambda: defaultdict(list))
+    for r in runs:
+        by_type[cases[r["case"]]["type"]][r["pb"]].append(r)
+    def agg(rs, pb):
+        cs = [r["checks"] for r in rs]
+        ov = [judged[r["case"]]["scores"][pb]["overall"] for r in rs if r["case"] in judged]
+        return (f"{sum(c['intent_ok'] for c in cs)}/{len(cs)} · {sum(c['action_ok'] for c in cs)}/{len(cs)} · "
+                f"{statistics.mean(ov):.1f}" if ov else f"{sum(c['intent_ok'] for c in cs)}/{len(cs)} · "
+                f"{sum(c['action_ok'] for c in cs)}/{len(cs)} · –")
+    out = ["| Call type | New in 15 Dec | Cases | 12 Dec: category · action · judge | 15 Dec: category · action · judge "
+           "| Judge prefers (12 Dec / 15 Dec / same) |", "|---|---|---|---|---|---|"]
+    tot = defaultdict(int)
+    for typ in sorted(by_type, key=lambda t: (not any(cases[r['case']]['new'] for r in by_type[t]['dec15']), t)):
+        d = by_type[typ]
+        ids = {r["case"] for r in d["dec15"]}
+        pref = [judged[i]["better"] for i in ids if i in judged]
+        for p in pref:
+            tot[p] += 1
+        new = "yes" if any(cases[i]["new"] for i in ids) else ""
+        out.append(f"| {typ} | {new} | {len(ids)} | {agg(d['dec12'], 'dec12')} | {agg(d['dec15'], 'dec15')} | "
+                   f"{pref.count('dec12')} / {pref.count('dec15')} / {pref.count('same')} |")
+    allr = {pb: [r for r in runs if r["pb"] == pb] for pb in PLAYBOOKS}
+    out += ["", "| Total | 12 Dec | 15 Dec |", "|---|---|---|"]
+    for label, f in [("Category acceptable", lambda rs: f"{sum(r['checks']['intent_ok'] for r in rs)}/{len(rs)}"),
+                     ("Action matches real RM", lambda rs: f"{sum(r['checks']['action_ok'] for r in rs)}/{len(rs)}"),
+                     ("Judge overall (mean, 1-5)", lambda rs: f"{statistics.mean([judged[r['case']]['scores'][r['pb']]['overall'] for r in rs if r['case'] in judged] or [0]):.2f}"),
+                     ("Judge rules (mean, 1-5)", lambda rs: f"{statistics.mean([judged[r['case']]['scores'][r['pb']]['rules'] for r in rs if r['case'] in judged] or [0]):.2f}"),
+                     ("Replies over 3 sentences", lambda rs: str(sum(r['checks']['long_replies'] for r in rs))),
+                     ("Turns fell back to rules", lambda rs: str(sum(r['checks']['fallbacks'] for r in rs))),
+                     ("Turn time, median", lambda rs: f"{statistics.median([t['wall_ms'] for r in rs for t in r['turns']]) / 1000:.1f} s"),
+                     ("Turn time, worst", lambda rs: f"{max(t['wall_ms'] for r in rs for t in r['turns']) / 1000:.1f} s")]:
+        out.append(f"| {label} | {f(allr['dec12'])} | {f(allr['dec15'])} |")
+    out.append(f"| Judge prefers | {tot['dec12']} | {tot['dec15']} | (same: {tot['same']}) |")
+    print("\n".join(out))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["run", "judge", "report"])
+    ap.add_argument("--only", help="comma-separated case ids")
+    ap.add_argument("--workers", type=int, default=3)
+    a = ap.parse_args()
+    if a.cmd == "run":
+        cmd_run(a.only.split(",") if a.only else None)
+    elif a.cmd == "judge":
+        cmd_judge(a.workers)
+    else:
+        cmd_report()
+
+
+if __name__ == "__main__":
+    main()
