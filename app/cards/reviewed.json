@@ -1,0 +1,526 @@
+{
+ "_doc": "Hand-reviewed cards (docs/USE_CASE_CARDS.md, approved 17 Dec 2026 with changes). Each covers the tree nodes in 'nodes' and wins over the generated card for them. Change the doc and this file together.",
+ "withdrawal_not_received": {
+  "title": "Wallet withdrawal not reached the bank",
+  "nodes": [
+   "wallet_settlement_withdrawal_pending"
+  ],
+  "csp_says": [
+   "withdrawal request लगाया था, अभी तक bank में नहीं आया",
+   "settlement नहीं आया, branch में बैठे हैं"
+  ],
+  "details": [
+   {
+    "key": "wallet_debited",
+    "label": "Debited from the wallet?",
+    "required": true,
+    "ask_hi": "क्या पैसा वॉलेट से कट गया है?",
+    "ask_en": "Has the money been debited from your wallet?"
+   },
+   {
+    "key": "amount",
+    "label": "Amount",
+    "required": true,
+    "ask_hi": "कितने रुपये का withdrawal था?",
+    "ask_en": "What was the withdrawal amount?"
+   },
+   {
+    "key": "request_time",
+    "label": "When the request was placed",
+    "required": true,
+    "ask_hi": "request किस दिन और कितने बजे डाला था?",
+    "ask_en": "On which day and at what time did you place the request?"
+   },
+   {
+    "key": "utr_or_ref",
+    "label": "Request ID / UTR",
+    "required": false,
+    "ask_hi": "क्या आपके पास request ID या UTR है?",
+    "ask_en": "Do you have the request ID or UTR?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "Raise the withdrawal ticket; if the cash is urgent, mark it high priority but give no time.",
+  "agent_does": [],
+  "handover": [
+   "debited twice",
+   "money went to an account the CSP does not know"
+  ],
+  "never_say": [
+   "any time for the money to arrive",
+   "after lunch / by 4 pm"
+  ],
+  "outbound": null
+ },
+ "aeps_debited_not_received": {
+  "title": "AePS: customer debited, money not received",
+  "nodes": [
+   "customer_txn_failure_debited_not_credited"
+  ],
+  "csp_says": [
+   "customer के खाते से कट गया, wallet में fail दिखा रहा है",
+   "customer का पैसा कटा है, मिला नहीं"
+  ],
+  "details": [
+   {
+    "key": "bank_name",
+    "label": "Customer's bank",
+    "required": true,
+    "ask_hi": "customer का खाता किस bank में है?",
+    "ask_en": "Which bank is the customer's account in?"
+   },
+   {
+    "key": "amount",
+    "label": "Amount",
+    "required": true,
+    "ask_hi": "कितने रुपये का transaction था?",
+    "ask_en": "What was the amount?"
+   },
+   {
+    "key": "txn_date",
+    "label": "Date and time",
+    "required": true,
+    "ask_hi": "transaction किस दिन और कितने बजे हुआ था?",
+    "ask_en": "On which day and at what time was the transaction?"
+   },
+   {
+    "key": "txn_status",
+    "label": "Status on the portal",
+    "required": true,
+    "ask_hi": "portal पर यह transaction failed दिख रहा है या pending?",
+    "ask_en": "Does the portal show it as failed or pending?"
+   },
+   {
+    "key": "txn_id",
+    "label": "Transaction ID / RRN",
+    "required": false,
+    "ask_hi": "क्या transaction ID या RRN है आपके पास?",
+    "ask_en": "Do you have the transaction ID or RRN?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "Raise the AePS ticket for recon; ask the CSP to send the slip or statement screenshot on WhatsApp to the RM.",
+  "agent_does": [
+   "Ask the CSP to send the slip or statement screenshot on WhatsApp to the RM."
+  ],
+  "handover": [
+   "ticket shows cleared but the customer still has no money",
+   "customer at the shop threatening the CSP"
+  ],
+  "never_say": [
+   "the money will surely come back",
+   "any refund time"
+  ],
+  "outbound": null
+ },
+ "topup_not_credited": {
+  "title": "Wallet top-up not credited",
+  "nodes": [
+   "wallet_settlement_topup_pending"
+  ],
+  "csp_says": [
+   "top-up का request डाला था, wallet में नहीं आया",
+   "load किया था, entry नहीं हुई"
+  ],
+  "details": [
+   {
+    "key": "amount",
+    "label": "Amount",
+    "required": true,
+    "ask_hi": "कितने रुपये का top-up था?",
+    "ask_en": "What was the top-up amount?"
+   },
+   {
+    "key": "request_time",
+    "label": "When the request was placed",
+    "required": true,
+    "ask_hi": "request किस दिन और कितने बजे डाला था?",
+    "ask_en": "On which day and at what time did you place it?"
+   },
+   {
+    "key": "payment_mode",
+    "label": "How it was paid",
+    "required": true,
+    "ask_hi": "पैसा कैसे भेजा था, bank transfer, UPI या cash deposit?",
+    "ask_en": "How did you pay: bank transfer, UPI or cash deposit?"
+   },
+   {
+    "key": "utr_or_ref",
+    "label": "UTR / QID",
+    "required": false,
+    "ask_hi": "क्या UTR या QID है आपके पास?",
+    "ask_en": "Do you have the UTR or QID?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "Raise the top-up ticket.",
+  "agent_does": [],
+  "handover": [],
+  "never_say": [
+   "it will come after lunch / by 4 pm",
+   "5 minutes में आ जाएगा"
+  ],
+  "outbound": null
+ },
+ "settlement_wrong_account": {
+  "title": "Settlement to the wrong account",
+  "nodes": [
+   "wallet_settlement_wrong_bank_account"
+  ],
+  "csp_says": [
+   "settlement savings account में जा रहा है, current में आना चाहिए"
+  ],
+  "details": [
+   {
+    "key": "current_account",
+    "label": "Account it goes to now",
+    "required": true,
+    "ask_hi": "अभी settlement किस bank के किस account में जा रहा है, savings या current?",
+    "ask_en": "Which bank account does the settlement go to now, savings or current?"
+   },
+   {
+    "key": "correct_account",
+    "label": "Account it should go to",
+    "required": true,
+    "ask_hi": "किस bank के account में आना चाहिए?",
+    "ask_en": "Which bank's account should it go to?"
+   }
+  ],
+  "end_step": "escalate",
+  "end_note": "Every settlement-account change goes to the RM: ask the CSP to send the correct account details or a cancelled cheque on WhatsApp to the RM. Never confirm a change.",
+  "agent_does": [
+   "Ask the CSP to send the correct account details or a cancelled cheque on WhatsApp to the RM."
+  ],
+  "handover": [
+   "always (every settlement-account change)",
+   "possible fraud if the CSP never asked for a change"
+  ],
+  "never_say": [
+   "the account has been changed",
+   "any time for the change"
+  ],
+  "outbound": null
+ },
+ "withdrawal_limit": {
+  "title": "Withdrawal limit request",
+  "nodes": [
+   "wallet_settlement_limit_change"
+  ],
+  "csp_says": [
+   "limit लगाई थी कल, अभी तक नहीं हुई",
+   "bank में बैठे हैं, limit करवा दीजिए"
+  ],
+  "details": [
+   {
+    "key": "amount",
+    "label": "Limit amount",
+    "required": true,
+    "ask_hi": "कितनी limit चाहिए?",
+    "ask_en": "What limit do you need?"
+   },
+   {
+    "key": "request_time",
+    "label": "When it was requested",
+    "required": true,
+    "ask_hi": "limit का request कब भेजा था?",
+    "ask_en": "When did you send the limit request?"
+   },
+   {
+    "key": "request_channel",
+    "label": "Where it was sent",
+    "required": true,
+    "ask_hi": "request कहाँ भेजा था, app में, group में या personal WhatsApp पर?",
+    "ask_en": "Where did you send it: the app, the group or personal WhatsApp?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "Raise the limit ticket; if it was sent only in the group, add that next time it should go to the RM personally.",
+  "agent_does": [
+   "If the request was sent only in the group: next time send it to the RM personally, group requests get missed."
+  ],
+  "handover": [],
+  "never_say": [
+   "by 10:30 / 11 o'clock",
+   "any time"
+  ],
+  "outbound": null
+ },
+ "transactions_blocked": {
+  "title": "Transactions blocked / permission error",
+  "nodes": [
+   "service_access_transactions_blocked"
+  ],
+  "csp_says": [
+   "AePS बंद हो गया",
+   "you do not have permission to perform this service आ रहा है"
+  ],
+  "details": [
+   {
+    "key": "service",
+    "label": "Service",
+    "required": true,
+    "ask_hi": "कौन सी service बंद है, AePS, DMT या सब?",
+    "ask_en": "Which service is blocked: AePS, DMT or all?"
+   },
+   {
+    "key": "error_message",
+    "label": "Message on screen",
+    "required": true,
+    "ask_hi": "screen पर क्या message आ रहा है?",
+    "ask_en": "What message do you see on the screen?"
+   },
+   {
+    "key": "since_when",
+    "label": "Since when",
+    "required": true,
+    "ask_hi": "यह कब से हो रहा है?",
+    "ask_en": "Since when is this happening?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "Raise the ticket; if the app marks the CSP blocked for missed slab, say only that and hand over to the RM.",
+  "agent_does": [],
+  "handover": [
+   "the app marks the CSP blocked for missed slab"
+  ],
+  "never_say": [
+   "the bank closed it",
+   "it is because of the slab (unless the app shows it)"
+  ],
+  "outbound": null
+ },
+ "login_locked": {
+  "title": "Login or password locked",
+  "nodes": [
+   "service_access_login_locked"
+  ],
+  "csp_says": [
+   "login password lock हो गया, खुलवा दीजिए",
+   "sub-ID का default password नहीं चल रहा"
+  ],
+  "details": [
+   {
+    "key": "password_type",
+    "label": "Login or transaction password",
+    "required": true,
+    "ask_hi": "login password lock हुआ है या transaction password?",
+    "ask_en": "Is it the login password or the transaction password?"
+   },
+   {
+    "key": "id_type",
+    "label": "Main ID or sub-ID",
+    "required": true,
+    "ask_hi": "यह आपकी main ID है या sub-ID?",
+    "ask_en": "Is this your main ID or a sub-ID?"
+   },
+   {
+    "key": "sub_id",
+    "label": "Sub-ID user ID",
+    "required": false,
+    "ask_hi": "sub-ID का user ID बताइए।",
+    "ask_en": "Please tell me the sub-ID's user ID."
+   },
+   {
+    "key": "error_message",
+    "label": "Message on screen",
+    "required": true,
+    "ask_hi": "screen पर क्या message आ रहा है?",
+    "ask_en": "What message do you see on the screen?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "Raise the reset ticket; the reset message comes on the registered WhatsApp (no time).",
+  "agent_does": [
+   "The reset message comes on the CSP's registered WhatsApp."
+  ],
+  "handover": [],
+  "never_say": [
+   "the old or new password, ever",
+   "any time for the reset"
+  ],
+  "outbound": null
+ },
+ "device_mapping": {
+  "title": "Device / terminal mapping",
+  "nodes": [
+   "device_terminal_mapping"
+  ],
+  "csp_says": [
+   "नया device map करवाना है",
+   "mail किया था, अभी तक map नहीं हुआ"
+  ],
+  "details": [
+   {
+    "key": "device_type",
+    "label": "Device type",
+    "required": true,
+    "ask_hi": "कौन सा device है, fingerprint, iris या terminal?",
+    "ask_en": "Which device is it: fingerprint, iris or terminal?"
+   },
+   {
+    "key": "serial_no",
+    "label": "Serial number",
+    "required": true,
+    "ask_hi": "device का serial number बताइए।",
+    "ask_en": "Please tell me the device's serial number."
+   },
+   {
+    "key": "map_user_id",
+    "label": "User ID to map",
+    "required": true,
+    "ask_hi": "किस user ID पर map करना है?",
+    "ask_en": "Which user ID should it be mapped to?"
+   },
+   {
+    "key": "requested_before",
+    "label": "Already requested",
+    "required": false,
+    "ask_hi": "क्या पहले request भेजा था?",
+    "ask_en": "Did you request it before?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "Raise the device-mapping ticket.",
+  "agent_does": [],
+  "handover": [],
+  "never_say": [
+   "any time for the mapping"
+  ],
+  "outbound": null
+ },
+ "pending_followup": {
+  "title": "Follow-up on a pending request",
+  "nodes": [
+   "rm_support_pending_request_followup"
+  ],
+  "csp_says": [
+   "जो request डाली थी उसका क्या हुआ?",
+   "अभी तक कोई update नहीं आया"
+  ],
+  "details": [
+   {
+    "key": "ticket_ref",
+    "label": "Which request / ticket",
+    "required": true,
+    "ask_hi": "किस request के बारे में पूछ रहे हैं? ticket number हो तो बताइए।",
+    "ask_en": "Which request is it about? Please tell me the ticket number if you have it."
+   }
+  ],
+  "end_step": "resolved_by_agent",
+  "end_note": "Read the ticket's stored status word for word; if it is past its due time, escalate to the RM. Never give a new time. With exactly one open ticket, confirm it instead of asking.",
+  "agent_does": [],
+  "handover": [
+   "3rd follow-up on the same issue",
+   "the CSP says nobody calls back"
+  ],
+  "never_say": [
+   "a new time",
+   "it will be done today"
+  ],
+  "outbound": null
+ },
+ "slab_reminder": {
+  "title": "Slab target reminder",
+  "nodes": [
+   "slab_target_pending_enrolments",
+   "slab_target_service_stop_warning",
+   "slab_target_low_customer_pool"
+  ],
+  "csp_says": [
+   "customer ही नहीं मिल रहे",
+   "खाता नहीं खुल रहा",
+   "इस महीने कर देंगे"
+  ],
+  "details": [
+   {
+    "key": "reason",
+    "label": "Reason if behind",
+    "required": false,
+    "ask_hi": "slab पूरा करने में क्या दिक्कत आ रही है?",
+    "ask_en": "What is making the slab hard to complete?"
+   },
+   {
+    "key": "commitment",
+    "label": "What they will complete",
+    "required": true,
+    "ask_hi": "इनमें से कितने आप पूरे कर पाएंगे?",
+    "ask_en": "How many of these can you complete?"
+   },
+   {
+    "key": "commit_by",
+    "label": "By when",
+    "required": true,
+    "ask_hi": "किस तारीख तक पूरा कर लेंगे?",
+    "ask_en": "By which date will you complete it?"
+   }
+  ],
+  "end_step": "end_call",
+  "end_note": "Read the dated commitment back once and close.",
+  "agent_does": [
+   "The system tells the remaining counts per scheme from the calling sheet.",
+   "If accounts are not opening: any 3 of the 4 columns count (only as the app computed it).",
+   "If customers are few: suggest a camp near the bank branch."
+  ],
+  "handover": [
+   "disputes the slab itself",
+   "says they are closing the centre",
+   "pressure to enrol customers without consent"
+  ],
+  "never_say": [
+   "a service stop, unless the app holds an official date for this CSP (then only that date)",
+   "figures not in the sheet"
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते जी, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। slab के बारे में, क्या अभी दो मिनट बात हो सकती है?"
+  },
+  "outbound_purpose": "slab_target"
+ },
+ "documents_reminder": {
+  "title": "Pending documents reminder",
+  "nodes": [
+   "onboarding_compliance_documents"
+  ],
+  "csp_says": [
+   "upload कर दिया था, फिर भी message आ रहा है",
+   "police verification अभी आया नहीं"
+  ],
+  "details": [
+   {
+    "key": "uploaded",
+    "label": "Already uploaded?",
+    "required": true,
+    "ask_hi": "क्या आपने यह document upload कर दिया है?",
+    "ask_en": "Have you uploaded this document?"
+   },
+   {
+    "key": "blocker",
+    "label": "What is stopping it",
+    "required": false,
+    "ask_hi": "upload करने में क्या दिक्कत आ रही है?",
+    "ask_en": "What is stopping the upload?"
+   },
+   {
+    "key": "commit_by",
+    "label": "By when",
+    "required": false,
+    "ask_hi": "किस तारीख तक upload कर देंगे?",
+    "ask_en": "By which date will you upload it?"
+   }
+  ],
+  "end_step": "end_call",
+  "end_note": "A dated commitment, or 'already uploaded - RM to verify' (if the message comes again, ignore it). A link that is not opening gets a ticket.",
+  "agent_does": [
+   "Police verification applied for but not arrived: upload the application receipt now and the final certificate when it comes."
+  ],
+  "handover": [],
+  "never_say": [
+   "any time for verification"
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते जी, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। आपका {document} pending दिख रहा है, क्या आपने उसे upload कर दिया है?"
+  },
+  "outbound_purpose": "pending_documents"
+ }
+}

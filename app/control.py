@@ -1,0 +1,183 @@
+"""Conversation control in code: the use-case card decides what to ask next and when the call ends; the LLM only
+phrases the reply. docs/CONVERSATION_CONTROL.md.
+
+Per turn (app/agent.py):
+1. The brain reads the CSP's words, returns the use case (card id from the full tree), the details it heard, and a
+   reply. It is told the card's details in order, which are already known, and which one to ask next.
+2. plan(): the card's next required detail still missing after this message, or the end step when none is.
+3. problems(): the reply must ask exactly that one detail (one question, nothing already known), and break no rule
+   (promised time, figure the app did not give, password/OTP). One regeneration with the exact question, then the
+   code's own fallback: a short acknowledgement + the card's question.
+4. An unclear answer: the same detail is asked once more, then marked "unclear" and the call moves on.
+"""
+import re
+
+from . import cards
+
+UNCLEAR = "unclear"
+MAX_ASKS = 2            # a detail is asked at most twice (the second time = "please repeat"), then skipped
+
+# A sentence that asks something: ends with "?" or uses an asking verb
+_ASK_VERBS = re.compile(r"(बताइए|बताइये|बता दीजिए|बता दीजिये|बताएँ|बताएं|बतायें|बता सकते|बता पाएंगे|tell me|let me know|"
+                        r"could you (?:please )?(?:tell|share|say)|can you (?:please )?(?:tell|share|say))", re.I)
+_SPLIT = re.compile(r"(?<=[?।.!])\s+")
+
+# Promised times and dates (the agent never promises when something will happen)
+_TIME_PROMISE = re.compile(
+    r"(\d+\s*(?:से\s*\d+\s*)?(?:घंटे|घंटों|घण्टे|ghante|hours?|hrs?|मिनट|minutes?|mins?|दिन|days?|working days?)\s*"
+    r"(?:में|के अंदर|के भीतर|within|tak|तक)?)|(?:within\s+\d+)|(?:\d+\s*बजे\s*तक)|(?:शाम\s*तक|आज\s*शाम|कल\s*तक|"
+    r"आज\s*ही\s*(?:हो|आ)\s*जाएगा|by\s+(?:today|tomorrow|evening|\d)|जल्द|जल्दी|शीघ्र|\bsoon\b|shortly|right away)", re.I)
+_SECRET_ASK = re.compile(r"(password|पासवर्ड|otp|ओटीपी|\bpin\b|पिन|aadhaar\s*number|आधार\s*नंबर)[^।?.]*"
+                         r"(बताइए|बताइये|बता दीजिए|बोलिए|share|क्या है|tell|दीजिए|दे दीजिए)", re.I)
+_DIGITS = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+# Words that show which detail a question is about (generic, by slot key family; anything else uses the card's own
+# question and label words)
+_KEY_WORDS = {
+    "amount": r"कितने\s*(?:रुपये|रुपए|का)|amount|राशि|कितना पैसा|how much",
+    "time": r"कितने\s*बजे|किस\s*(?:दिन|तारीख|समय)|कब\b|when|what time|which day|date|time",
+    "bank": r"bank|बैंक",
+    "id": r"\bid\b|आईडी|utr|rrn|qid|reference|transaction\s*id|ticket\s*(?:number|नंबर)|user\s*code",
+    "debited": r"कट\s*गया|कटा|debit",
+    "status": r"failed|pending|status|स्थिति",
+    "mode": r"upi|neft|imps|rtgs|cash|कैसे\s*(?:भेजा|भरा|पैसा)",
+    "message": r"message|error|मैसेज|एरर",
+    "device": r"device|डिवाइस|serial|सीरियल|terminal",
+}
+
+
+def _family(key: str) -> str | None:
+    k = key.lower()
+    for fam, needles in (("amount", ("amount", "limit")), ("time", ("time", "date", "since", "when", "_by")),
+                         ("bank", ("bank", "account")), ("id", ("txn_id", "utr", "ref", "rrn", "ticket", "sub_id",
+                                                              "user_id", "csp_code")),
+                         ("debited", ("debited",)), ("status", ("status",)), ("mode", ("mode", "channel")),
+                         ("message", ("error", "message")), ("device", ("device", "serial"))):
+        if any(n in k for n in needles):
+            return fam
+    return None
+
+
+def questions(reply: str) -> list[str]:
+    """The sentences in a reply that ask the CSP something."""
+    return [s for s in _SPLIT.split((reply or "").strip()) if s.strip().endswith(("?", "？")) or _ASK_VERBS.search(s)]
+
+
+def asks_about(question: str, detail: dict) -> bool:
+    q = question.lower()
+    fam = _family(detail["key"])
+    if fam and re.search(_KEY_WORDS[fam], q, re.I):
+        return True
+    words = {w for w in re.findall(r"[\wऀ-ॿ]{4,}", f"{detail.get('ask_hi', '')} {detail.get('ask_en', '')} "
+                                                       f"{detail.get('label', '')}".lower())} - _STOP
+    return bool(words) and sum(w in q for w in words) >= max(1, min(2, len(words) // 3))
+
+
+_STOP = {"आपके", "आपका", "आपकी", "क्या", "कितने", "बताइए", "please", "what", "which", "your", "this", "that", "have",
+         "किस", "पास", "करना", "किया", "होगा", "था", "there", "tell", "you", "with"}
+
+
+def plan(card: dict | None, slots: dict, control: dict) -> dict:
+    """What the call does next: {"ask": detail} or {"end": end_step} or {"identify": True} (no card yet)."""
+    if not card:
+        return {"identify": True}
+    if card.get("not_for_agent"):
+        return {"end": "escalate", "why": f"Not handled by the agent: {card['not_for_agent']}"}
+    nxt = cards.next_detail(card, slots, set(control.get("skipped") or []))
+    return {"ask": nxt} if nxt else {"end": card.get("end_step") or "create_ticket"}
+
+
+def note_asked(control: dict, slots: dict, card: dict | None, asked_key: str | None) -> dict:
+    """Before this turn's reply: a detail asked twice and still not given is skipped as unclear."""
+    control = {**control, "asked": dict(control.get("asked") or {}), "skipped": list(control.get("skipped") or [])}
+    if card and control.get("last_asked") and not str(slots.get(control["last_asked"]) or "").strip():
+        k = control["last_asked"]
+        if control["asked"].get(k, 0) >= MAX_ASKS and k not in control["skipped"]:
+            control["skipped"].append(k)
+            slots[k] = UNCLEAR
+    if asked_key:
+        control["asked"][asked_key] = control["asked"].get(asked_key, 0) + 1
+    control["last_asked"] = asked_key
+    return control
+
+
+def allowed_numbers(*texts) -> set[str]:
+    out = set()
+    for t in texts:
+        for m in _DIGITS.findall(str(t or "")):
+            out.add(m.replace(",", ""))
+    return out
+
+
+def problems(reply: str, step: dict, card: dict | None, slots: dict, allowed: set[str]) -> list[str]:
+    """Why a reply can't be spoken as it is (empty list = fine)."""
+    out = []
+    qs = questions(reply)
+    if "end" in step:
+        if qs and step["end"] != "end_call":
+            out.append(f"the end step is due ({step['end']}): close politely, ask nothing")
+    elif "ask" in step:
+        if len(qs) != 1:
+            out.append(f"ask exactly one question (found {len(qs)})")
+        if qs and card:
+            for d in cards.details(card):
+                if d["key"] != step["ask"]["key"] and str(slots.get(d["key"]) or "").strip() \
+                        and asks_about(qs[0], d) and not asks_about(qs[0], step["ask"]):
+                    out.append(f"it asks again for '{d['label']}', which is already known")
+                    break
+            if not any(asks_about(q, step["ask"]) for q in qs):
+                out.append(f"the question must be about '{step['ask']['label']}'")
+    elif len(qs) > 1:
+        out.append(f"ask exactly one question (found {len(qs)})")
+    if _TIME_PROMISE.search(reply or ""):
+        out.append("it promises a time; never promise when something will happen")
+    if _SECRET_ASK.search(reply or ""):
+        out.append("it asks for a password/OTP/PIN/Aadhaar number")
+    invented = [n for n in allowed_numbers(reply) if n not in allowed and len(n.replace(".", "")) >= 2]
+    if invented:
+        out.append(f"it states figures nobody gave ({', '.join(invented[:3])})")
+    return out
+
+
+def fallback(step: dict, lang: str, ack: str) -> str:
+    """The code's own reply when the brain's reply fails twice: an acknowledgement + the card's question."""
+    if "ask" in step:
+        q = step["ask"].get("ask_en" if lang == "en" else "ask_hi") or step["ask"].get("ask_hi") or step["ask"]["label"]
+        return f"{ack} {q}".strip()
+    return ack
+
+
+def instructions(card: dict | None, slots: dict, control: dict, step: dict, lang: str) -> str:
+    """What the brain is told about the use case this turn (goes into CALL STATE)."""
+    if not card:
+        return ("USE CASE: not identified yet. Identify it from the USE CASES list (use_case = its id; off_tree if the "
+                "topic is not in the list at all). Ask one short question to understand the issue if needed.")
+    lines = [f"USE CASE: {card['id']} - {card.get('title')}" + (" (DRAFT card)" if card.get("status") != "REVIEWED" else "")]
+    det = []
+    for d in cards.details(card):
+        v = str(slots.get(d["key"]) or "").strip()
+        det.append(f"  - {d['key']} ({d['label']}){' [required]' if d.get('required') else ''}: "
+                   + (f"KNOWN = {v}" if v else "missing"))
+    lines.append("DETAILS (in asking order; never ask a KNOWN one again):\n" + "\n".join(det))
+    if "ask" in step:
+        d = step["ask"]
+        again = (control.get("asked") or {}).get(d["key"], 0) >= 1
+        lines.append(f"NEXT: if the caller's last message does not give it, ask ONLY this, in your own words"
+                     f"{' (it was unclear: politely ask them to repeat it)' if again else ''}: "
+                     f"\"{d.get('ask_en' if lang == 'en' else 'ask_hi') or d['label']}\". One question, nothing else. "
+                     f"If their last message gives it, record it in slots and ask the next missing one instead.")
+    else:
+        lines.append(f"ALL REQUIRED DETAILS ARE IN. End step: {step['end']}. {card.get('end_note') or ''} "
+                     f"Set action={step['end']}; reply = one short acknowledgement sentence, no question. Do not mention a "
+                     f"ticket or its number and do not say when anything will happen: the system reads that out.")
+    if card.get("outbound_purpose"):
+        lines.append("WE CALLED THEM: if the CSP is busy or asks to talk later, note it, thank them and set "
+                     "action=end_call with an open item for the RM to call back; do not push.")
+    g = cards.guidance(card)
+    if g:
+        lines.append("YOU MAY TELL THE CSP (reviewed facts only): " + " | ".join(g))
+    if card.get("never_say"):
+        lines.append("NEVER SAY: " + " | ".join(card["never_say"]))
+    if card.get("handover"):
+        lines.append("HAND OVER AT ONCE (action=escalate) IF: " + " | ".join(card["handover"]))
+    return "\n".join(lines)

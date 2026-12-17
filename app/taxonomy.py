@@ -160,6 +160,18 @@ SLOT_LABELS = {
     "commitment": "Commitment", "commit_by": "By when", "document": "Document",
 }
 
+# Detail keys the use-case cards use (app/cards/slots.json, grows as cards are generated): data, not code
+try:
+    import json as _json
+    import pathlib as _pl
+    for _k, _v in _json.loads((_pl.Path(__file__).parent / "cards" / "slots.json").read_text(encoding="utf-8")).items():
+        SLOT_LABELS.setdefault(_k, _v)
+    for _c in _json.loads((_pl.Path(__file__).parent / "cards" / "reviewed.json").read_text(encoding="utf-8")).values():
+        for _d in (_c.get("details") or []) if isinstance(_c, dict) else []:
+            SLOT_LABELS.setdefault(_d["key"], _d["label"])
+except (OSError, ValueError):
+    pass
+
 # Phrases meaning "connect me to a human / my RM"
 HUMAN_REQUEST = ["rm se baat", "rm sir", "rm madam", "insaan", "human", "manager se", "agent se baat",
                  "kisi aadmi", "real person", "आरएम", "मैनेजर से", "इंसान",

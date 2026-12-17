@@ -390,6 +390,10 @@ def conn(retry=True) -> sqlite3.Connection:
             # Simulated calls send no webhook events. Every call so far was a demo or a console test
             _conn.execute("ALTER TABLE calls ADD COLUMN simulated INTEGER DEFAULT 0")
             _conn.execute("UPDATE calls SET simulated=1")
+        for col, typ in (("card_id", "TEXT"), ("control_json", "TEXT")):   # use-case card and conversation control
+            if col not in {r[1] for r in _conn.execute("PRAGMA table_info(calls)")}:
+                _conn.execute(f"ALTER TABLE calls ADD COLUMN {col} {typ}")
+                _conn.commit()
         for col in ("prachi_status", "prachi_reason"):   # what Prachi's CRM did with the recording
             if col not in {r[1] for r in _conn.execute("PRAGMA table_info(recordings)")}:
                 try:
