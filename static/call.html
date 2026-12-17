@@ -206,13 +206,18 @@ const $ = id => document.getElementById(id);
 
 (async () => {
   cfg = await loadConfig();
-  const brains = cfg.brains || [{ id: cfg.engine, label: cfg.engine_label, model: cfg.model }];
+  const brains = (cfg.brains || [{ id: cfg.engine, label: cfg.engine_label, model: cfg.model, available: true }])
+    .map(b => ({ ...b, available: b.available !== false }));
+  const ok = brains.filter(b => b.available);
   const saved = localStorage.getItem("brain");
-  $("brain").innerHTML = brains.map(b => `<option value="${esc(b.id)}">${esc(b.label)}${b.id !== "rules" ? " · " + esc(b.model) : ""}</option>`).join("");
-  $("brain").value = brains.some(b => b.id === saved) ? saved : (brains.some(b => b.id === cfg.engine) ? cfg.engine : brains[0].id);
+  // One option per model; brains that can't run here stay listed, greyed out, with the reason
+  $("brain").innerHTML = brains.map(b => `<option value="${esc(b.id)}"${b.available ? "" : " disabled"}>${esc(b.label)}${b.id !== "rules" ? " · " + esc(b.model) : ""}${b.available ? "" : " — " + esc(b.why)}</option>`).join("");
+  const dflt = ok.find(b => b.id === cfg.engine) || ok.find(b => b.provider === cfg.engine) || ok[0];
+  $("brain").value = ok.some(b => b.id === saved) ? saved : dflt.id;
   $("brain").onchange = () => localStorage.setItem("brain", $("brain").value);
-  $("engineInfo").innerHTML = `Brains on this server: <b>${brains.map(b => esc(b.label)).join(" · ")}</b>`
-    + (brains.some(b => b.id === "claude-code") ? "" : `<br><span class="muted">Claude CLI runs only on a laptop where it is installed and logged in.</span>`)
+  const off = brains.filter(b => !b.available);
+  $("engineInfo").innerHTML = `Brains that can run here: <b>${ok.map(b => esc(b.label) + (b.id !== "rules" ? " " + esc(b.model) : "")).join(" · ")}</b>`
+    + (off.length ? `<br><span class="muted">Not available: ${off.map(b => `${esc(b.label)}${b.id !== "rules" ? " " + esc(b.model) : ""} (${esc(b.why)})`).join(" · ")}</span>` : "")
     + `<br>Mic: <b>${cfg.stt ? "Groq Whisper (any browser)" : "browser speech recognition (Chrome / Edge)"}</b>`;
   const rms = await api("api/rms");
   $("rmPick").innerHTML = `<option value="">All RMs</option>` + rms.map(r => `<option value="${r.id}">${esc(r.name)}${r.region ? " · " + esc(r.region) : ""}</option>`).join("");
@@ -420,7 +425,9 @@ async function agentSays(res, timing = null) {
   const bubble = [...document.querySelectorAll(".bubble.agent")].pop();
   const tu = res.turn;
   if (tu && bubble) {
-    const who = tu.fallback ? `<span class="badge b-warn" title="${esc(tu.error || "")}">fell back to Rules</span>`
+    // Every turn names the brain and model that wrote it; a failed brain says which one and why, in one line
+    const chosen = tu.brain ? `${esc(BRAIN[tu.brain.split(":")[0]] || tu.brain)}${tu.brain.includes(":") ? " " + esc(tu.brain.split(":").slice(1).join(":")) : ""}` : "";
+    const who = tu.fallback ? `<span class="badge b-warn" title="${esc(tu.error || "")}">${chosen} failed → Rules</span> <span class="muted">${esc((tu.error || "").slice(0, 120))}</span>`
       : `${esc(BRAIN[tu.engine] || tu.engine)}${tu.model && tu.model !== "rules-v1" && tu.model !== tu.engine ? " " + esc(tu.model) : ""}`;
     bubble.insertAdjacentHTML("beforeend", `<div class="meta">${who}</div>`);
   }
@@ -430,7 +437,7 @@ async function agentSays(res, timing = null) {
   if (timing) showTiming(bubble, { ...timing, brain: tu?.brain_ms, voice });
   if (!res.ended && $("handsfree").checked && (recog || micStream)) listen();
 }
-const BRAIN = { groq: "Groq", "claude-code": "Claude CLI", rules: "Rules", gemini: "Gemini", claude: "Claude API" };
+const BRAIN = { groq: "Groq", "claude-code": "Claude CLI", rules: "Rules", gemini: "Gemini API", claude: "Claude API", ollama: "Ollama" };
 
 async function endUi(c) {
   $("callStatus").innerHTML = `<span>Call ended</span> ${badge(OUTCOME, c.outcome)}<span class="timer">${fmtDur(c.duration_sec)}</span><span id="latSummary"></span>`;

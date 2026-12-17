@@ -120,11 +120,12 @@ def generate(call_id: int) -> dict:
     """Write and save the call's notes (blocking). Used in a background thread at call end."""
     c, turns = _call_record(call_id)
     brain = c.get("engine") or "rules"
+    prov = brain.split(":", 1)[0]
     t0 = time.perf_counter()
     notes, model, error = None, "rules-v1", None
-    if len(turns) > 1 and brain in ("claude-code", "groq") and os.environ.get("CALL_NOTES_LLM", "1") != "0":
+    if len(turns) > 1 and prov in ("claude-code", "groq") and os.environ.get("CALL_NOTES_LLM", "1") != "0":
         try:
-            if brain == "claude-code":
+            if prov == "claude-code":
                 from .llm_engine import CLI_MODEL
                 notes, model = _claude_cli(_input(c, turns)), os.environ.get("NOTES_CLI_MODEL", CLI_MODEL)
             else:
