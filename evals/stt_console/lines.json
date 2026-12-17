@@ -1,0 +1,22 @@
+[
+ {"n": 1, "text": "मैडम, कल शाम पांच बजकर दस मिनट पर पच्चीस हज़ार का withdrawal request डाला था, अभी तक SBI के खाते में नहीं आया।", "facts": {"amount": "25000", "time": "5:10", "bank": "State Bank of India"}},
+ {"n": 2, "text": "वॉलेट से कट गया है मैम, साढ़े बारह हज़ार, transaction ID है चार एक दो तीन नौ आठ सात छह पांच चार तीन दो।", "facts": {"amount": "12500", "txn_id": "412398765432"}},
+ {"n": 3, "text": "Customer का Punjab National Bank वाला खाता है, आज सुबह ग्यारह बजकर पैंतालीस मिनट पर तीन हज़ार पांच सौ निकाले, पैसा कट गया लेकिन fail दिखा रहा है।", "facts": {"bank": "Punjab National Bank", "time": "11:45", "amount": "3500"}},
+ {"n": 4, "text": "Ticket नंबर बता रहा हूँ, E K O दो छह एक दो एक पांच, zero zero छह zero।", "facts": {"ticket": "EKO2612150060"}},
+ {"n": 5, "text": "मैंने एक लाख पच्चीस हज़ार का top-up NEFT से किया था, UTR है तीन चार पांच छह सात आठ नौ zero एक दो तीन चार।", "facts": {"amount": "125000", "mode": "NEFT", "utr": "345678901234"}},
+ {"n": 6, "text": "चौदह तारीख को Bank of Baroda से दो हज़ार दो सौ पचास का AePS किया था, customer को पैसा नहीं मिला।", "facts": {"date": "14", "bank": "Bank of Baroda", "amount": "2250"}},
+ {"n": 7, "text": "मेरा CSP code है C S P एक सात आठ नौ शून्य दो, login password lock हो गया है।", "facts": {"csp_code": "CSP178902"}},
+ {"n": 8, "text": "Limit नब्बे हज़ार की लगानी है, कल दोपहर ढाई बजे group में भेजा था।", "facts": {"amount": "90000", "time": "2:30"}},
+ {"n": 9, "text": "Canara Bank का current account है, settlement savings में जा रहा है, IFSC याद नहीं है।", "facts": {"bank": "Canara Bank"}},
+ {"n": 10, "text": "Iris device का serial number है M S एक नौ आठ सात छह पांच चार, इसको map करना है।", "facts": {"serial": "MS1987654"}},
+ {"n": 11, "text": "Madam, सत्रह सौ पचास का recharge fail हुआ, refund अभी तक नहीं आया, परसों रात नौ बजे किया था।", "facts": {"amount": "1750", "time": "9"}},
+ {"n": 12, "text": "India Post Payments Bank का customer है, छह हज़ार आठ सौ कटे हैं, RRN है पांच तीन दो एक शून्य नौ आठ सात छह पांच चार तीन।", "facts": {"bank": "India Post Payments Bank", "amount": "6800", "rrn": "532109876543"}},
+ {"n": 13, "text": "PMSBY में अभी तीन हुए हैं, APY दो बाकी है, पच्चीस तारीख तक कर दूंगी।", "facts": {"pmsby": "3", "apy": "2", "date": "25"}},
+ {"n": 14, "text": "Police verification का application दस दिसंबर को दिया था, अभी तक certificate नहीं आया।", "facts": {"date": "10"}},
+ {"n": 15, "text": "उन्नीस हज़ार नौ सौ निन्यानवे रुपये का DMT किया था Bandhan Bank में, beneficiary को नहीं पहुंचा।", "facts": {"amount": "19999", "bank": "Bandhan Bank"}},
+ {"n": 16, "text": "Sub-ID का user code है आठ आठ चार पांच दो एक, transaction password reset करना है।", "facts": {"user_code": "884521"}},
+ {"n": 17, "text": "आज सुबह नौ बजकर पांच मिनट पर पचास हज़ार का withdrawal डाला था, UCO Bank में आना था।", "facts": {"time": "9:05", "amount": "50000", "bank": "UCO Bank"}},
+ {"n": 18, "text": "Uttar Bihar Gramin Bank का customer है, चार हज़ार कटा, statement में debit दिख रहा है।", "facts": {"bank": "Uttar Bihar Gramin Bank", "amount": "4000"}},
+ {"n": 19, "text": "नवंबर का commission तीन हज़ार चार सौ बीस कम आया है।", "facts": {"month": "November", "amount": "3420"}},
+ {"n": 20, "text": "Ticket number E K O दो छह एक दो एक चार zero zero चार दो, उसका क्या हुआ, आठ दिन हो गए।", "facts": {"ticket": "EKO2612140042", "days": "8"}}
+]

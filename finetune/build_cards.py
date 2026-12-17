@@ -9,6 +9,12 @@ Nodes:
 Card id = node id: stable across re-runs. Calls and instances are counted from the node's instances ("call.index").
 
   python -m finetune.build_cards list        # the card list: use case, calls, instances, status, low-data flag
+  python -m finetune.build_cards generate    # (re)generate card content where its inputs changed; logs changes
+  python -m finetune.build_cards examples    # 2-3 good real RM exchanges per card, from TRAIN calls only
+
+Ops decisions (data/finetune/ops_decisions.json, pulled from the review page's database: {leaf id: {decision, into,
+group, group_label, note}}) override the merge suggestions; `generate` re-generates every card whose inputs changed
+(instances, merges, review notes) and logs it in docs/CARDS_CHANGELOG.md. A card that is new is DRAFT.
 """
 import collections
 import json
@@ -20,6 +26,11 @@ FT = ROOT / "data" / "finetune"
 LOW_DATA_CALLS = 5
 CALLS = FT / "dataset" / "calls"
 DOC = ROOT / "docs" / "CARD_LIST.md"
+
+NOT_FOR_AGENT = {   # approved 17 Dec 2026: not a CSP conversation the agent has (kept for identifying the use case)
+    "slab_target_rm_review": "The bank or Eko reviewing the RM's own slab progress, not a CSP call",
+    "rm_support_meeting_announcement": "RM announcing a meeting to CSPs; a future outbound job, not handled yet",
+}
 
 # The hand-reviewed cards in docs/USE_CASE_CARDS.md replace the generated card for these nodes (with the user's
 # approved changes, 17 Dec 2026). A reviewed card can cover several nodes (the slab reminder covers three).
@@ -43,6 +54,7 @@ REVIEWED = {
 def nodes() -> dict:
     t = json.loads((FT / "tree.json").read_text())
     sugg = {s["id"]: s for s in json.loads((FT / "proposed_merges.json").read_text())["suggestions"]}
+    sugg.update({k: v for k, v in _ops().items() if v.get("decision")})   # a person's decision beats the suggestion
     out = {}
     leaf_to_card = {}
 
@@ -87,7 +99,13 @@ def nodes() -> dict:
         n["reviewed"] = REVIEWED.get(n["id"], "")
         n["status"] = "REVIEWED" if n["reviewed"] else "DRAFT"
         n["direction"] = _direction(n["instances"])
+        n["not_for_agent"] = NOT_FOR_AGENT.get(n["id"], "")
     return out
+
+
+def _ops() -> dict:
+    p = FT / "ops_decisions.json"
+    return json.loads(p.read_text()) if p.exists() else {}
 
 
 def _direction(instances: list[str]) -> str:
@@ -126,13 +144,21 @@ def list_doc(ns: dict) -> str:
                  "|---|---|---|---|---|---|---|---|"]
         for n in sorted(lst, key=lambda n: -n["calls"]):
             rows.append(f"| {n['label']} | `{n['id']}` | {n['calls']} | {n['n_instances']} | {n['direction']} | "
-                        f"{n['source']} | {('REVIEWED: ' + n['reviewed']) if n['reviewed'] else 'DRAFT'} | "
+                        f"{n['source']} | {('REVIEWED: ' + n['reviewed']) if n['reviewed'] else 'DRAFT'}"
+                        f"{' · not for agent' if n['not_for_agent'] else ''} | "
                         f"{'yes' if n['low_data'] else ''} |")
         rows.append("")
     return "\n".join(rows)
 
 
+from .cards_gen import examples_main, generate_main  # noqa: E402
+
+
 def main():
+    if sys.argv[1:2] == ["generate"]:
+        return generate_main(nodes(), force="--force" in sys.argv, only=[a for a in sys.argv[2:] if not a.startswith("-")])
+    if sys.argv[1:2] == ["examples"]:
+        return examples_main(nodes())
     ns = nodes()
     if sys.argv[1:2] == ["list"]:
         by_uc = collections.defaultdict(list)
