@@ -254,6 +254,12 @@ def _control_turn(call, d, state, eng, heard, text, lang):
                  summary=d.get("summary") or f"Not a known use case: {text[:150]}")
         db.update("calls", call["id"], card_id="off_tree", control_json=ctl)
         return d
+    if card and call.get("csp_id"):
+        # The caller is identified: who they are comes from the CSP's record, never asked
+        csp = state.get("csp") or {}
+        for k, v in (("retailer_id", csp.get("csp_code")), ("whatsapp_number", "registered number on file")):
+            if v and any(x["key"] == k for x in cards.details(card)) and not str(slots.get(k) or "").strip():
+                slots[k] = v
     ctl = control.note_asked(ctl, slots, card, None)
     step = control.plan(card, slots, ctl)
     if d.get("action") == "escalate" and (d.get("sentiment") == "angry" or _has(text, HUMAN_REQUEST + ANGER + FRAUD)
@@ -295,8 +301,11 @@ def _control_turn(call, d, state, eng, heard, text, lang):
     if "ask" in step and d["action"] == "continue":
         ctl = control.note_asked(ctl, slots, card, step["ask"]["key"])
     d["slots"] = slots
-    if card and card.get("status") and "end" in step and d["action"] == "create_ticket" and ctl.get("queued"):
-        d["control"]["next_use_case"] = ctl["queued"][0]
+    if card and "end" in step and ctl.get("queued"):
+        # Another topic the caller raised: noted for the RM on this ticket (switching cards mid-call made loops and
+        # duplicate tickets in rounds 1-2)
+        others = [(cards.get(u) or {}).get("title") or u for u in ctl["queued"]]
+        d["summary"] = f"{d.get('summary') or ''} Also raised: {'; '.join(others)}.".strip()
     db.update("calls", call["id"], card_id=card["id"] if card else call.get("card_id"), control_json=ctl)
     return d
 

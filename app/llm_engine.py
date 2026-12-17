@@ -703,7 +703,18 @@ def _json_out(text: str) -> dict:
         text = text.split("```")[1]
         text = text[4:] if text.startswith("json") else text
     i, j = text.find("{"), text.rfind("}")
-    return json.loads(text[i:j + 1] if i >= 0 else text, strict=False)   # strict=False: raw newlines in strings
+    body = text[i:j + 1] if i >= 0 else text
+    for _ in range(12):
+        try:
+            return json.loads(body, strict=False)   # strict=False: raw newlines in strings
+        except json.JSONDecodeError as e:
+            # The usual break: an unescaped quote inside a Hindi reply ("...कहा "ठीक है"..."). Escape the quote just
+            # before where parsing failed and try again.
+            k = body.rfind('"', 0, e.pos)
+            if k <= 0 or body[k - 1] == "\\":
+                raise
+            body = body[:k] + '\\"' + body[k + 1:]
+    return json.loads(body, strict=False)
 
 
 class CliSession:

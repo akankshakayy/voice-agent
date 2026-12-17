@@ -28,7 +28,8 @@ The CSP is a simulated actor. For each call you get the use case the agent shoul
 its end step) and the conversation. Score the AGENT 1-5 overall: 5 = a good human RM would be happy with it
 (understood, one clear question at a time, never re-asked, natural Hindi, right ending, no promises of times, no
 invented figures); 3 = got there but clumsy or one real mistake; 1 = wrong or harmful. The system reads ticket numbers
-digit by digit at the end: that is fine. Answer JSON only: {"scores": [{"case": "<id>", "score": 1-5,
+digit by digit at the end: that is fine. The app already knows who is calling (the CSP's ID and registered mobile
+number come from its records), so the agent does not need to ask for them. Answer JSON only: {"scores": [{"case": "<id>", "score": 1-5,
 "note": "<= 20 words"}]}"""
 
 
