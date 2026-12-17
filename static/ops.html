@@ -183,7 +183,8 @@ function tickLive() {
     : `<tr><td colspan="6" class="empty">No ongoing calls</td></tr>`;
 }
 
-const BRAIN_NAME = { groq: "Groq", "claude-code": "Claude CLI", rules: "Rules", gemini: "Gemini", claude: "Claude API", system: "system", guard: "guard" };
+const BRAIN_NAME = { groq: "Groq", "claude-code": "Claude CLI", rules: "Rules", gemini: "Gemini API", claude: "Claude API", ollama: "Ollama", system: "system", guard: "guard" };
+const brainName = id => !id ? "–" : id.includes(":") ? `${BRAIN_NAME[id.split(":")[0]] || id.split(":")[0]} ${id.split(":").slice(1).join(":")}` : (BRAIN_NAME[id] || id);
 function callNotesHtml(c) {
   const n = c.notes, who = r => [r.owner, r.due || r.when].filter(Boolean).map(esc).join(" · ");
   const list = (rows, f) => rows?.length ? `<ul class="small" style="margin:0;padding-left:18px">${rows.map(f).join("")}</ul>` : `<span class="muted small">None</span>`;
@@ -222,7 +223,7 @@ async function openCall(id) {
       <dt>Intent</dt><dd>${catChip(c.intent)} ${c.intent_confidence != null ? `(${Math.round(c.intent_confidence * 100)}%)` : ""}</dd>
       <dt>Outcome</dt><dd>${c.status === "ongoing" ? "In call" : badge(OUTCOME, c.outcome)} ${c.ticket_no ? `· <span class="mono">${c.ticket_no}</span> ${badge(STATUS, c.ticket_status)}` : ""}</dd>
       ${c.escalation_reason ? `<dt>Escalation</dt><dd>${esc(c.escalation_reason)}</dd>` : ""}
-      <dt>Brain</dt><dd>${esc(BRAIN_NAME[c.engine] || c.engine || "–")}${(() => { const fb = c.turns.filter(t => t.role === "csp" && t.error).length; return fb ? ` · <span class="badge b-warn">${fb} turn${fb > 1 ? "s" : ""} fell back to Rules</span>` : ""; })()}</dd>
+      <dt>Brain</dt><dd>${esc(brainName(c.engine))}${(() => { const fb = c.turns.filter(t => t.role === "csp" && t.error).length; return fb ? ` · <span class="badge b-warn">${fb} turn${fb > 1 ? "s" : ""} fell back to Rules</span>` : ""; })()}</dd>
     </dl>
     ${callNotesHtml(c)}
     <h3 style="margin-top:18px">Transcript & per-turn model data</h3>

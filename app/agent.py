@@ -160,10 +160,11 @@ def _end_brain(call_id):
 
 def pick_brain(brain: str | None) -> str:
     """The console's brain choice, if this server can run it; else the default."""
-    from .llm_engine import available_brains
-    ok = {b["id"] for b in available_brains()}
-    if brain and brain not in ok:
-        raise ValueError(f"The {brain} brain isn't available here (available: {', '.join(sorted(ok))})")
+    from .llm_engine import brain_ok
+    if brain:
+        ok, why = brain_ok(brain)
+        if not ok:
+            raise ValueError(f"The {brain} brain can't run here: {why}")
     return brain or engine_mode()
 
 

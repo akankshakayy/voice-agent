@@ -81,6 +81,9 @@ PROVIDERS = {
                "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
                "model": os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")},
     "claude-code": {"label": "Claude Code", "key_env": None, "model": "claude-code"},  # No key needed, uses CLI
+    # Self-hosted Ollama (OpenAI-compatible; no key). OLLAMA_URL is the server's address as seen by the app
+    "ollama": {"label": "Ollama", "key_env": None, "base_url": os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/") + "/v1",
+               "model": "gpt-oss:20b"},
 }
 
 # The live agent's Groq chain (separate from GROQ_MODEL, which recordings review and reports use, so the two
@@ -89,23 +92,92 @@ AGENT_GROQ_MODEL = os.environ.get("AGENT_GROQ_MODEL", "openai/gpt-oss-120b,qwen/
 # Per-model reasoning effort: gpt-oss "thinks" before every answer unless told to keep it low.
 REASONING = {"openai/gpt-oss-120b": "low", "openai/gpt-oss-20b": "low", "qwen/qwen3.8-27b": "none"}
 
-# The brains the call console can pick for a call
-BRAINS = {"groq": "Groq", "claude-code": "Claude CLI", "rules": "Rules"}
+# The brains the call console can pick for a call. A brain id is "<provider>:<model>" (one model, no fallback chain,
+# so manual comparisons are fair); the bare provider ids ("groq", "claude-code") stay valid for the server default.
+BRAINS = {"groq": "Groq", "claude-code": "Claude CLI", "gemini": "Gemini API", "ollama": "Ollama (self-hosted)",
+          "claude": "Claude API", "rules": "Rules"}
+CLI_MODELS = ["haiku", "sonnet"]
+GEMINI_BRAIN_MODELS = [m.strip() for m in os.environ.get("GEMINI_BRAIN_MODELS", "gemma-4-31b-it").split(",") if m.strip()]
+# Models whose free daily quota ran out today: {"groq:<model>": (until, message)}, set by the engines
+QUOTA_OUT: dict[str, tuple[float, str]] = {}
+_OLLAMA = {"at": 0.0, "models": [], "why": ""}
 
 
 def cli_available() -> bool:
-    """The Claude CLI exists only where it is installed and logged in: the laptop, not the server container."""
-    return bool(shutil.which("claude"))
+    """The Claude CLI is used only on the laptop, for the owner's own testing (its subscription login is for
+    individual use, not a service): never on the server."""
+    return bool(shutil.which("claude")) and os.environ.get("CLAUDE_CLI_BRAIN", "on").lower() != "off" \
+        and not os.environ.get("SAHAYAK_SERVER")
 
 
-def available_brains() -> list[dict]:
+def claude_api_on() -> bool:
+    """The Claude API brain needs a key configured for this app on purpose (CLAUDE_API_BRAIN=on), not a key that
+    happens to be in someone's shell."""
+    return bool(os.environ.get("ANTHROPIC_API_KEY")) and os.environ.get("CLAUDE_API_BRAIN", "off").lower() == "on"
+
+
+def ollama_models(max_age: float = 60) -> tuple[list[str], str]:
+    """Models in the self-hosted Ollama that can call tools (embedding models left out), or why none can be listed."""
+    if time.time() - _OLLAMA["at"] < max_age:
+        return _OLLAMA["models"], _OLLAMA["why"]
+    import httpx
+    base = PROVIDERS["ollama"]["base_url"][:-3]
+    try:
+        tags = httpx.get(f"{base}/api/tags", timeout=2).json().get("models") or []
+        models = [m["name"] for m in tags if "tools" in (m.get("capabilities") or ["tools"])
+                  and "embed" not in m["name"] and "bge" not in m["name"]]
+        why = "" if models else f"no model with tool calling in Ollama at {base}"
+    except Exception as e:
+        models, why = [], f"Ollama not reachable at {base} ({type(e).__name__})"
+    _OLLAMA.update(at=time.time(), models=sorted(m.removesuffix(":latest") for m in models), why=why)
+    return _OLLAMA["models"], _OLLAMA["why"]
+
+
+def _quota_why(bid: str) -> str:
+    until, msg = QUOTA_OUT.get(bid, (0, ""))
+    return f"daily quota used up ({msg})" if until > time.time() else ""
+
+
+def available_brains(all_: bool = False) -> list[dict]:
+    """Every brain candidate, one per model: {id, label, model, available, why}. all_=False: only the runnable ones."""
     out = []
-    if os.environ.get("GROQ_API_KEY"):
-        out.append({"id": "groq", "label": BRAINS["groq"], "model": AGENT_GROQ_MODEL.split(",")[0]})
-    if cli_available():
-        out.append({"id": "claude-code", "label": BRAINS["claude-code"], "model": CLI_MODEL})
-    out.append({"id": "rules", "label": BRAINS["rules"], "model": "rules-v1"})
-    return out
+
+    def add(bid, model, why=""):
+        prov = bid.split(":", 1)[0]
+        why = why or _quota_why(bid)
+        out.append({"id": bid, "label": BRAINS[prov], "provider": prov, "model": model, "available": not why,
+                    "why": why})
+
+    cli_why = "" if cli_available() else (
+        "not on the server (Claude CLI is for the owner's own testing on the laptop)" if os.environ.get("SAHAYAK_SERVER")
+        else "Claude CLI not installed")
+    for m in CLI_MODELS:
+        add(f"claude-code:{m}", m, cli_why)
+    for m in AGENT_GROQ_MODEL.split(","):
+        add(f"groq:{m.strip()}", m.strip(), "" if os.environ.get("GROQ_API_KEY") else "no GROQ_API_KEY")
+    for m in GEMINI_BRAIN_MODELS:
+        add(f"gemini:{m}", m, "" if os.environ.get("GEMINI_API_KEY") else "no GEMINI_API_KEY")
+    models, why = ollama_models()
+    for m in models:
+        add(f"ollama:{m}", m)
+    if not models:
+        add("ollama:-", "gpt-oss:20b, qwen2.5:7b", why)
+    add(f"claude:{MODEL}", MODEL, "" if claude_api_on() else "no ANTHROPIC_API_KEY configured for this app")
+    add("rules", "rules-v1")
+    return out if all_ else [b for b in out if b["available"]]
+
+
+def brain_ok(bid: str) -> tuple[bool, str]:
+    """Can this brain id run here? (False, why) if not. Bare provider ids are the server's default chains."""
+    if bid in ("groq", "claude-code", "gemini", "claude", "rules"):
+        legacy = {"groq": bool(os.environ.get("GROQ_API_KEY")), "claude-code": cli_available(),
+                  "gemini": bool(os.environ.get("GEMINI_API_KEY")), "claude": claude_api_on(),
+                  "rules": True}
+        return (True, "") if legacy[bid] else (False, f"{BRAINS[bid]} is not available here")
+    b = next((x for x in available_brains(all_=True) if x["id"] == bid), None)
+    if b is None:
+        return False, f"unknown brain {bid}"
+    return b["available"], b["why"]
 
 INTENTS = list(CATEGORIES.keys()) + ["unknown"]
 
@@ -487,8 +559,9 @@ class OpenAICompatEngine:
         self.name = provider
         self.models = [m.strip() for m in (models or cfg["model"]).split(",") if m.strip()]
         self.model = self.models[0]
-        self.client = OpenAI(api_key=os.environ.get(cfg["key_env"]), base_url=cfg["base_url"],
-                             timeout=15, max_retries=0)
+        self.client = OpenAI(api_key=os.environ.get(cfg["key_env"]) if cfg["key_env"] else "none",
+                             base_url=cfg["base_url"], timeout=120 if provider == "ollama" else 30 if provider == "gemini"
+                             else 15, max_retries=0)
         self.tool = _compat_tool()
         self._cooldown: dict[str, float] = {}
         self._no_effort: set[str] = set()
@@ -526,6 +599,9 @@ class OpenAICompatEngine:
             except RateLimitError as e:
                 wait = float(e.response.headers.get("retry-after", 20)) if e.response is not None else 20
                 self._cooldown[model] = time.time() + min(max(wait, 5), 60)
+                text = str(e)
+                if "per day" in text or "RPD" in text or "TPD" in text or "quota" in text.lower():
+                    QUOTA_OUT[f"{self.name}:{model}"] = (time.time() + 3600, "free tier, resets daily")
                 if i == len(ready) - 1:
                     raise
             except BadRequestError as e:
@@ -570,20 +646,22 @@ def provider() -> str | None:
     """
     want = os.environ.get("LLM_PROVIDER", "auto").lower()
     if want == "claude-code":
-        return "claude-code"  # Always available, no key needed
+        return "claude-code" if cli_available() else None   # never on the server
     keys = {"groq": "GROQ_API_KEY", "gemini": "GEMINI_API_KEY", "claude": "ANTHROPIC_API_KEY"}
     if want in keys:
         return want if os.environ.get(keys[want]) else None
     # auto: try claude-code first (no key needed), then others with keys
     if want == "auto":
         # The server image has no Claude Code CLI; picking it there made every LLM call fail
-        cli = ["claude-code"] if shutil.which("claude") else []
-        providers = cli + [p for p, env in keys.items() if os.environ.get(env)]
+        cli = ["claude-code"] if cli_available() else []
+        providers = cli + [p for p, env in keys.items() if os.environ.get(env) and (p != "claude" or claude_api_on())]
         return next(iter(providers), None)
     return None
 
 
 def model_for(p: str | None) -> str:
+    if p and ":" in p:
+        return p.split(":", 1)[1]
     if p == "claude":
         return MODEL
     if p == "claude-code":
@@ -592,6 +670,8 @@ def model_for(p: str | None) -> str:
 
 
 def label_for(p: str | None) -> str:
+    if p and ":" in p:
+        return BRAINS.get(p.split(":", 1)[0], p)
     if p == "claude-code":
         return "Claude CLI"
     if p == "claude":
@@ -796,11 +876,12 @@ class ClaudeCodeEngine:
 
 
 def make_engine(p: str):
-    if p == "claude":
-        return ClaudeEngine()
-    elif p == "claude-code":
-        return ClaudeCodeEngine()
-    elif p == "groq":
-        return OpenAICompatEngine(p, AGENT_GROQ_MODEL)
-    else:
-        return OpenAICompatEngine(p)
+    """p: a provider ("groq": the agent's chain) or "<provider>:<model>" (that one model only)."""
+    prov, _, model = p.partition(":")
+    if prov == "claude":
+        return ClaudeEngine(model=model) if model else ClaudeEngine()
+    if prov == "claude-code":
+        return ClaudeCodeEngine(model=model or None)
+    if prov == "groq" and not model:
+        return OpenAICompatEngine(prov, AGENT_GROQ_MODEL)
+    return OpenAICompatEngine(prov, model or None)

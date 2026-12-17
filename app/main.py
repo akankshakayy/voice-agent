@@ -695,7 +695,7 @@ def config():
     from .llm_engine import label_for, model_for, available_brains
     mode = agent.engine_mode()
     return {"engine": mode, "engine_label": label_for(mode), "model": model_for(mode), "stt": stt.available(),
-            "brains": available_brains(),
+            "brains": available_brains(all_=True),
             "thresholds": {"stt_confidence_min": STT_CONFIDENCE_MIN, "intent_confidence_min": INTENT_CONFIDENCE_MIN,
                            "max_misunderstood": MAX_MISUNDERSTOOD},
             "categories": {k: {"label": v["label"], "priority": v["priority"], "slots": v["slots"]}
