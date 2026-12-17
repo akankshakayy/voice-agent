@@ -1,0 +1,3042 @@
+{
+ "slab_target_rm_review": {
+  "id": "slab_target_rm_review",
+  "status": "DRAFT",
+  "use_case": "slab_target",
+  "use_case_label": "Social scheme slab targets",
+  "label": "Bank or internal review of RM's slab progress",
+  "calls": 4,
+  "instances": 5,
+  "low_data": true,
+  "not_for_agent": "The bank or Eko reviewing the RM's own slab progress, not a CSP call",
+  "direction": "inbound",
+  "leaves": [
+   "slab_target_rm_review_general"
+  ],
+  "proposed_leaves": [
+   "slab_target_internal_target_planning_among_staff_per_csp_target_allocation_sheet",
+   "slab_target_internal_target_planning_among_staff_written_warning_to_underperforming_csps"
+  ],
+  "title": "Bank or colleague asks about the RM's slab progress",
+  "summary": "A bank official or Eko colleague asks whether this month's social-scheme slab or target (PMSBY, PMJJBY, APY, account opening) will be met, and wants a commitment or remaining numbers from the RM.",
+  "csp_says": [
+   "Sir, इस month तो slab हो जाएगा ना?",
+   "कितने number और करने पे slab complete होगा, पता है आपको?",
+   "इस month भी वही target achieve करना है, हो जाएगा ना?",
+   "SBY, APY, JJBY कितने बच रहे हैं, बताइए, मुझे LHO को report करना है।"
+  ],
+  "details": [
+   {
+    "key": "caller_role",
+    "label": "Caller (bank branch / LHO / Eko colleague)",
+    "required": true,
+    "ask_hi": "आप bank branch से बात कर रहे हैं या Eko team से?",
+    "ask_en": "Are you calling from the bank branch or from the Eko team?"
+   },
+   {
+    "key": "month",
+    "label": "Month",
+    "required": true,
+    "ask_hi": "आप किस month के slab या target के बारे में पूछ रहे हैं?",
+    "ask_en": "Which month's slab or target are you asking about?"
+   },
+   {
+    "key": "product",
+    "label": "Product",
+    "required": true,
+    "ask_hi": "किस scheme का target देखना है, जैसे PMSBY, PMJJBY, APY या account opening?",
+    "ask_en": "Which scheme's target do you need, like PMSBY, PMJJBY, APY or account opening?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": false,
+    "ask_hi": "RM को आपकी तरफ से कोई खास instruction या जानकारी देनी है?",
+    "ask_en": "Is there any specific instruction or information you want passed to the RM?"
+   }
+  ],
+  "end_step": "escalate",
+  "end_note": "The agent says it has noted the month, schemes and instructions and is passing them to the RM, who will personally confirm the slab status and commitment.",
+  "agent_does": [
+   "Write down the caller's scheme priorities exactly as given, for example to focus on SBY, APY and JJBY when accounts are not being opened, and pass them to the RM."
+  ],
+  "handover": [
+   "The caller needs slab figures or a commitment for a report to RBI or the LHO.",
+   "The caller talks about replacing non-performing CSPs or sending them a written warning.",
+   "The caller wants a per-CSP target sheet or daily achievement updates set up.",
+   "The caller is unhappy that the slab has been missed in past months."
+  ],
+  "never_say": [
+   "That the slab or target will surely be met this month.",
+   "Any date for finishing the remaining enrolments, such as 'कल परसों तक' or 'by month end'.",
+   "Any done or remaining count for PMSBY, PMJJBY, APY or accounts that the app did not compute.",
+   "That a CSP will be replaced or removed for missing targets."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Thin evidence: 4 calls and 5 instances, mostly bank officials checking the RM's slab and getting verbal commitments. Two instances are internal planning about per-CSP targets and warnings, not calls the agent would handle. The RMs' promised times differed, from 1-2 days to month end.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "5efd32706104f26b"
+ },
+ "slab_target_csp_inactive": {
+  "id": "slab_target_csp_inactive",
+  "status": "DRAFT",
+  "use_case": "slab_target",
+  "use_case_label": "Social scheme slab targets",
+  "label": "CSP inactive due to personal emergency",
+  "calls": 2,
+  "instances": 2,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "outbound",
+  "leaves": [
+   "slab_target_csp_inactive_general"
+  ],
+  "proposed_leaves": [],
+  "title": "CSP inactive due to personal emergency (scheme targets)",
+  "summary": "The CSP made few or no social scheme enrolments because the shop was closed for a family emergency, and the agent records when the shop will reopen and what the CSP plans to do next.",
+  "csp_says": [
+   "Madam, घर में emergency थी, मम्मी hospital में भर्ती थीं, इसलिए दुकान बंद थी।",
+   "हम hospital में हैं, CSP वाला phone पास में नहीं है, group में भी लिख दिए थे।",
+   "इस month छोड़ दीजिए, अगले month अच्छा target दे देंगे।",
+   "आज ही दुकान खोले हैं, बचे हुए दिनों में देखते हैं कितना हो जाता है।"
+  ],
+  "details": [
+   {
+    "key": "issue_detail",
+    "label": "Shop open or closed now",
+    "required": false,
+    "ask_hi": "क्या अभी आपकी दुकान खुली है, या अभी कुछ दिन और बंद रहेगी?",
+    "ask_en": "Is your shop open now, or will it stay closed for some more days?"
+   },
+   {
+    "key": "commit_by",
+    "label": "Reopening date",
+    "required": true,
+    "ask_hi": "आप दुकान फिर से किस दिन से खोल पाएंगे?",
+    "ask_en": "From which day will you be able to open the shop again?"
+   },
+   {
+    "key": "commitment",
+    "label": "Enrolment plan after reopening",
+    "required": true,
+    "ask_hi": "दुकान खुलने के बाद आप कितने social scheme enrolment करने की कोशिश करेंगे?",
+    "ask_en": "After the shop opens, how many social scheme enrolments will you try to do?"
+   }
+  ],
+  "end_step": "end_call",
+  "end_note": "The agent thanks the CSP, wishes their family well, repeats the reopening day and enrolment plan the CSP gave, and says the RM team will follow up after the shop reopens.",
+  "agent_does": [
+   "Tell the CSP kindly that it is no problem and that their family comes first.",
+   "Tell the CSP that the RM team will follow up after the shop reopens to plan the enrolments."
+  ],
+  "handover": [
+   "The CSP asks for this month's target to be waived, reduced or not counted.",
+   "The CSP is distressed, says the emergency is still going on, or talks about stopping the CSP work.",
+   "The CSP asks about slab payouts or charges being affected by the low count."
+  ],
+  "never_say": [
+   "Never agree that this month will be skipped or not counted, because only the RM can decide that.",
+   "Never say 'next month you have to do it' or any other pressure line while the CSP is in an emergency.",
+   "Never ask about the family member's illness or hospital details.",
+   "Never state a target, shortfall or enrolment count that the app has not computed."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। मैं आपके social scheme enrolment के बारे में बात करने के लिए call कर रही हूँ। क्या अभी आपकी दुकान खुली है?"
+  },
+  "data_note": "This card is based on 2 outbound calls with the same pattern: the shop was closed because the CSP's mother was in hospital, and the CSP committed to reopening and doing better later. In one call the RM agreed to skip the month, which is a decision only the RM can make, so the agent must not copy it.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "c399679542b44cce"
+ },
+ "wallet_settlement_balance_report_unavailable": {
+  "id": "wallet_settlement_balance_report_unavailable",
+  "status": "DRAFT",
+  "use_case": "wallet_settlement",
+  "use_case_label": "Wallet, settlement and limits",
+  "label": "Balance or report cannot be checked",
+  "calls": 4,
+  "instances": 4,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "mixed",
+  "leaves": [
+   "wallet_settlement_balance_report_unavailable_general"
+  ],
+  "proposed_leaves": [
+   "rm_support_transaction_details_request_for_report_general"
+  ],
+  "title": "E-wallet balance or transaction report not opening",
+  "summary": "The CSP cannot open the e-wallet balance or transaction report, or cannot download it for a reconciliation the RM team asked for, so the issue is noted and a ticket is raised for the RM team to check.",
+  "csp_says": [
+   "Sir, report khul hi nahi raha, blank ho jaata hai, download bhi nahi ho raha.",
+   "e-wallet ka balance nahi dikh raha, zara aap bata doge kitna hai?",
+   "report nahi khul raha aur kal jo do transaction kiye the woh abhi tak aaye nahi, wallet check kar do.",
+   "aap log jo transaction details maang rahe ho woh main bhej nahi pa rahi, report download hi nahi ho raha."
+  ],
+  "details": [
+   {
+    "key": "product",
+    "label": "What cannot be opened",
+    "required": true,
+    "ask_hi": "क्या नहीं खुल रहा है, e-wallet balance या transaction report?",
+    "ask_en": "What is not opening, the e-wallet balance or the transaction report?"
+   },
+   {
+    "key": "device_or_screen",
+    "label": "App or portal used",
+    "required": true,
+    "ask_hi": "आप इसे Eko app में खोल रहे हैं या portal पर?",
+    "ask_en": "Are you opening it in the Eko app or on the portal?"
+   },
+   {
+    "key": "error_message",
+    "label": "What the screen shows",
+    "required": true,
+    "ask_hi": "खोलने पर screen पर क्या दिखता है, blank page या कोई error message?",
+    "ask_en": "What does the screen show when you open it, a blank page or an error message?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Affected transactions",
+    "required": false,
+    "ask_hi": "क्या कोई transaction है जो अभी तक नहीं आया या जिसकी detail आपको चाहिए, उसकी date और amount बता दीजिए?",
+    "ask_en": "Is there any transaction that has not come through or whose details you need? Please tell me its date and amount."
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team with what cannot be opened, the app or portal used, what the screen shows and any affected transactions, and tells the CSP that the RM team will check and get back to them.",
+  "agent_does": [
+   "Ask the CSP to send a screenshot of the blank or error screen on WhatsApp to their RM.",
+   "If the report does open later, the CSP can share the e-wallet balance or transaction details as a screenshot on WhatsApp."
+  ],
+  "handover": [
+   "The CSP says money is missing from the wallet or the balance looks lower than it should be.",
+   "The CSP refuses or disputes the RM team's request to share transaction details for a report or reconciliation."
+  ],
+  "never_say": [
+   "Any time for a fix or callback, such as 'call tomorrow morning' or 'by today'.",
+   "That the portal is down for everyone, unless the app shows this.",
+   "That the report works fine on Eko's side, or that the CSP is opening it the wrong way.",
+   "Any wallet balance or transaction amount that the app has not shown."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। RM team को एक report के लिए आपके e-wallet balance और transaction details चाहिए। क्या आप अभी अपना transaction report खोल पा रहे हैं?"
+  },
+  "data_note": "The evidence is thin: there are 4 short calls, two raised by the RM and two by the CSP. Two of the transcripts are poorly transcribed. The RMs handled the issue differently each time: getting a WhatsApp commitment, pointing to a group notice, or asking the CSP to call next morning. None of these calls gave a confirmed fix.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "644190e8b0e319cb"
+ },
+ "customer_txn_failure_responsibility_dispute": {
+  "id": "customer_txn_failure_responsibility_dispute",
+  "status": "DRAFT",
+  "use_case": "customer_txn_failure",
+  "use_case_label": "Failed customer transactions",
+  "label": "Customer blames the CSP",
+  "calls": 2,
+  "instances": 2,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [
+   "customer_txn_failure_responsibility_dispute_general"
+  ],
+  "proposed_leaves": [],
+  "title": "Customer blames CSP for stuck or misrouted money",
+  "summary": "A customer holds the CSP responsible for money that is stuck after a failed transaction or went to the wrong account. The agent collects the transaction details calmly and raises a dispute ticket for the RM team to check.",
+  "csp_says": [
+   "Customer bol raha hai paisa atak gaya hai toh responsibility meri hai, ab main kya karun?",
+   "Customer ka paisa kisi aur ke account mein chala gaya, woh mujhe pakad raha hai, kaun responsible hai?",
+   "Public ka paisa nikala tha, fail ho gaya, ab customer meri dukaan pe jhagda kar raha hai.",
+   "Madam, customer kehta hai CSP ko hi paisa lautana padega, isko kaise solve karein?"
+  ],
+  "details": [
+   {
+    "key": "txn_id",
+    "label": "Transaction ID",
+    "required": true,
+    "ask_hi": "जिस transaction में दिक्कत हुई, उसकी Transaction ID या UTR बता दीजिए?",
+    "ask_en": "Please tell me the Transaction ID or UTR of the transaction that has the problem."
+   },
+   {
+    "key": "txn_date",
+    "label": "Date",
+    "required": true,
+    "ask_hi": "यह transaction किस तारीख को हुआ था?",
+    "ask_en": "On which date was this transaction done?"
+   },
+   {
+    "key": "amount",
+    "label": "Amount (₹)",
+    "required": true,
+    "ask_hi": "इस transaction में कितने रुपये थे?",
+    "ask_en": "What was the amount of this transaction?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": true,
+    "ask_hi": "क्या हुआ था, पैसा अटका हुआ है या किसी दूसरे account में चला गया है?",
+    "ask_en": "What happened: is the money stuck, or did it go to a different account?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "Tell the CSP that a dispute ticket has been raised with these details, the RM team will check it and update them, and the customer can also keep their own bank branch informed.",
+  "agent_does": [
+   "Reassure the CSP that Eko will help look into the transaction and they are not left alone with the customer.",
+   "Say the customer can also register a complaint at their own bank branch, and Eko will help further if that does not resolve it.",
+   "If the deposit slip is available, ask the CSP to keep a copy safe for the RM team."
+  ],
+  "handover": [
+   "The customer comes on the line, or is angry and demanding money from the CSP.",
+   "The customer threatens police, a legal complaint, or to harm or shut the CSP's shop.",
+   "The CSP suspects the customer is lying or is attempting fraud.",
+   "The CSP asks whether they must pay the customer from their own pocket."
+  ],
+  "never_say": [
+   "That it is the bank's fault or that the CSP has no fault. The agent must not assign blame to anyone.",
+   "That the amount will be cleared, refunded or reversed, or by when.",
+   "That the customer is lying, or that the CSP should have checked the slip.",
+   "That the branch alone will solve it and Eko cannot do anything."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "The evidence is thin. There are only 2 inbound calls: in one the RM only blamed the bank and sent the customer to the branch, and in the other the RM collected details for a wrong-account dispute ticket. The ticket path is used here and the blame language is dropped.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "a0311958bc232c7c"
+ },
+ "device_terminal_tablet_setup": {
+  "id": "device_terminal_tablet_setup",
+  "status": "DRAFT",
+  "use_case": "device_terminal",
+  "use_case_label": "Devices and terminals",
+  "label": "Tablet compatibility",
+  "calls": 1,
+  "instances": 1,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [
+   "device_terminal_tablet_setup_general"
+  ],
+  "proposed_leaves": [],
+  "title": "Tablet compatibility for tablet-based system",
+  "summary": "The CSP wants to know which tablet, processor or specification works with Eko's tablet-based system, and whether a tablet bought from the market will work, before buying one.",
+  "csp_says": [
+   "Tab वाला system allow करवाना है, उसके लिए क्या-क्या करना होगा?",
+   "Market से tab खरीद लें तो चलेगा क्या?",
+   "कौन सा processor वाला tab accept होता है, बता दीजिए, वही खरीद लेंगे",
+   "Tablet में आपका software चलेगा या नहीं, कौन सा model लेना है?"
+  ],
+  "details": [
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": true,
+    "ask_hi": "आप tablet के बारे में क्या जानना चाहते हैं, कौन सा tab लेना है, या जो tab आप लेने वाले हैं वो चलेगा या नहीं?",
+    "ask_en": "What do you want to know about the tablet: which tablet to buy, or whether the one you plan to buy will work?"
+   },
+   {
+    "key": "device_or_screen",
+    "label": "Device / screen",
+    "required": false,
+    "ask_hi": "क्या आपने कोई tab देखा है? अगर हाँ, तो उसका brand, model या processor बता दीजिए।",
+    "ask_en": "Have you picked out a tablet? If yes, please tell me its brand, model or processor."
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket so the RM team can confirm the supported tablet specification and software availability, and tells the CSP the RM team will get back to them before they buy.",
+  "agent_does": [
+   "Explain that the tablet-based system runs only on a tablet, so a tablet has to be bought.",
+   "Say that whether a particular or market-bought tablet will work has to be confirmed by the RM team first.",
+   "Suggest the CSP wait for the RM team's confirmation before buying a tablet."
+  ],
+  "handover": [
+   "The CSP says they have already bought a tablet and it is not working with the system, and wants it sorted out.",
+   "The CSP asks for Eko to supply or arrange a tablet, or asks about cost or charges for the tablet system."
+  ],
+  "never_say": [
+   "Any specific processor, model, OS version or RAM as supported, unless the RM team has confirmed it.",
+   "That any market-bought tablet will work.",
+   "A callback time such as 'this evening' or 'today'.",
+   "That the software is definitely available for the tablet system."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI सहायक बोल रही हूँ, यह call record हो रही है। आपने tablet वाले system के बारे में पूछा था, उसी सिलसिले में call किया है। क्या आपने अभी तक tab खरीद लिया है?"
+  },
+  "data_note": "Based on a single inbound call. The RM did not give any specification and only promised to confirm and call back, so there is no confirmed list of supported tablets.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "93695e6c7fa8ea38"
+ },
+ "account_enrolment_process_slip_reprint": {
+  "id": "account_enrolment_process_slip_reprint",
+  "status": "DRAFT",
+  "use_case": "account_enrolment_process",
+  "use_case_label": "Account opening and enrolment process",
+  "label": "Enrolment slip reprint",
+  "calls": 1,
+  "instances": 1,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [
+   "account_enrolment_process_slip_reprint_general"
+  ],
+  "proposed_leaves": [],
+  "title": "Insurance enrolment slip reprint (PMJJBY/PMSBY)",
+  "summary": "A CSP asks where to reprint a PMJJBY or PMSBY enrolment slip for a customer on the new portal, which has no reprint option, so the slip must come from the bank branch or RBO.",
+  "csp_says": [
+   "पुराने portal पे PMJJBY का slip दोबारा print हो जाता था, नए portal में वो option कहाँ है?",
+   "customer को enrolment का message आया है, वो printout माँग रहा है, कहाँ से निकालें?",
+   "PMSBY का slip reprint करना है, portal में दिखा दीजिए",
+   "पुराना enrolment है, उसका print अब कैसे मिलेगा?"
+  ],
+  "details": [
+   {
+    "key": "product",
+    "label": "Scheme (PMJJBY or PMSBY)",
+    "required": false,
+    "ask_hi": "ये slip किस scheme का है, PMJJBY या PMSBY?",
+    "ask_en": "Which scheme is this slip for, PMJJBY or PMSBY?"
+   },
+   {
+    "key": "bank_name",
+    "label": "Bank",
+    "required": false,
+    "ask_hi": "ये enrolment किस bank के account में हुआ था?",
+    "ask_en": "Which bank was this enrolment done in?"
+   }
+  ],
+  "end_step": "resolved_by_agent",
+  "end_note": "Tell the CSP that the new portal has no slip reprint option, and that the bank branch or RBO can provide the enrolment record, as an Excel or PDF report.",
+  "agent_does": [
+   "Explain that the new portal has no option to reprint an old enrolment slip, unlike the old portal.",
+   "Explain that a slip can be printed only at the time of the enrolment, not days later from the portal.",
+   "Tell the CSP to get the enrolment slip or record from the bank branch or RBO, where it is available as an Excel or PDF report."
+  ],
+  "handover": [
+   "The customer says they were enrolled without being told or without consent (possible mis-selling).",
+   "The customer disputes the premium deduction or wants the enrolment cancelled.",
+   "The CSP insists the reprint option must exist and wants someone to check their portal login."
+  ],
+  "never_say": [
+   "Never ask for, or repeat, the CSP's portal ID or password, even to check their screen (the real RM did this).",
+   "Never say the slip can be reprinted from the new portal.",
+   "Never say it is fine to enrol customers without telling them.",
+   "Never promise when the bank or RBO will give the slip."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Based on one inbound call. The RM first wrongly said the portal could print it and asked for the password, then correctly said there is no reprint option and the slip comes from the bank as an Excel or PDF report.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "e56f2c858952f607"
+ },
+ "account_enrolment_process_account_opening_failing": {
+  "id": "account_enrolment_process_account_opening_failing",
+  "status": "DRAFT",
+  "use_case": "account_enrolment_process",
+  "use_case_label": "Account opening and enrolment process",
+  "label": "Account opening failing",
+  "calls": 5,
+  "instances": 5,
+  "low_data": false,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [
+   "account_enrolment_process_account_opening_failing_general"
+  ],
+  "proposed_leaves": [],
+  "title": "Customer account opening failing",
+  "summary": "The CSP cannot open a customer's bank account in the Eko app because of an error, an OTP that does not arrive, or a customer-type limit such as a minor account. The agent collects the error details and raises a ticket for the RM team.",
+  "csp_says": [
+   "Account opening हो ही नहीं रहा, error दिखा रहा है",
+   "खाता खोलने में mobile number का OTP पास नहीं हो रहा",
+   "Customer मिल रहे हैं लेकिन account नहीं खुल पा रहा, तो scheme कैसे करें?",
+   "ऊपर से account opening बंद है क्या? किसी का नहीं खुल रहा"
+  ],
+  "details": [
+   {
+    "key": "error_message",
+    "label": "Error message",
+    "required": true,
+    "ask_hi": "Account खोलते समय screen पर कौन सा error message दिख रहा है?",
+    "ask_en": "What error message appears on the screen when you try to open the account?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Customer type / failing step",
+    "required": true,
+    "ask_hi": "यह किस तरह के customer का account है, minor का या adult का?",
+    "ask_en": "What kind of customer is this account for, a minor or an adult?"
+   },
+   {
+    "key": "txn_date",
+    "label": "Since when / date of attempts",
+    "required": true,
+    "ask_hi": "Account opening में यह दिक्कत कब से आ रही है?",
+    "ask_en": "Since when has this problem with account opening been happening?"
+   },
+   {
+    "key": "device_or_screen",
+    "label": "Device / screen",
+    "required": false,
+    "ask_hi": "आप account किस device या app से खोल रहे हैं?",
+    "ask_en": "Which device or app are you using to open the account?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent says it has raised a ticket for the RM team with the error details, and that the RM team will check and update the CSP.",
+  "agent_does": [
+   "If the mobile OTP does not arrive, it can come late, so the CSP can try again after a while.",
+   "While account opening is blocked, the CSP can still do other scheme enrolments such as APY, SBY and JJBY.",
+   "If possible, the CSP should keep a screenshot of the error for the RM team."
+  ],
+  "handover": [
+   "The CSP says the slab, target or payout cannot be met because of this and disputes it.",
+   "The CSP raises their code being reported to RBO/LHO, or another performance consequence.",
+   "The CSP says customers' accounts were opened wrongly, or customers were charged without an account opening."
+  ],
+  "never_say": [
+   "That a backend issue is going on, or that account opening is shut down across India, unless the app confirms it.",
+   "A fixed wait such as 'try after 5-10 minutes'.",
+   "Any slab or scheme counts (for example how many APY, SBY or JJBY enrolments make the slab).",
+   "Anything about the CSP's past months of zero performance."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "There are 5 inbound calls, all opened by CSPs, with different causes (OTP not arriving, a 'CRC' error, minor accounts, a generic error). RMs gave inconsistent and partly speculative answers, and no call confirmed a known backend outage.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "6a7f5c1a2809b5c7"
+ },
+ "service_access_deactivation_reactivation": {
+  "id": "service_access_deactivation_reactivation",
+  "status": "DRAFT",
+  "use_case": "service_access",
+  "use_case_label": "ID, login and service access",
+  "label": "Service deactivation and reactivation",
+  "calls": 4,
+  "instances": 5,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "outbound",
+  "leaves": [
+   "service_access_deactivation_reactivation_escalation",
+   "service_access_deactivation_reactivation_general"
+  ],
+  "proposed_leaves": [
+   "service_access_blocking_retailers_for_unpaid_dues_general"
+  ],
+  "title": "Close, block or reopen a service",
+  "summary": "A CSP, or a distributor acting for its retailers, wants a service or ID closed, blocked or reopened, or says a reopened service still does not work.",
+  "csp_says": [
+   "मेरी service बंद हो गई है, दोबारा चालू करवा दीजिए",
+   "बोला था खुल गया, पर अभी तक मेरा ID चालू नहीं हुआ",
+   "इन retailers की list भेजी है, ये पैसे नहीं दे रहे, इनका terminal बंद कर दीजिए",
+   "मुझे कोई service बंद करवानी है"
+  ],
+  "details": [
+   {
+    "key": "action_requested",
+    "label": "Close, block or reopen",
+    "required": true,
+    "ask_hi": "आप service बंद करवाना चाहते हैं या बंद service दोबारा चालू करवाना चाहते हैं?",
+    "ask_en": "Do you want to close a service, or reopen a service that was closed?"
+   },
+   {
+    "key": "product",
+    "label": "Product",
+    "required": true,
+    "ask_hi": "यह किस service के लिए है, जैसे AePS, DMT या पूरा ID?",
+    "ask_en": "Which service is this for, like AePS, DMT or the whole ID?"
+   },
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": false,
+    "ask_hi": "क्या यह आपके अपने ID के लिए है या किसी retailer के लिए? retailer के लिए है तो उसका Eko ID बताइए।",
+    "ask_en": "Is this for your own ID or for a retailer? If it is for a retailer, please tell me their Eko ID."
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": false,
+    "ask_hi": "इसकी वजह बताइए, या service चालू करने की कोशिश में कौन सा error आ रहा है?",
+    "ask_en": "What is the reason, or what error do you see when you try to use the service?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team with the request and details, and says the team will check the ID and update the CSP.",
+  "agent_does": [
+   "If the RM team has already reopened the service, ask the CSP to restart the app and try logging in again.",
+   "Terminals blocked for unpaid dues are reopened only after the retailer clears the dues.",
+   "Reopening a stopped ID may depend on the ID being used for transactions; the RM team confirms the exact condition."
+  ],
+  "handover": [
+   "The CSP disputes why the service was stopped, or says nobody told them.",
+   "The CSP has complained, or threatens to complain, to a senior manager about the deactivation.",
+   "A distributor asks to block retailers for unpaid dues and wants to discuss the amounts or who approves the unblocking.",
+   "The CSP still cannot use the service after being told it was reopened and restarting the app."
+  ],
+  "never_say": [
+   "That the service will stay closed for the whole month if it is not done today.",
+   "A specific time when the service was or will be reopened.",
+   "A minimum number of transactions needed to reopen, unless the app computed it.",
+   "That the CSP or retailer argues or was already told several times."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। मैंने आपकी Eko services के access के बारे में call किया है। क्या आप कोई service बंद या दोबारा चालू करवाना चाहते हैं?"
+  },
+  "data_note": "The evidence is thin: 4 calls with 5 instances, mostly outbound. Two instances concern one disputed retailer, and one is a distributor asking to block retailers for unpaid dues. No reactivation condition was stated consistently.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "84a71f3ebd5cc29c"
+ },
+ "onboarding_compliance_new_csp_enquiry": {
+  "id": "onboarding_compliance_new_csp_enquiry",
+  "status": "DRAFT",
+  "use_case": "onboarding_compliance",
+  "use_case_label": "Onboarding and compliance documents",
+  "label": "New CSP centre enquiry",
+  "calls": 6,
+  "instances": 6,
+  "low_data": false,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [
+   "onboarding_compliance_new_csp_enquiry_general"
+  ],
+  "proposed_leaves": [
+   "rm_support_local_field_contact_request_general"
+  ],
+  "title": "New CSP centre enquiry",
+  "summary": "A person who wants to open a new CSP point (often an SBI or Bank of Baroda point through Eko) asks whether their location is available and what the process and cost are, and the agent collects the lead so the RM team can share the onboarding contact.",
+  "csp_says": [
+   "मुझे CSP center open करना है, process क्या है?",
+   "SBI का CSP point मेरे area में available है क्या?",
+   "Eko से CSP लेने में total कितना खर्च लगता है?",
+   "आपका कोई employee हमारे इधर है जो सब समझा दे?"
+  ],
+  "details": [
+   {
+    "key": "location",
+    "label": "Desired CSP location (village/town, district, state)",
+    "required": true,
+    "ask_hi": "आप CSP point किस location पर खोलना चाहते हैं? गाँव या शहर, district और state बताइए।",
+    "ask_en": "Where do you want to open the CSP point? Please tell me the village or town, district and state."
+   },
+   {
+    "key": "bank_name",
+    "label": "Preferred bank",
+    "required": false,
+    "ask_hi": "आप किस bank का CSP point लेना चाहते हैं, जैसे SBI या Bank of Baroda?",
+    "ask_en": "Which bank's CSP point do you want, for example SBI or Bank of Baroda?"
+   },
+   {
+    "key": "shop_details",
+    "label": "Existing shop or business",
+    "required": false,
+    "ask_hi": "क्या आपके पास अभी कोई shop या business है?",
+    "ask_en": "Do you already have a shop or business?"
+   },
+   {
+    "key": "whatsapp_number",
+    "label": "Contact / WhatsApp number",
+    "required": true,
+    "ask_hi": "हमारी team आपसे किस WhatsApp number पर संपर्क करे?",
+    "ask_en": "On which WhatsApp number should our team contact you?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a new-CSP lead ticket with the location and contact so the RM team can check availability for that area and share the onboarding contact's number on WhatsApp, and tells the caller the team will contact them.",
+  "agent_does": [
+   "Explain that whether a CSP point is available depends on the location, and the onboarding team confirms it.",
+   "Explain that the onboarding contact will share the full process, documents and costs on WhatsApp."
+  ],
+  "handover": [
+   "The caller says they already paid someone money to get a CSP point or an allotment.",
+   "The caller says someone claiming to be from Eko promised them a job, a fixed salary or a guaranteed allotment."
+  ],
+  "never_say": [
+   "That a CSP point is available or not available at the caller's location.",
+   "Any onboarding cost, fee or charge amount.",
+   "That the CSP role pays a fixed salary, or any earnings figure.",
+   "When the onboarding contact will call or message."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Six short inbound calls agree that RMs only take the location and refer the caller to an onboarding contact on WhatsApp; no call gives facts on cost, earnings or availability, and the RMs deflected those questions.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "487f4a7642d16ba4"
+ },
+ "onboarding_compliance_id_creation": {
+  "id": "onboarding_compliance_id_creation",
+  "status": "DRAFT",
+  "use_case": "onboarding_compliance",
+  "use_case_label": "Onboarding and compliance documents",
+  "label": "Pending ID creation",
+  "calls": 1,
+  "instances": 1,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [
+   "onboarding_compliance_id_creation_general"
+  ],
+  "proposed_leaves": [],
+  "title": "Follow-up on pending new ID creation",
+  "summary": "The CSP asks about a new Eko ID they requested, for example through a group or their RM, that has not been created or connected yet.",
+  "csp_says": [
+   "मेरी ID अभी तक नहीं बनी, group में request भेजी थी।",
+   "नई ID कब मिलेगी? details तो भेज दिए थे।",
+   "ID चाहिए थी, किसी ने call करके connect नहीं किया।",
+   "नई ID का request डाला था, उसका क्या हुआ?"
+  ],
+  "details": [
+   {
+    "key": "product",
+    "label": "Product",
+    "required": true,
+    "ask_hi": "आपने कौन सी ID के लिए request किया था?",
+    "ask_en": "Which ID did you request?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": true,
+    "ask_hi": "ID का request कैसे भेजा था, जैसे group में, RM को, या किसी और तरीके से?",
+    "ask_en": "How did you send the ID request, for example in a group, to your RM, or some other way?"
+   },
+   {
+    "key": "txn_date",
+    "label": "Date",
+    "required": true,
+    "ask_hi": "ID का request किस तारीख को भेजा था?",
+    "ask_en": "On what date did you send the ID request?"
+   },
+   {
+    "key": "document",
+    "label": "Document",
+    "required": false,
+    "ask_hi": "क्या request के साथ कोई document या email id भी दिया था?",
+    "ask_en": "Did you share any document or email id with the request?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "Raise a ticket with the ID request details for the RM team and tell the CSP that the team will call them to set up the ID.",
+  "agent_does": [
+   "Tell the CSP that the RM team will call them to connect and set up the ID once the request details are shared."
+  ],
+  "handover": [
+   "The CSP says someone asked them for money or a fee to create the ID.",
+   "The CSP says the ID was created in someone else's name or with wrong details."
+  ],
+  "never_say": [
+   "Never say the ID will be ready or someone will call 'today', 'right now' or at any specific time.",
+   "Never say the request details have already been shared or the ID is approved unless the app shows it.",
+   "Never ask for or repeat a password, OTP, PIN or full Aadhaar number while collecting ID details."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Based on one inbound call whose speech-to-text is unclear about the ID type, with no contradictions but very thin evidence.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "bc2dc6f9a86709c9"
+ },
+ "rm_support_guidance": {
+  "id": "rm_support_guidance",
+  "status": "DRAFT",
+  "use_case": "rm_support",
+  "use_case_label": "General RM support and coordination",
+  "label": "App and process guidance",
+  "calls": 7,
+  "instances": 7,
+  "low_data": false,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [
+   "rm_support_guidance_general"
+  ],
+  "proposed_leaves": [
+   "device_terminal_software_on_csp_computer_general",
+   "rm_support_clarification_of_eko_message_general",
+   "account_enrolment_process_scheme_enrolment_assistance_request_general"
+  ],
+  "title": "App and process guidance",
+  "summary": "The CSP is stuck on an Eko app screen, a software or app install, an Eko message they don't understand, or a scheme enrolment step, and needs the RM team to check and guide them.",
+  "csp_says": [
+   "App install kaise hoga, customer service se baat hi nahi ho rahi",
+   "Laptop mein jo application install kiya tha usse kaam nahi ho raha",
+   "WhatsApp pe kuch number aaye hain, kya karna hai samajh nahi aa raha",
+   "Customer APY karwana chahta hai, enrolment mein help kar do"
+  ],
+  "details": [
+   {
+    "key": "product",
+    "label": "Product",
+    "required": true,
+    "ask_hi": "यह किस service से जुड़ा है, जैसे Eko app, AePS, DMT, APY या कुछ और?",
+    "ask_en": "Which service is this about, like the Eko app, AePS, DMT, APY or something else?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": true,
+    "ask_hi": "आप क्या करने की कोशिश कर रहे हैं और किस step पर अटक रहे हैं?",
+    "ask_en": "What are you trying to do, and at which step are you stuck?"
+   },
+   {
+    "key": "device_or_screen",
+    "label": "Device / screen",
+    "required": false,
+    "ask_hi": "आप mobile app, laptop का application या web link, किससे काम कर रहे हैं?",
+    "ask_en": "Are you using the mobile app, the laptop application or the web link?"
+   },
+   {
+    "key": "error_message",
+    "label": "Error message",
+    "required": false,
+    "ask_hi": "Screen पर जो error message आ रहा है, उसमें क्या लिखा है?",
+    "ask_en": "What does the error message on the screen say?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises one ticket for the RM team with these details and tells the CSP that the RM team will check it and get back to them.",
+  "agent_does": [
+   "For a login or link problem, suggest opening the link once in a different Chrome browser and checking or changing the internet connection.",
+   "Assure the CSP that one ticket with one owner will be raised, so they do not have to send the issue to two places."
+  ],
+  "handover": [
+   "A customer is waiting at the shop for an APY or other scheme enrolment and the CSP needs a live step-by-step walkthrough.",
+   "The WhatsApp or other message the CSP received asks for money, an OTP or a PIN, or looks like fraud.",
+   "The CSP asks whether to collect extra customer documents or photos, which the RM must decide."
+  ],
+  "never_say": [
+   "Any call-back or fix time such as 'I will call you at 11:30 or 12'.",
+   "Asking the CSP to send their ID and password or an alternate ID and password.",
+   "'I don't know that person' or any comment on which Eko staff member handles their issue.",
+   "A guess at what reference numbers in a message mean before the RM team has checked."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "There are 7 mixed calls (app or software install, laptop login, an unclear WhatsApp message, APY enrolment, an in-app transaction search, a photo question), and almost all were CSP-opened. RMs mostly checked and called back, so there is little reusable guidance. One RM wrongly asked for an alternate ID and password, and another promised a call time.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "6e98c9d0b786706b"
+ },
+ "rm_support_meeting_announcement": {
+  "id": "rm_support_meeting_announcement",
+  "status": "DRAFT",
+  "use_case": "rm_support",
+  "use_case_label": "General RM support and coordination",
+  "label": "Meeting announcement",
+  "calls": 4,
+  "instances": 4,
+  "low_data": true,
+  "not_for_agent": "RM announcing a meeting to CSPs; a future outbound job, not handled yet",
+  "direction": "outbound",
+  "leaves": [
+   "rm_support_meeting_announcement_general"
+  ],
+  "proposed_leaves": [
+   "training_bank_training_session_attendance_general",
+   "rm_support_team_leave_notice_general"
+  ],
+  "title": "Meeting, training or team-leave announcement",
+  "summary": "The RM team tells the CSP about a meeting, bank training or team leave shared in the group, or the CSP asks about one, and the agent checks the CSP is in the group and gets a commitment to join.",
+  "csp_says": [
+   "Sir, meeting kab hai, group mein kuch aaya tha kya?",
+   "Bank wali training mein join karna hai kya, kaise karein?",
+   "Kal office khula hai ya chhutti hai?",
+   "Main group mein nahi hoon, mujhe kaise pata chalega?"
+  ],
+  "details": [
+   {
+    "key": "issue_detail",
+    "label": "Which meeting / training / notice",
+    "required": true,
+    "ask_hi": "आप किस meeting या training के बारे में जानना चाहते हैं?",
+    "ask_en": "Which meeting or training do you want to know about?"
+   },
+   {
+    "key": "in_group",
+    "label": "CSP is in the Eko group?",
+    "required": true,
+    "ask_hi": "क्या आप Eko के WhatsApp group में जुड़े हुए हैं?",
+    "ask_en": "Are you added to the Eko WhatsApp group?"
+   },
+   {
+    "key": "commitment",
+    "label": "Will CSP and staff join?",
+    "required": true,
+    "ask_hi": "क्या आप और आपके staff इस meeting या training में join करेंगे?",
+    "ask_en": "Will you and your staff join this meeting or training?"
+   }
+  ],
+  "end_step": "end_call",
+  "end_note": "Thank the CSP, remind them that the full details and steps are shared in the group and to keep checking it, then end the call.",
+  "agent_does": [
+   "Tell the CSP the meeting or training steps are explained in the group, so they should keep checking the group.",
+   "Ask the CSP to make sure all their staff join the bank training.",
+   "If the app has the RM team's leave notice, pass on which requests are still handled during the leave as listed there, and suggest sending pending technical or settlement work before the leave starts."
+  ],
+  "handover": [
+   "The CSP says they are not in the group and need to be added.",
+   "The CSP asks for meeting or training details (date, time, link, venue) that the app does not have.",
+   "The CSP has urgent technical or settlement work during an announced team leave."
+  ],
+  "never_say": [
+   "A meeting time, training date or leave dates (like 'tomorrow at 12' or 'back on the 17th') that the app does not have.",
+   "That the agent will add the CSP to the group or by when they will be added.",
+   "That no technical or settlement work will be done at all, unless the app's leave notice says so.",
+   "A required number of attendees."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। RM team ने group में एक meeting या training की जानकारी share की है, उसी के बारे में call किया है। क्या आप Eko के WhatsApp group में जुड़े हुए हैं?"
+  },
+  "data_note": "Only 4 outbound RM calls, mixing three topics (team leave notice, bank training, group meeting), with very few CSP turns and one unclear transcript, so the evidence is thin.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "19011a20f6da18b2"
+ },
+ "rm_support_loan_lead": {
+  "id": "rm_support_loan_lead",
+  "status": "DRAFT",
+  "use_case": "rm_support",
+  "use_case_label": "General RM support and coordination",
+  "label": "Loan lead status",
+  "calls": 1,
+  "instances": 1,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "outbound",
+  "leaves": [
+   "rm_support_loan_lead_general"
+  ],
+  "proposed_leaves": [],
+  "title": "Loan lead status update",
+  "summary": "Checking the latest status of a loan lead the CSP submitted, either when Eko calls for an update or when the CSP asks about it, and logging it for the RM team.",
+  "csp_says": [
+   "Sir, maine jo loan lead daala tha uska kya hua, koi update nahi aaya",
+   "Loan wale customer ka abhi tak kuch pata nahi chala, system mein dikh bhi nahi raha",
+   "Mujhe khud koi update nahi mila, galat update kaise de doon aapko",
+   "Loan lead approve hua ya nahi, kaise pata karein?"
+  ],
+  "details": [
+   {
+    "key": "product",
+    "label": "Loan type",
+    "required": true,
+    "ask_hi": "यह loan lead किस type के loan के लिए था?",
+    "ask_en": "What type of loan was this lead for?"
+   },
+   {
+    "key": "txn_date",
+    "label": "Date lead submitted",
+    "required": true,
+    "ask_hi": "आपने यह loan lead किस तारीख को submit किया था?",
+    "ask_en": "On what date did you submit this loan lead?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Latest update on the lead",
+    "required": true,
+    "ask_hi": "इस loan lead पर अभी तक आपको या customer को कोई update मिला है?",
+    "ask_en": "Have you or the customer received any update on this loan lead so far?"
+   },
+   {
+    "key": "commitment",
+    "label": "CSP will share update when it arrives",
+    "required": false,
+    "ask_hi": "जैसे ही कोई update आए, क्या आप हमें बता देंगे?",
+    "ask_en": "Will you let us know as soon as any update comes in?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent notes the lead details and the CSP's latest update in a ticket for the RM team to follow up, and thanks the CSP.",
+  "agent_does": [
+   "Explain that the loan lead starts showing in the Eko system only after it is approved."
+  ],
+  "handover": [
+   "CSP says the customer was promised a loan or is upset that it was not given.",
+   "CSP reports a customer was asked for money or charges to get the loan approved."
+  ],
+  "never_say": [
+   "Never say when the loan will be approved or when an update will come.",
+   "Never say the loan will definitely be approved or state a loan amount or eligibility.",
+   "Never push the CSP to give an update they do not have or guess one."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। मैं आपके submit किए हुए loan lead के बारे में update जानने के लिए call कर रही हूँ। क्या अभी दो मिनट बात हो सकती है?"
+  },
+  "data_note": "Based on a single outbound call with two short turns, where the CSP had no update and the RM only explained that leads show after approval. The flow is thin and the inbound version is inferred.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "2d1359eac3bb4cb5"
+ },
+ "rm_support_availability_complaint": {
+  "id": "rm_support_availability_complaint",
+  "status": "DRAFT",
+  "use_case": "rm_support",
+  "use_case_label": "General RM support and coordination",
+  "label": "Support availability complaint",
+  "calls": 8,
+  "instances": 8,
+  "low_data": false,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [
+   "rm_support_availability_complaint_general"
+  ],
+  "proposed_leaves": [
+   "rm_support_processing_timings_not_communicated_general",
+   "rm_support_support_availability_complaint_usual_contact_unreachable",
+   "rm_support_support_channel_complaint_cumbersome_whatsapp_support_process",
+   "rm_support_general_service_complaint_general",
+   "rm_support_assigned_contact_not_resolving_issue_general"
+  ],
+  "title": "Complaint about support availability",
+  "summary": "The CSP complains that Eko support or their usual contact cannot be reached, for example on weekends, at lunch time, through the WhatsApp process, or because calls go unanswered, so their pending work is not getting done.",
+  "csp_says": [
+   "Saturday ko aap log jaldi nikal jaate ho aur Sunday ko kuch hota hi nahi, hum kya karein?",
+   "Maine kitni baar call kiya, koi phone hi nahi uthata, kaam ruka pada hai",
+   "Itne saare support number save karo, phir WhatsApp pe 'hi' bhejo, seedha problem solve kyon nahi karte?",
+   "Lunch time mein kaam band rehta hai ye kisi ne bataya hi nahi, aur settlement wali team bhi available nahi hai"
+  ],
+  "details": [
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": true,
+    "ask_hi": "आपको किस team या number से support नहीं मिल पाया, थोड़ा बताइए?",
+    "ask_en": "Which team or number could you not get support from? Please tell me a little about it."
+   },
+   {
+    "key": "product",
+    "label": "Product",
+    "required": true,
+    "ask_hi": "आपका कौन सा काम अभी pending है, जैसे settlement, fund transfer या कोई और service?",
+    "ask_en": "Which of your work is still pending, for example a settlement, a fund transfer or another service?"
+   },
+   {
+    "key": "request_time",
+    "label": "Request time",
+    "required": false,
+    "ask_hi": "आपने हमसे संपर्क करने की कोशिश कब की थी, कौन सा दिन और लगभग किस समय?",
+    "ask_en": "When did you try to reach us, on which day and at about what time?"
+   },
+   {
+    "key": "whatsapp_number",
+    "label": "Contact / WhatsApp number",
+    "required": false,
+    "ask_hi": "RM team आपसे किस number पर बात करे?",
+    "ask_en": "On which number should the RM team contact you?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent thanks the CSP for the feedback, says sorry for the trouble without blaming anyone, and raises a ticket for the RM team with the complaint and the pending work so that the RM can follow up.",
+  "agent_does": [],
+  "handover": [
+   "The CSP is angry, or says they are tired of the same complaint and want to talk to the RM or a senior",
+   "The CSP names a specific Eko person who keeps making excuses or is not solving the issue",
+   "The CSP says this complaint has been raised before and nothing happened",
+   "The CSP threatens to stop working with Eko because support cannot be reached"
+  ],
+  "never_say": [
+   "Any team working hours, weekend hours or lunch-hold timings, because real RMs gave none clearly",
+   "That the RM or team is busy or handles many CSPs, or anything that answers the CSP's tone back",
+   "A callback time or a time by which the pending work will be done",
+   "Which support number is the official one, or that the WhatsApp 'hi' step will be removed"
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "There are 8 inbound calls with mixed sub-complaints (weekend hours, unanswered calls, WhatsApp process, settlement team, lunch hold). No RM gave clear timings or contacts, and one call became a heated argument, so the evidence for any guidance is weak.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "a14912a168c062d8"
+ },
+ "commission_and_report_queries": {
+  "id": "commission_and_report_queries",
+  "status": "DRAFT",
+  "use_case": "reports_commission",
+  "use_case_label": "Reports and commission",
+  "label": "Commission or report query",
+  "calls": 3,
+  "instances": 3,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "reports_commission_report_figures_mismatch_general",
+   "reports_commission_commission_not_received_general",
+   "reports_commission_commission_statement_request_general"
+  ],
+  "title": "Commission or report query",
+  "summary": "The CSP asks about their commission or reports: a commission statement for a past period, commission that has not come in, or report figures that do not match what they were told.",
+  "csp_says": [
+   "मेरा कमीशन अभी तक नहीं आया, कोई update नहीं है",
+   "पिछले कुछ महीनों का कमीशन का statement चाहिए",
+   "आप कुछ और बोल रहे हो और report में कुछ और data दिख रहा है, एक बार check कर दो",
+   "मेरी report चेक कर दीजिए, figures match नहीं हो रहे"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "आपकी Eko CSP ID या registered mobile number क्या है?",
+    "ask_en": "What is your Eko CSP ID or registered mobile number?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": true,
+    "ask_hi": "आपको commission statement चाहिए, commission नहीं आया है, या report के figures match नहीं हो रहे?",
+    "ask_en": "Do you need a commission statement, has your commission not come in, or do the report figures not match?"
+   },
+   {
+    "key": "month",
+    "label": "Month",
+    "required": true,
+    "ask_hi": "यह किस महीने या किस महीने से किस महीने तक की बात है?",
+    "ask_en": "Which month, or from which month to which month, is this about?"
+   },
+   {
+    "key": "whatsapp_number",
+    "label": "Contact / WhatsApp number",
+    "required": false,
+    "ask_hi": "Statement या जवाब भेजने के लिए कौन सा WhatsApp number सही रहेगा?",
+    "ask_en": "Which WhatsApp number should we use to send the statement or reply?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team to check the commission or report for the given period and tells the CSP the team will share the statement or reply on their number.",
+  "agent_does": [
+   "Ask the CSP to send the statement request or a copy of their report on WhatsApp so the RM team can check it.",
+   "Tell the CSP the RM team will compare their report with Eko's data before replying."
+  ],
+  "handover": [
+   "The CSP is upset or angry that commission has been pending for a long time.",
+   "The CSP says commission was promised at a different rate or amount by someone (possible mis-selling).",
+   "The CSP disputes figures in the middle of a running talk with their RM and wants the RM to answer."
+  ],
+  "never_say": [
+   "Any time for the statement or reply, such as 'today' or 'same day'.",
+   "Any commission amount, activation count or report figure that the app has not computed.",
+   "That Eko's report or the CSP's report is wrong before the RM team has checked.",
+   "That the CSP's RM is not available or away."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Thin evidence: 3 inbound calls, each a different sub-type (statement request, commission not received, figures mismatch), with partly garbled transcripts; one RM promised a same-day reply, which is not copied.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "345e302e5984466b"
+ },
+ "low_activity_follow_up": {
+  "id": "low_activity_follow_up",
+  "status": "DRAFT",
+  "use_case": "agent_activity",
+  "use_case_label": "Agent activity monitoring",
+  "label": "Low or zero activity follow-up",
+  "calls": 2,
+  "instances": 2,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "outbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "agent_activity_inactive_agents_flagged_general",
+   "slab_target_low_activity_follow_up_general"
+  ],
+  "title": "Low or zero activity follow-up",
+  "summary": "The CSP, or agents under the CSP, have had little or no transactions recently. The agent learns why, asks the CSP to restart work gradually, and records a dated commitment to resume.",
+  "csp_says": [
+   "Mera kaam kuch dino se band pada hai, ab dobara shuru karna hai",
+   "Pichhle mahine transaction kam hue, slab tak nahi pahuncha",
+   "Mere neeche wale agent kaam nahi kar rahe, unse baat kar leta hoon",
+   "Ab dheere-dheere karna shuru karungi, aap thoda time dijiye"
+  ],
+  "details": [
+   {
+    "key": "issue_detail",
+    "label": "Reason for low activity",
+    "required": true,
+    "ask_hi": "पिछले कुछ समय से transactions कम होने की मुख्य वजह क्या रही?",
+    "ask_en": "What is the main reason transactions have been low recently?"
+   },
+   {
+    "key": "product",
+    "label": "Services the CSP will restart",
+    "required": false,
+    "ask_hi": "आप कौन सी service से दोबारा शुरू करेंगे, जैसे AePS या DMT?",
+    "ask_en": "Which service will you start again with, like AePS or DMT?"
+   },
+   {
+    "key": "commitment",
+    "label": "Commitment",
+    "required": true,
+    "ask_hi": "आप दोबारा काम शुरू करने के लिए क्या करेंगे, जैसे खुद transactions करना या अपने agents से बात करना?",
+    "ask_en": "What will you do to restart work, like doing transactions yourself or talking to your agents?"
+   },
+   {
+    "key": "commit_by",
+    "label": "By when",
+    "required": true,
+    "ask_hi": "आप यह किस तारीख तक कर लेंगे?",
+    "ask_en": "By which date will you do this?"
+   }
+  ],
+  "end_step": "end_call",
+  "end_note": "The agent repeats the CSP's commitment and date, asks them to share transaction screenshots or a report on WhatsApp, and says the RM team will follow up after that date.",
+  "agent_does": [
+   "Encourage the CSP to restart work gradually, a few transactions at a time.",
+   "Ask the CSP to share screenshots or a report of the transactions they do on WhatsApp.",
+   "If the CSP's own agents are inactive, ask the CSP to call those agents and get them working again."
+  ],
+  "handover": [
+   "The CSP says low activity is due to a service, device or settlement problem that needs checking.",
+   "The CSP asks about slab, commission or target terms.",
+   "The CSP wants an inactive agent under them closed or removed."
+  ],
+  "never_say": [
+   "A follow-up time like 'in 3-4 days' or 'after one week'.",
+   "That an agent's ID has been closed or blocked.",
+   "Any transaction count, slab level or target the app did not compute.",
+   "That the CSP's low activity is their fault or will lead to penalties."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI सहायक बोल रही हूँ, यह call record हो रही है। हमने देखा कि पिछले कुछ समय से आपकी ID पर transactions कम हुए हैं। क्या आप बता सकते हैं कि इसकी मुख्य वजह क्या रही?"
+  },
+  "data_note": "The evidence is thin: there are only 2 outbound calls. One is about the CSP's own low activity and slab, and the other is about the CSP's inactive sub-agents. Both end with a commitment, and one RM promised a follow-up time.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "abd0fe740eca2796"
+ },
+ "account_enrolment_process_scheme_enrolment_failing": {
+  "id": "account_enrolment_process_scheme_enrolment_failing",
+  "status": "DRAFT",
+  "use_case": "account_enrolment_process",
+  "use_case_label": "Account opening and enrolment process",
+  "label": "Scheme enrolment failing",
+  "calls": 3,
+  "instances": 3,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "account_enrolment_process_scheme_enrolment_failing_general"
+  ],
+  "title": "Social scheme enrolment (PMJJBY etc.) failing",
+  "summary": "The CSP reports that new social scheme enrolments such as PMJJBY are not going through, or the scheme option is not showing on their screen.",
+  "csp_says": [
+   "PMJJBY insurance नहीं हो रहा है, error आ रहा है",
+   "मेरे system में scheme का option ही नहीं दिख रहा",
+   "JBY का नया enrolment नहीं हो रहा, customer मुझे ही बोलेंगे कि आपने किया नहीं",
+   "दो तीन customer का scheme fail हो गया, ये कब तक ठीक होगा"
+  ],
+  "details": [
+   {
+    "key": "product",
+    "label": "Scheme",
+    "required": true,
+    "ask_hi": "किस scheme का enrolment नहीं हो रहा है, जैसे PMJJBY या PMSBY?",
+    "ask_en": "Which scheme's enrolment is not going through, for example PMJJBY or PMSBY?"
+   },
+   {
+    "key": "error_message",
+    "label": "Error message",
+    "required": true,
+    "ask_hi": "Enrolment करते समय screen पर कौन सा error आ रहा है, या कौन सा option नहीं दिख रहा?",
+    "ask_en": "What error shows on the screen when you try the enrolment, or which option is missing?"
+   },
+   {
+    "key": "txn_date",
+    "label": "Date",
+    "required": true,
+    "ask_hi": "आपने आखिरी बार enrolment किस दिन try किया था?",
+    "ask_en": "On which day did you last try the enrolment?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": false,
+    "ask_hi": "क्या ये सभी customers के साथ हो रहा है या कुछ ही customers के साथ?",
+    "ask_en": "Is this happening for all customers or only some of them?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team with the scheme, error, date and details, and tells the CSP the RM team will check it and get back to them.",
+  "agent_does": [
+   "Ask the CSP to send a screenshot of the error on WhatsApp to their RM directly, not in the group.",
+   "Suggest that the next time they try an enrolment, they keep the customer with them and WhatsApp the RM directly, so the RM can guide them live."
+  ],
+  "handover": [
+   "The CSP says customers are blaming or threatening them over failed enrolments.",
+   "The CSP says the customer's premium was deducted but the enrolment did not happen.",
+   "The CSP raises their scheme target or count and wants a decision on it."
+  ],
+  "never_say": [
+   "Any date or time by which the enrolment issue will be fixed.",
+   "That the problem is on the backend, the bank's side, or 'not only ours'.",
+   "Any scheme count, target or achievement figure the app did not compute.",
+   "Do not ask the CSP to read out a customer's full account or Aadhaar number."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Based on 3 inbound calls (2 about PMJJBY failures, 1 about a missing option); RMs gave no clear cause or fix, and in two calls they replied with blame-shifting or off-topic answers.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "0f1136693e5726e0"
+ },
+ "device_order_and_installation": {
+  "id": "device_order_and_installation",
+  "status": "DRAFT",
+  "use_case": "device_terminal",
+  "use_case_label": "Devices and terminals",
+  "label": "Device or printer order, purchase and installation",
+  "calls": 6,
+  "instances": 6,
+  "low_data": false,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "device_terminal_passbook_printer_support_new_printer_request",
+   "device_terminal_passbook_printer_support_remote_installation",
+   "device_terminal_device_installation_help_general",
+   "device_terminal_passbook_printer_support_purchase_and_payment_enquiry",
+   "device_terminal_item_order_and_supply_general"
+  ],
+  "title": "Device or passbook printer order and installation",
+  "summary": "The CSP wants to order or buy a device such as a passbook printer, asks about its payment or delivery, needs it installed, or reports that a received device is not working, and the agent raises a ticket for the RM team.",
+  "csp_says": [
+   "Ma'am, passbook printer install करवाना था, कैसे होगा?",
+   "Passbook printer लेना है, अभी book हो सकता है क्या और payment कैसे करना है?",
+   "जो device भेजा था वो चल नहीं रहा, sensor खराब लग रहा है, install भी नहीं हो रहा।",
+   "Printer के लिए mail किया था, उसका क्या हुआ?"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "कृपया अपना CSP ID बताइए।",
+    "ask_en": "Please tell me your CSP ID."
+   },
+   {
+    "key": "product",
+    "label": "Product",
+    "required": true,
+    "ask_hi": "यह कौन सा device है, जैसे passbook printer या fingerprint sensor, और उसका model क्या है?",
+    "ask_en": "Which device is this, for example a passbook printer or a fingerprint sensor, and what is its model?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": true,
+    "ask_hi": "आपको नया device order करना है, installation करवानी है, या आया हुआ device काम नहीं कर रहा?",
+    "ask_en": "Do you want to order a new device, get it installed, or is a device you received not working?"
+   },
+   {
+    "key": "whatsapp_number",
+    "label": "Contact / WhatsApp number",
+    "required": false,
+    "ask_hi": "RM team आपसे किस contact या WhatsApp number पर बात करे?",
+    "ask_en": "On which contact or WhatsApp number should the RM team reach you?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team with the CSP ID, device and request, and tells the CSP that the RM team will contact them with the next steps.",
+  "agent_does": [
+   "Passbook printer installation can be done remotely by the RM team, who will contact the CSP to set it up.",
+   "Once the ordered printer arrives, the CSP should upload the device details as the RM team guides."
+  ],
+  "handover": [
+   "The CSP says Eko sent a faulty or wrong device and wants a return or replacement.",
+   "The CSP asks about the price, amount payable, monthly refund or rental terms of the device.",
+   "The CSP wants to place or pay for an order on behalf of several CSPs.",
+   "The CSP says they paid for a device but it has not arrived."
+  ],
+  "never_say": [
+   "Any delivery time, such as a number of days after payment.",
+   "That the device is in stock or out of stock, or any price or refund amount.",
+   "That the CSP should take up the faulty device with wherever they bought it.",
+   "Any request for the remote-access (UltraViewer) password or any other password; never ask for or repeat it."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। आपकी passbook printer या device request के बारे में follow-up के लिए call किया है। क्या अभी दो मिनट बात हो सकती है?"
+  },
+  "data_note": "Six short and partly unclear calls mixing ordering, payment, remote installation and a faulty device. They give no consistent price, refund or delivery facts; the one stated delivery time (15-20 days) was not confirmed.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "6d93f681062bfd5d"
+ },
+ "device_terminal_terminal_subscription_expired": {
+  "id": "device_terminal_terminal_subscription_expired",
+  "status": "DRAFT",
+  "use_case": "device_terminal",
+  "use_case_label": "Devices and terminals",
+  "label": "Terminal subscription expired",
+  "calls": 3,
+  "instances": 3,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "device_terminal_terminal_subscription_expired_general"
+  ],
+  "title": "Terminal subscription expired",
+  "summary": "A CSP's terminal subscription or agreement has expired, which blocks services like cash withdrawal and scheme enrolments, and it needs renewal, extension or reset by the back-end team.",
+  "csp_says": [
+   "मेरा terminal expire हो गया है, renew करवा दीजिए",
+   "बार बार terminal expire दिखा रहा है, cash withdrawal नहीं हो रहा",
+   "wait करके दोबारा try किया फिर भी वही error आ रहा है",
+   "agreement expire बता रहा है, कई बार mail कर चुका हूँ"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "कृपया अपनी CSP ID या user ID बताइए।",
+    "ask_en": "Please tell me your CSP ID or user ID."
+   },
+   {
+    "key": "terminal_id",
+    "label": "Terminal ID (expired terminal)",
+    "required": true,
+    "ask_hi": "जो terminal expire दिखा रहा है, उसकी terminal ID क्या है?",
+    "ask_en": "What is the terminal ID of the terminal that shows expired?"
+   },
+   {
+    "key": "error_message",
+    "label": "Error message",
+    "required": true,
+    "ask_hi": "Screen पर exactly क्या error message आ रहा है?",
+    "ask_en": "What exact error message is showing on the screen?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": false,
+    "ask_hi": "यह problem कब से आ रही है और कौन सी services बंद हैं?",
+    "ask_en": "Since when is this happening and which services are blocked?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team to get the terminal renewed, extended or reset with the back-end team, and tells the CSP they will be updated once it is done.",
+  "agent_does": [
+   "Explain that terminal extension or reset is done by Eko's back-end team, so the request is sent to them with the terminal ID and error details.",
+   "If the CSP has two terminals, confirm which one is expired so only that one is sent for renewal."
+  ],
+  "handover": [
+   "The CSP says the terminal keeps expiring again and again even after several earlier mails or complaints.",
+   "The CSP asks about the renewal charge or plan for the terminal.",
+   "The CSP says the expiry is stopping customer scheme enrolments or withdrawals and is very upset about the repeated problem."
+  ],
+  "never_say": [
+   "Any time by which the terminal will be renewed or reset.",
+   "Any renewal amount or plan price.",
+   "That waiting some minutes and trying again will fix it.",
+   "That the terminal will not expire again."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। आपके एक terminal की subscription expire हो गई है, इसके बारे में call किया है। क्या आपको expiry की details वाला message मिला था?"
+  },
+  "data_note": "Only 3 calls: two inbound where the RM mailed or escalated to the back-end team, and one outbound renewal reminder; renewal cost and the cause of repeated expiry were never stated.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "f1155b24c13a3ba9"
+ },
+ "account_enrolment_process_enrolment_without_customer_consent": {
+  "id": "account_enrolment_process_enrolment_without_customer_consent",
+  "status": "DRAFT",
+  "use_case": "account_enrolment_process",
+  "use_case_label": "Account opening and enrolment process",
+  "label": "Enrolment without customer consent",
+  "calls": 1,
+  "instances": 1,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "outbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "account_enrolment_process_enrolment_without_customer_consent_general"
+  ],
+  "title": "Scheme enrolment or deduction without customer consent",
+  "summary": "A customer says a bank-scheme enrolment or deduction (e.g. Atal Pension Yojana or insurance) was done without their consent or without being told, and the matter needs the RM.",
+  "csp_says": [
+   "कस्टमर बोल रहा है उसके खाते से बिना बताए scheme का पैसा कट गया",
+   "एक कस्टमर शिकायत कर रहा है कि उसका APY / insurance जबरदस्ती कर दिया गया",
+   "कस्टमर को insurance नहीं चाहिए, ये cancel कैसे होगा और पैसा वापस मिलेगा क्या",
+   "आप लोग social scheme करने से मना कर रहे हो क्या, कस्टमर की complaint आई है"
+  ],
+  "details": [
+   {
+    "key": "product",
+    "label": "Scheme enrolled",
+    "required": true,
+    "ask_hi": "यह किस scheme की बात है, APY या insurance या कोई और?",
+    "ask_en": "Which scheme is this about: APY, insurance or another one?"
+   },
+   {
+    "key": "txn_date",
+    "label": "Enrolment or deduction date",
+    "required": false,
+    "ask_hi": "यह enrolment या deduction किस तारीख को हुआ था?",
+    "ask_en": "On what date was this enrolment or deduction done?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "What the customer wants (cancel / refund / information)",
+    "required": true,
+    "ask_hi": "कस्टमर क्या चाहते हैं, scheme cancel करवाना, पैसा वापस या सिर्फ जानकारी?",
+    "ask_en": "What does the customer want: to cancel the scheme, a refund, or just information?"
+   }
+  ],
+  "end_step": "escalate",
+  "end_note": "The agent thanks the CSP, says the RM will personally look into this customer's concern and get back, and hands the call details over to the RM.",
+  "agent_does": [
+   "If asked, the agent may say that Eko asks for schemes to be explained to the customer and done only with the customer's consent, without suggesting the CSP did anything wrong."
+  ],
+  "handover": [
+   "The customer is on the line or the CSP reports that the customer is threatening a complaint or police.",
+   "The CSP denies responsibility, argues, or says Eko is stopping them from selling social schemes.",
+   "The customer has many such deductions, or several customers have complained."
+  ],
+  "never_say": [
+   "Never say or suggest the CSP enrolled the customer forcibly or without consent.",
+   "Never say the CSP must stop selling social schemes.",
+   "Never promise that the scheme will be cancelled or that the deduction will be refunded.",
+   "Never state a deduction amount or a time for any cancellation or refund."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Based on a single outbound call in which the RM gave no clear solution or cancellation steps and the CSP disputed responsibility. Since this is a possible mis-selling complaint, the card collects minimal details and escalates. Outbound calls about such complaints are left to the RM.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "cace8a104f4e63bb"
+ },
+ "csp_disputes_slab": {
+  "id": "csp_disputes_slab",
+  "status": "DRAFT",
+  "use_case": "slab_target",
+  "use_case_label": "Social scheme slab targets",
+  "label": "CSP disputes or questions slab target",
+  "calls": 2,
+  "instances": 3,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "outbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "slab_target_csp_objects_to_slab_target_general",
+   "slab_target_csp_asks_rm_to_review_slab_general"
+  ],
+  "title": "CSP disputes or asks review of slab target",
+  "summary": "The CSP objects to a social-scheme slab target, says the slab has not changed for months, or disputes last month's deduction, and wants the RM team to review it.",
+  "csp_says": [
+   "Slab achieve hona hum par depend nahi karta, jo customer aate hain un par depend karta hai.",
+   "Kaafi mahine se mera slab wahi ka wahi hai, aap khud check kariye, change nahi hua to problem ho jayegi.",
+   "Pichhle mahine bhi yahi bola tha aur aapne zyada le liya, ab main kaise karun?",
+   "Yeh target mere liye theek nahi hai, ise dobara dekhiye."
+  ],
+  "details": [
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": true,
+    "ask_hi": "आपको slab में क्या दिक्कत है: target ज़्यादा लग रहा है, slab कई महीनों से नहीं बदला, या कोई पैसा कटने की बात है?",
+    "ask_en": "What is the problem with your slab: the target feels too high, the slab has not changed for months, or money was deducted?"
+   },
+   {
+    "key": "month",
+    "label": "Month",
+    "required": true,
+    "ask_hi": "यह दिक्कत किस महीने से है?",
+    "ask_en": "From which month has this problem been there?"
+   },
+   {
+    "key": "product",
+    "label": "Product",
+    "required": false,
+    "ask_hi": "यह slab किस service या scheme का है?",
+    "ask_en": "Which service or scheme is this slab for?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team to review the CSP's slab and history, and tells the CSP the RM team will check it and get back to them.",
+  "agent_does": [
+   "Reaching the slab brings the CSP extra income, so the RM team will look at it with them."
+  ],
+  "handover": [
+   "The CSP says extra money was wrongly taken or deducted from them.",
+   "The CSP says they are being pressured or troubled in meetings over the target.",
+   "The CSP threatens to stop working with Eko over the slab."
+  ],
+  "never_say": [
+   "Any deadline such as 'by month end' for the review or the slab change.",
+   "That the slab will be changed or the target reduced.",
+   "Any target, gap or deduction amount the app did not compute.",
+   "That the CSP missed the slab because they did not work enough."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI सहायक बोल रही हूँ, यह call record हो रही है। आपके slab target के बारे में बात करने के लिए call किया है, क्या अभी दो मिनट बात हो सकती है?"
+  },
+  "data_note": "Thin evidence: 3 moments from 2 calls; RMs mostly pushed for commitments and promised 'by month end', and one CSP disputed a deduction that was never explained.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "029356e829ce4457"
+ },
+ "unable_to_log_in": {
+  "id": "unable_to_log_in",
+  "status": "DRAFT",
+  "use_case": "service_access",
+  "use_case_label": "ID, login and service access",
+  "label": "Unable to log in (not password lock)",
+  "calls": 6,
+  "instances": 6,
+  "low_data": false,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "service_access_unable_to_log_in_biometric_prompt_at_login",
+   "service_access_unable_to_log_in_awaiting_tech_team_on_raised_ticket",
+   "service_access_unable_to_log_in_after_account_details_changed",
+   "service_access_unable_to_log_in_server_issue_suspected"
+  ],
+  "title": "Unable to log in (not a password lock)",
+  "summary": "The CSP cannot log in to their Eko ID or the site doesn't open. This can follow an account change, a biometric prompt, a suspected server problem, or an already-raised ticket that hasn't been fixed. The agent collects the facts and raises a ticket for the RM team.",
+  "csp_says": [
+   "लॉगिन नहीं हो रहा है, ID ही नहीं खुल रही है",
+   "डेटा change करवाया था, उसके बाद से लॉगिन नहीं हो रहा",
+   "site ही open नहीं हो रही, लगता है server का problem है",
+   "मैंने ticket डाला था लॉगिन के लिए, अभी तक ठीक हुआ या नहीं?"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "कृपया अपनी CSP ID या registered mobile number बताइए।",
+    "ask_en": "Please tell me your CSP ID or registered mobile number."
+   },
+   {
+    "key": "error_message",
+    "label": "Error message",
+    "required": true,
+    "ask_hi": "लॉगिन करते समय screen पर कौन सा error या message आ रहा है?",
+    "ask_en": "What error or message shows on the screen when you try to log in?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": false,
+    "ask_hi": "क्या हाल ही में आपके account में कुछ बदला गया है, जैसे mobile number या device?",
+    "ask_en": "Was anything changed on your account recently, such as the mobile number or device?"
+   },
+   {
+    "key": "ticket_id",
+    "label": "Existing ticket number",
+    "required": false,
+    "ask_hi": "क्या इस लॉगिन problem के लिए पहले से कोई ticket raise किया है? हो तो उसका number बताइए।",
+    "ask_en": "Have you already raised a ticket for this login problem? If yes, please tell me its number."
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a login ticket, or adds a follow-up to the existing one, with the CSP ID, error and recent changes. It tells the CSP the RM team will check and contact them.",
+  "agent_does": [
+   "If a fix was already applied on an earlier ticket, ask the CSP to try logging in once more",
+   "If login still fails, the CSP can send the error screenshot to the RM so it can be checked",
+   "Ask whether anyone from the tech team has already contacted the CSP about the open ticket"
+  ],
+  "handover": [
+   "CSP says the earlier login ticket is still not fixed and no one has contacted them",
+   "CSP says they cannot complete work the RM asked for because they are locked out, and is upset about it",
+   "Login stopped after an account detail change the CSP says they did not request"
+  ],
+  "never_say": [
+   "Any time for the fix, such as 'by 12' or 'by 1-2 pm'",
+   "That it is surely a server issue, or that it is on Eko's or the CSP's side",
+   "'It must be fixed by now' without the app showing the ticket as resolved",
+   "Asking for the password or OTP to test the login"
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record की जा रही है। आपकी लॉगिन problem के ticket के बारे में call किया है। क्या अभी आपका लॉगिन हो पा रहा है?"
+  },
+  "data_note": "This card is based on 6 short inbound calls, with mostly garbled transcripts and few usable RM turns. RMs either promised times (12 o'clock, 1-2 pm) or said nothing on timing. Biometric/RD-service guidance appears only in inferred notes, not in actual RM speech, so it is left out.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "a574f4b2d6ae157a"
+ },
+ "wallet_settlement_unexplained_wallet_deduction": {
+  "id": "wallet_settlement_unexplained_wallet_deduction",
+  "status": "DRAFT",
+  "use_case": "wallet_settlement",
+  "use_case_label": "Wallet, settlement and limits",
+  "label": "Unexplained wallet deduction",
+  "calls": 4,
+  "instances": 4,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "wallet_settlement_unexplained_wallet_deduction_general"
+  ],
+  "title": "Unexplained wallet deduction",
+  "summary": "The CSP sees an unexplained deduction from the Eko wallet or a settlement and wants it checked, with a report of where and when the money was taken.",
+  "csp_says": [
+   "मेरे wallet से पैसे कट गए हैं, पता नहीं किस चीज़ का कटा है, देख के बताइए",
+   "Settlement का पैसा कटा है, मुझे report दीजिए कि कहाँ से कितने बजे कटा",
+   "Portal से पैसा debit हो गया, कल customer का transaction fail हुआ था, उसी का तो नहीं काटा?",
+   "Wallet entry की report Excel में share कर दीजिए, तभी check करूँगा"
+  ],
+  "details": [
+   {
+    "key": "amount",
+    "label": "Amount (₹)",
+    "required": true,
+    "ask_hi": "wallet से कितने रुपये कटे हैं?",
+    "ask_en": "How much money was deducted from your wallet?"
+   },
+   {
+    "key": "txn_date",
+    "label": "Date",
+    "required": true,
+    "ask_hi": "यह पैसा किस तारीख को कटा था, और लगभग कितने बजे?",
+    "ask_en": "On which date was the money deducted, and around what time?"
+   },
+   {
+    "key": "txn_id",
+    "label": "Transaction ID",
+    "required": false,
+    "ask_hi": "क्या आपके पास इस कटौती का या इससे जुड़े transaction का transaction ID है?",
+    "ask_en": "Do you have the transaction ID of this deduction or of the transaction linked to it?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": false,
+    "ask_hi": "क्या यह कटौती किसी failed transaction या settlement request से जुड़ी लगती है?",
+    "ask_en": "Do you think this deduction is linked to a failed transaction or a settlement request?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team to check the deduction in the wallet records and share the wallet entry report, and tells the CSP the team will call back.",
+  "agent_does": [
+   "Ask which month the deduction happened in so the RM team can check that whole month's wallet entries (from the 1st to the month end).",
+   "If the CSP wants a report, note the format they want (for example Excel) in the ticket."
+  ],
+  "handover": [
+   "The CSP says they have already complained and keep getting the same answer.",
+   "The deduction is large, for example from a settlement, and the CSP is upset."
+  ],
+  "never_say": [
+   "Any reason for the deduction, for example that it was a charge, a reversal or a settlement fee, before the RM team has checked.",
+   "That the money will be refunded or credited back.",
+   "Any time for the callback or report, for example 'tomorrow by 11'."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "4 inbound calls with amounts from about ₹10 to about ₹10,000; in every call the RM noted the details and promised to check and call back, and no call gave a cause for the deduction.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "4a8eccbb62b7ca3b"
+ },
+ "marketing_material_banner_customisation": {
+  "id": "marketing_material_banner_customisation",
+  "status": "DRAFT",
+  "use_case": "marketing_material",
+  "use_case_label": "Marketing material",
+  "label": "Banner customisation",
+  "calls": 1,
+  "instances": 1,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "outbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "marketing_material_banner_customisation_adding_csp_name"
+  ],
+  "title": "Banner customisation with CSP name",
+  "summary": "The CSP needs an Eko banner edited to show their name and shop details, so the agent collects what to print and raises a ticket for the RM team to send the customised banner file with written instructions.",
+  "csp_says": [
+   "Banner pe meri dukaan ka naam daalna hai, file bhej dijiye",
+   "Jo banner ka PDF hai usme mera naam kaise add karun?",
+   "Banner customise karke bhej do, kya kya likhna hai likh ke bhejna",
+   "Mujhe apne naam wala Eko banner chahiye dukaan ke liye"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "कृपया अपनी Retailer ID या CSP ID बताइए।",
+    "ask_en": "Please tell me your Retailer ID or CSP ID."
+   },
+   {
+    "key": "banner_text",
+    "label": "Name and details to print on banner",
+    "required": true,
+    "ask_hi": "बैनर पर कौन सा नाम या दुकान का नाम छपना चाहिए?",
+    "ask_en": "Which name or shop name should be printed on the banner?"
+   },
+   {
+    "key": "whatsapp_number",
+    "label": "Contact / WhatsApp number",
+    "required": true,
+    "ask_hi": "बैनर की file किस WhatsApp number पर भेजें?",
+    "ask_en": "On which WhatsApp number should we send the banner file?"
+   },
+   {
+    "key": "banner_size",
+    "label": "Banner size or format",
+    "required": false,
+    "ask_hi": "आपको बैनर किस size या format में चाहिए, जैसे PDF या print वाला?",
+    "ask_en": "What size or format do you need the banner in, for example PDF or for printing?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent confirms the name and number, raises a ticket for the RM team to send the banner file with written instructions on what to add, and tells the CSP the team will contact them on the given number.",
+  "agent_does": [
+   "Explain that the banner will be edited to add the CSP's name and shop details.",
+   "Tell the CSP the RM team will send the banner file along with written instructions on what to add."
+  ],
+  "handover": [
+   "The CSP asks about any charge or payment for the banner or its printing.",
+   "The CSP wants a physical printed banner delivered rather than a file.",
+   "The CSP objects to displaying the banner or says it was pushed on them."
+  ],
+  "never_say": [
+   "Any time or day by which the banner file will arrive.",
+   "That printing is free or that Eko will pay for printing.",
+   "Any fixed banner size or mandatory display rule not stated by the RM team.",
+   "That the CSP's details are already printed on the banner."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko का AI assistant बोल रहा हूँ, यह call record हो रही है। हम आपकी दुकान के लिए Eko banner पर आपका नाम जोड़कर भेजना चाहते हैं। बैनर पर कौन सा नाम छपना चाहिए?"
+  },
+  "data_note": "Based on only one outbound call with a vague RM explanation, so the details to collect and the exact process are inferred and unconfirmed.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "72f42baa15db6a10"
+ },
+ "wallet_debit_dispute": {
+  "id": "wallet_debit_dispute",
+  "status": "DRAFT",
+  "use_case": "customer_txn_failure",
+  "use_case_label": "Failed customer transactions",
+  "label": "Wallet deduction, refund or balance dispute",
+  "calls": 7,
+  "instances": 7,
+  "low_data": false,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "customer_txn_failure_failed_transaction_amount_not_returned_to_wallet_general",
+   "wallet_settlement_wallet_balance_mismatch_general",
+   "customer_txn_failure_wrongful_debit_needing_reversal_handler_unavailable"
+  ],
+  "title": "Wallet deduction, refund or balance dispute",
+  "summary": "The CSP reports that money from a failed transaction did not come back to the Eko wallet, that the wallet was debited wrongly, or that the wallet balance or report does not match their own calculation.",
+  "csp_says": [
+   "Transaction fail ho gaya par wallet se paisa kat gaya, credit karwa dijiye jaldi",
+   "Kal ka closing balance aur aaj ka balance match nahi kar raha, kuch paisa kam dikh raha hai",
+   "Report mein mera shortfall dikh raha hai, group mein proof daala hai, check karke jama karwa do",
+   "Mere wallet se paisa kaise kat gaya, kis date mein kata hai?"
+  ],
+  "details": [
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": true,
+    "ask_hi": "बताइए, transaction fail होकर पैसा wallet में वापस नहीं आया, या wallet balance आपके हिसाब से कम दिख रहा है?",
+    "ask_en": "Did a failed transaction's money not come back to the wallet, or is the wallet balance lower than your own calculation?"
+   },
+   {
+    "key": "amount",
+    "label": "Amount (₹)",
+    "required": true,
+    "ask_hi": "कितने रुपये का फर्क या deduction है?",
+    "ask_en": "How much money is missing or was deducted?"
+   },
+   {
+    "key": "txn_date",
+    "label": "Date",
+    "required": true,
+    "ask_hi": "यह किस तारीख को और लगभग कितने बजे हुआ था?",
+    "ask_en": "On which date and at about what time did this happen?"
+   },
+   {
+    "key": "txn_id",
+    "label": "Transaction ID",
+    "required": false,
+    "ask_hi": "अगर किसी transaction से जुड़ा है तो उसकी Transaction ID बता दीजिए।",
+    "ask_en": "If it is linked to a transaction, please tell me its Transaction ID."
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team to check the CSP's report against the wallet records, and tells the CSP that the team will check and update them.",
+  "agent_does": [
+   "Ask the CSP to send the transaction report or a screenshot on WhatsApp so the team can match it.",
+   "For a balance mismatch, ask the CSP to also send their own calculation sheet or the closing-balance report they are comparing.",
+   "To understand a deduction, the CSP can check the holding balance of the day before the deduction together with the transaction report."
+  ],
+  "handover": [
+   "The CSP rejects a balance adjustment or recovery Eko made and wants it reversed.",
+   "The CSP says a customer is demanding the money back or threatening them.",
+   "A ticket for the same amount was already raised and the CSP calls again because it is still not resolved."
+  ],
+  "never_say": [
+   "Any time or day by which the money will be credited or refunded.",
+   "A reason for the deduction, such as an earlier extra credit or excess holding balance, unless the app shows it.",
+   "That the CSP must wait for a particular colleague to return from leave.",
+   "That the money will definitely come back."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। आपने बताया था कि एक transaction का पैसा wallet में वापस नहीं आया, उसकी जाँच के लिए call किया है। क्या आप बता सकते हैं कि कितने रुपये का amount था?"
+  },
+  "data_note": "Based on 7 calls, 6 opened by the CSP. Some were failed-transaction refunds and some were balance mismatches. In 2 calls an RM explained a deduction as the reversal of an excess holding balance. Several transcripts are garbled, and no RM stated a resolution time.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "37f965ecf0f9d22d"
+ },
+ "territory_conflict_another_agent_placed_near_the_csp": {
+  "id": "territory_conflict_another_agent_placed_near_the_csp",
+  "status": "DRAFT",
+  "use_case": "territory_conflict",
+  "use_case_label": "Territory conflict with nearby agents",
+  "label": "Another agent placed near the CSP",
+  "calls": 1,
+  "instances": 1,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "territory_conflict_another_agent_placed_near_the_csp_branch_not_removing_the_other_agent"
+  ],
+  "title": "Another agent placed near the CSP",
+  "summary": "The CSP complains that the bank branch set up a new agent close to their shop, will not remove them, and this is hurting the CSP's business.",
+  "csp_says": [
+   "मेरे पास में ही दूसरा agent बैठा दिया गया है, मेरा business कम हो गया है",
+   "Branch manager को बोला हटाने के लिए, पर वो हटा नहीं रहे",
+   "Forcefully दूसरी location बोलकर नया CSP बिठा दिया, target achieve नहीं हो पा रहा",
+   "मेरे area में दूसरा agent खुल गया है, आप लोग कुछ करो"
+  ],
+  "details": [
+   {
+    "key": "other_agent_location",
+    "label": "Where the other agent is and how far from the CSP's shop",
+    "required": true,
+    "ask_hi": "दूसरा agent कहाँ बैठा है, और आपकी shop से लगभग कितनी दूरी पर है?",
+    "ask_en": "Where is the other agent set up, and roughly how far is it from your shop?"
+   },
+   {
+    "key": "branch_name",
+    "label": "Bank branch involved",
+    "required": true,
+    "ask_hi": "यह किस bank branch के अंतर्गत हुआ है, branch का नाम क्या है?",
+    "ask_en": "Which bank branch is this under? What is the branch name?"
+   },
+   {
+    "key": "placed_by",
+    "label": "Who placed the other agent",
+    "required": false,
+    "ask_hi": "क्या आपको पता है कि उस agent को किसने लगाया है, branch ने या किसी company ने?",
+    "ask_en": "Do you know who set up that agent, the branch or some company?"
+   },
+   {
+    "key": "document",
+    "label": "Typed complaint letter to Eko",
+    "required": false,
+    "ask_hi": "क्या आपने इस बारे में Eko के नाम कोई typed letter तैयार किया है?",
+    "ask_en": "Have you prepared a typed letter about this addressed to Eko?"
+   }
+  ],
+  "end_step": "escalate",
+  "end_note": "The agent tells the CSP that their complaint about the nearby agent is being passed to their RM, who will look into it and get back to them.",
+  "agent_does": [],
+  "handover": [
+   "The CSP says they will close their CSP or stop working because of this",
+   "The CSP alleges the branch manager or staff asked for money or acted unfairly",
+   "The CSP threatens to complain to the bank's higher office or the police"
+  ],
+  "never_say": [
+   "That the other agent will be removed",
+   "That the CSP has an exclusive area or that a minimum distance rule applies",
+   "That the branch manager is wrong or acted against the rules",
+   "Any time by which this will be sorted"
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Based on a single inbound call with a partly unclear CSP turn and a vague RM reply, so the details and handling come mainly from what the RM noted down afterwards.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "945d250a64509ab4"
+ },
+ "wallet_settlement_settlement_otp_not_received": {
+  "id": "wallet_settlement_settlement_otp_not_received",
+  "status": "DRAFT",
+  "use_case": "wallet_settlement",
+  "use_case_label": "Wallet, settlement and limits",
+  "label": "Settlement OTP not received",
+  "calls": 1,
+  "instances": 1,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "wallet_settlement_settlement_otp_not_received_general"
+  ],
+  "title": "Settlement OTP not received",
+  "summary": "The CSP cannot raise a wallet settlement request because the settlement OTP does not arrive, so the money stays in the wallet.",
+  "csp_says": [
+   "Settlement karne ja raha hoon par OTP nahi aa raha",
+   "Settlement request daal nahi pa raha, OTP aata hi nahi",
+   "Wallet se paisa bank mein bhejna hai lekin OTP nahi aa raha, paisa atka hua hai",
+   "Settlement ka OTP baar baar try kiya, ek bhi nahi aaya"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "आपकी Retailer ID या CSP ID क्या है?",
+    "ask_en": "What is your Retailer ID or CSP ID?"
+   },
+   {
+    "key": "amount",
+    "label": "Amount (₹)",
+    "required": true,
+    "ask_hi": "आप कितने रुपये का settlement करना चाह रहे थे?",
+    "ask_en": "How much money were you trying to settle?"
+   },
+   {
+    "key": "request_time",
+    "label": "Request time",
+    "required": true,
+    "ask_hi": "आपने settlement की कोशिश कब की थी?",
+    "ask_en": "When did you try to do the settlement?"
+   },
+   {
+    "key": "amount_in_wallet",
+    "label": "Amount still showing in wallet?",
+    "required": false,
+    "ask_hi": "क्या वह amount अभी भी आपके wallet में दिख रहा है?",
+    "ask_en": "Is that amount still showing in your wallet?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team to check why the settlement OTP is not arriving, gives the CSP the ticket number and says the team will update them.",
+  "agent_does": [],
+  "handover": [
+   "The CSP says money left the wallet but did not reach the bank account",
+   "The CSP suspects someone else received the OTP or the registered mobile number was changed without their consent",
+   "The CSP says an urgent payout depends on this money and is upset"
+  ],
+  "never_say": [
+   "That the settlement team is off today or that it is a holiday",
+   "That the OTP or the settlement will come within a certain time",
+   "Any request to read out the OTP, or the full bank account number",
+   "That the money is definitely safe or will surely be credited"
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Only one real inbound call supports this case. The RM collected more details than this card asks for, such as the registered mobile number and bank account details. The RM's holiday check was an internal step, not guidance for the CSP.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "c5f52005b093d7f9"
+ },
+ "credit_facility_credit_limit_enquiry": {
+  "id": "credit_facility_credit_limit_enquiry",
+  "status": "DRAFT",
+  "use_case": "credit_facility",
+  "use_case_label": "Credit facility",
+  "label": "Credit limit enquiry",
+  "calls": 1,
+  "instances": 1,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "credit_facility_credit_limit_enquiry_not_eligible_due_to_inactive_id"
+  ],
+  "title": "Credit limit enquiry",
+  "summary": "The CSP asks how much credit or credit limit Eko can give them, and the agent collects the basics and hands the decision to the RM.",
+  "csp_says": [
+   "क्रेडिट कितना मिल जाएगा मुझे?",
+   "सर, मेरी ID पर credit limit कितनी दे सकते हो?",
+   "Wallet में उधार/credit मिल सकता है क्या?",
+   "Credit facility चालू करवानी है, कितना मिलेगा?"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "आपकी Eko की Retailer ID या user code क्या है?",
+    "ask_en": "What is your Eko retailer ID or user code?"
+   },
+   {
+    "key": "id_running",
+    "label": "Is the ID currently transacting?",
+    "required": true,
+    "ask_hi": "क्या आपकी ID अभी चल रही है, मतलब उस पर transaction हो रहे हैं?",
+    "ask_en": "Is your ID working right now, meaning are transactions going through on it?"
+   },
+   {
+    "key": "amount",
+    "label": "Amount (₹)",
+    "required": false,
+    "ask_hi": "आपको लगभग कितने रुपये का credit चाहिए?",
+    "ask_en": "Roughly how much credit do you need, in rupees?"
+   }
+  ],
+  "end_step": "escalate",
+  "end_note": "The agent tells the CSP that credit limits are decided by their RM and hands the request over to the RM with the ID, its status and the amount asked.",
+  "agent_does": [
+   "Credit is not given while the CSP's ID is not active or running, so the ID must be working first."
+  ],
+  "handover": [
+   "The CSP insists on a credit amount or limit decision on the call",
+   "The CSP says their ID has stopped and asks why it was deactivated",
+   "The CSP says another person or RM promised them credit"
+  ],
+  "never_say": [
+   "Any credit amount, limit or eligibility figure",
+   "That credit is approved or will definitely be given",
+   "A time by which credit or ID reactivation will happen",
+   "That the ID is inactive because of the CSP's fault"
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Based on only one short inbound call, where the RM only said no credit is possible while the ID is not running. There are no eligibility criteria or amounts in the evidence.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "ca6caf1023cd060d"
+ },
+ "loan_application_help": {
+  "id": "loan_application_help",
+  "status": "DRAFT",
+  "use_case": "rm_support",
+  "use_case_label": "General RM support and coordination",
+  "label": "Loan lead creation and application help",
+  "calls": 3,
+  "instances": 3,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "rm_support_loan_lead_status_lead_creation_failing",
+   "rm_support_loan_lead_status_loan_application_process_enquiry"
+  ],
+  "title": "Loan lead creation and application help",
+  "summary": "A CSP cannot create a loan lead in the app (e.g. professional loan) or wants guidance on applying for a loan such as Mudra, and the RM team must check and call back.",
+  "csp_says": [
+   "Mere yahan loan lead create nahi ho pa raha hai.",
+   "Mudra loan karwana hai, kya karna hai bata dijiye.",
+   "Ek CSP ko Mudra loan ke liye guide karna hai, link kaam nahi kar raha.",
+   "Professional loan ki lead banane par error aa raha hai."
+  ],
+  "details": [
+   {
+    "key": "product",
+    "label": "Product",
+    "required": true,
+    "ask_hi": "आप कौन सा loan करवाना चाहते हैं, जैसे Mudra loan या professional loan?",
+    "ask_en": "Which loan is this for, for example Mudra loan or professional loan?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": true,
+    "ask_hi": "आपको application की जानकारी चाहिए, या lead बनाते समय कोई problem आ रही है?",
+    "ask_en": "Do you need guidance on how to apply, or is there a problem while creating the lead?"
+   },
+   {
+    "key": "error_message",
+    "label": "Error message",
+    "required": false,
+    "ask_hi": "Lead बनाते समय screen पर क्या error आ रहा है?",
+    "ask_en": "What error shows on the screen when you try to create the lead?"
+   },
+   {
+    "key": "txn_date",
+    "label": "Date",
+    "required": false,
+    "ask_hi": "आपने आखिरी बार lead बनाने की कोशिश किस दिन की थी?",
+    "ask_en": "On which day did you last try to create the lead?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team with the loan type and the problem, and tells the CSP that the team will check it and call back.",
+  "agent_does": [
+   "If the CSP has a screenshot of the error, ask them to share it on WhatsApp with the RM team, as real RMs asked for the error."
+  ],
+  "handover": [
+   "The CSP or a customer says they were promised a loan or charged money for one (possible mis-selling or fraud).",
+   "The CSP wants the agent to stay on a call with their customer and guide them live."
+  ],
+  "never_say": [
+   "Any callback time, such as 'we will call at 3 pm'.",
+   "Any loan amount, eligibility, interest rate or Mudra category (Shishu/Kishor/Tarun) for the CSP's customer.",
+   "That the loan will be approved or that the lead problem is fixed.",
+   "Any login ID or password, even if the CSP reads it out."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Thin evidence: 3 inbound calls, all CSP-opened, with fragmentary transcripts. Two calls were Mudra loan guidance requests that the RM did not answer on the call, and one was a professional loan lead failing with an error. In every call the RM only said they would check and call back, with no fix shown.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "b3ee36d3311a5922"
+ },
+ "csp_certificate_and_company_documents": {
+  "id": "csp_certificate_and_company_documents",
+  "status": "DRAFT",
+  "use_case": "rm_support",
+  "use_case_label": "General RM support and coordination",
+  "label": "CSP certificate, ID card and company documents",
+  "calls": 4,
+  "instances": 4,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "outbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "rm_support_redirected_to_distributor_for_documents_general",
+   "onboarding_compliance_company_documents_for_bank_branch_general",
+   "onboarding_compliance_csp_certificate_and_id_card_delivery_general"
+  ],
+  "title": "CSP certificate, ID card and company documents",
+  "summary": "The CSP needs the Eko-issued CSP certificate, ID card, appointment letter or another company document, for display at the shop or because a bank branch asked for it, and has not received it or does not know how to get it.",
+  "csp_says": [
+   "Sir, CSP ka certificate aur ID card abhi tak nahi aaya, WhatsApp pe download ka koi message nahi aaya.",
+   "Branch manager ne current account ke liye company ka certificate maanga hai, wo kaise milega?",
+   "Mujhe shop pe lagane ke liye CSP certificate chahiye.",
+   "Ek document pe sign aur mohar maang rahe hain, wo kaun dega?"
+  ],
+  "details": [
+   {
+    "key": "document",
+    "label": "Document",
+    "required": true,
+    "ask_hi": "आपको कौन सा document चाहिए: CSP certificate, ID card, appointment letter, या कोई और?",
+    "ask_en": "Which document do you need: CSP certificate, ID card, appointment letter, or something else?"
+   },
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "आपका CSP ID क्या है?",
+    "ask_en": "What is your CSP ID?"
+   },
+   {
+    "key": "link_received",
+    "label": "Verification / notification link received and submitted?",
+    "required": true,
+    "ask_hi": "क्या आपको WhatsApp पर verification link मिला था, और क्या आपने उसे photo के साथ submit किया?",
+    "ask_en": "Did you get the verification link on WhatsApp, and did you submit it with your photo?"
+   },
+   {
+    "key": "whatsapp_number",
+    "label": "Contact / WhatsApp number",
+    "required": false,
+    "ask_hi": "Link किस WhatsApp नंबर पर भेजें, क्या वही नंबर जिससे आप बात कर रहे हैं?",
+    "ask_en": "Which WhatsApp number should the link go to? Is it the number you are calling from?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team to check the CSP's certificate status and reshare the verification or notification link, and tells the CSP the team will follow up.",
+  "agent_does": [
+   "Every CSP gets a verification link on WhatsApp. Open it, check that the name spelling, email ID and mobile number are correct, upload a photo and submit.",
+   "After the verification link is submitted, the certificate, ID card and appointment letter come through a notification link, and the certificate also comes on the registered email.",
+   "Download the certificate from the link or email, print it and display it at the CSP shop. The same documents can be shown to the bank branch.",
+   "If a document needs a sign and stamp, the CSP should contact their distributor about it and then update the RM."
+  ],
+  "handover": [
+   "A bank branch manager or bank official is on the call or asks for a letter or format that is not in the notification link.",
+   "The CSP needs Eko itself to sign, stamp or issue a special letter on company letterhead.",
+   "The CSP says the distributor refuses or is asking for money to sign or stamp the document."
+  ],
+  "never_say": [
+   "Any time or day by which the certificate, ID card or link will arrive.",
+   "That the link has definitely been sent or that the documents will surely arrive, unless the app shows it.",
+   "That Eko or the agent will sign or stamp the CSP's document.",
+   "Any guess about why the bank branch needs the document or what the bank will accept."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। मैं आपके CSP certificate और ID card के बारे में call कर रही हूँ, क्या आपको WhatsApp पर verification link मिला है?"
+  },
+  "data_note": "Thin evidence from 4 calls with three different needs (certificate via link, a document for a bank branch, sign/stamp sent to the distributor). No RM stated times. The sign/stamp call was unclear and partly marked not good.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "49de6b4f0adb7523"
+ },
+ "service_access_login_block_warning_for_missed_biometric_login": {
+  "id": "service_access_login_block_warning_for_missed_biometric_login",
+  "status": "DRAFT",
+  "use_case": "service_access",
+  "use_case_label": "ID, login and service access",
+  "label": "Login block warning for missed biometric login",
+  "calls": 1,
+  "instances": 1,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "service_access_login_block_warning_for_missed_biometric_login_csp_away_from_device"
+  ],
+  "title": "Login block warning – CSP away from device for biometric login",
+  "summary": "The CSP has been warned that their login will be blocked for missing the periodic fingerprint login, but they are away from their device and cannot do it before the deadline.",
+  "csp_says": [
+   "Mujhe phone aaya ki fingerprint login nahi kiya toh ID band ho jayegi, par main bahar hoon, kya hoga?",
+   "Hum ghar se bahut door hain, operation ke liye aaye hain, biometric login kaise karein?",
+   "Screen pe message aa raha hai login karo warna block ho jayega, abhi device paas nahi hai.",
+   "Login band hone wala hai, koi extension mil sakta hai kya?"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "कृपया अपना Retailer ID या registered mobile number बताइए।",
+    "ask_en": "Please tell me your Retailer ID or registered mobile number."
+   },
+   {
+    "key": "login_deadline",
+    "label": "Date by which login must be done (as told to CSP)",
+    "required": true,
+    "ask_hi": "आपको किस तारीख तक fingerprint login करने को कहा गया है?",
+    "ask_en": "By which date were you told to do the fingerprint login?"
+   },
+   {
+    "key": "return_date",
+    "label": "When the CSP expects to be back at the device",
+    "required": true,
+    "ask_hi": "आप अपने device पर वापस कब तक पहुँच पाएँगे?",
+    "ask_en": "When do you expect to be back at your device?"
+   },
+   {
+    "key": "other_operator",
+    "label": "Any other authorised operator on the ID",
+    "required": false,
+    "ask_hi": "क्या आपकी ID पर कोई और authorised operator है जो login कर सके?",
+    "ask_en": "Is there any other authorised operator on your ID who could log in?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team to check whether the login block can be extended or another option exists while the CSP is away, and tells the CSP the RM team will call back.",
+  "agent_does": [
+   "Explain that the fingerprint (biometric) login has to be done once a week.",
+   "Explain that the login reminder message keeps showing on the screen until the fingerprint login is done.",
+   "Explain that the fingerprint login is asked of the CSP because the ID and all its work run in the CSP's name."
+  ],
+  "handover": [
+   "The CSP's login is already blocked and they need it reopened urgently.",
+   "The CSP says someone else has been using their ID or device in their absence.",
+   "The CSP is distressed about a medical or family emergency and wants to speak to their RM."
+  ],
+  "never_say": [
+   "That the deadline is extended or the login will not be blocked.",
+   "That someone else can do the fingerprint login on the CSP's behalf.",
+   "A time by which the RM team will call back or decide.",
+   "That the login only takes a few minutes, so the CSP should just come back and do it."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Based on a single inbound call where the RM explained the weekly login rule but did not resolve the CSP's situation and promised to check and call back, so the evidence is thin.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "c3a6baeacdba13e2"
+ },
+ "biometric_scanner_issue": {
+  "id": "biometric_scanner_issue",
+  "status": "DRAFT",
+  "use_case": "device_terminal",
+  "use_case_label": "Devices and terminals",
+  "label": "Biometric scanner not working",
+  "calls": 4,
+  "instances": 4,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "mixed",
+  "leaves": [],
+  "proposed_leaves": [
+   "device_terminal_biometric_scanner_issue_fingerprint_not_captured",
+   "device_terminal_biometric_scanner_issue_blacklisted_device_error"
+  ],
+  "title": "Biometric scanner not working",
+  "summary": "The CSP's fingerprint scanner does not capture the fingerprint or shows a 'blacklisted device' error, so AePS transactions or login cannot be done.",
+  "csp_says": [
+   "फिंगर नहीं उठा रहा है, मशीन की लाइट तो जल रही है पर capture नहीं हो रहा",
+   "डिवाइस blacklisted बता रहा है, अभी थोड़ी देर पहले तो चल रहा था",
+   "AePS में finger लगाते हैं तो error आ जाता है, scanner काम नहीं कर रहा",
+   "biometric device खोलते ही blacklisted device का message आ रहा है, ठीक करवा दीजिए"
+  ],
+  "details": [
+   {
+    "key": "error_message",
+    "label": "Error message",
+    "required": true,
+    "ask_hi": "स्क्रीन पर कौन सा error message आ रहा है?",
+    "ask_en": "What error message is showing on the screen?"
+   },
+   {
+    "key": "device_or_screen",
+    "label": "Device / screen",
+    "required": true,
+    "ask_hi": "आपका biometric scanner किस company का और कौन सा model है?",
+    "ask_en": "Which company and model is your biometric scanner?"
+   },
+   {
+    "key": "device_serial",
+    "label": "Device serial number",
+    "required": false,
+    "ask_hi": "Scanner के पीछे लिखा हुआ serial number बता दीजिए।",
+    "ask_en": "Please tell me the serial number written on the back of the scanner."
+   },
+   {
+    "key": "product",
+    "label": "Product",
+    "required": false,
+    "ask_hi": "यह दिक्कत किस service में आ रही है, जैसे AePS या login में?",
+    "ask_en": "In which service is this problem coming, for example AePS or login?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team with the error, scanner model and serial number, and tells the CSP the team will check the device and get back to them.",
+  "agent_does": [
+   "Ask the CSP to shut down and fully restart the system, then try the fingerprint again.",
+   "Ask the CSP to unplug the scanner, connect it again properly and place the finger correctly before retrying.",
+   "For a 'blacklisted device' error, the CSP can also contact the scanner maker's support (for example Morpho) with the device serial number to get the device fixed."
+  ],
+  "handover": [
+   "The CSP offers to share their login ID and password so someone can log in for them.",
+   "The CSP says the scanner was sold or supplied by Eko and wants a replacement or refund.",
+   "All AePS work at the shop is stopped and the CSP is losing customers and is upset."
+  ],
+  "never_say": [
+   "Never ask for or accept the CSP's login password to log in on their behalf.",
+   "Never say the blacklisted device will be updated or working again after a certain number of hours.",
+   "Never say the scanner is faulty or the CSP used it wrongly.",
+   "Never promise that the device maker's support will fix it."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है; आपके biometric scanner की दिक्कत के बारे में call किया है — क्या अभी आपका scanner fingerprint ले पा रहा है?"
+  },
+  "data_note": "Only 4 calls: two on fingerprint not capturing and two on a 'blacklisted device' error; RMs differed between guiding the CSP to the device maker's support and raising a ticket, and one call had a password shared over the phone.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "05aed711da1effdf"
+ },
+ "onboarding_compliance_id_transfer_to_another_person": {
+  "id": "onboarding_compliance_id_transfer_to_another_person",
+  "status": "DRAFT",
+  "use_case": "onboarding_compliance",
+  "use_case_label": "Onboarding and compliance documents",
+  "label": "ID transfer to another person",
+  "calls": 1,
+  "instances": 1,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "outbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "onboarding_compliance_id_transfer_to_another_person_general"
+  ],
+  "title": "Transfer an existing ID to another person",
+  "summary": "The CSP wants an existing Eko ID or user code that is registered to someone else moved to their own name, and must send the required documents through the link Eko shared so the RM team can review the transfer.",
+  "csp_says": [
+   "Yeh ID pehle mere papa/bhai ke naam pe thi, ab mere naam pe transfer karwani hai",
+   "Purani ID kisi aur ke naam se chal rahi hai, use mere naam pe karwa do",
+   "ID transfer ka application diya tha, documents kahan bhejne hain?",
+   "Jiske naam pe ID hai unse baat nahi ho pa rahi, transfer kaise hoga?"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "जो ID या user code transfer करवाना है, वो बता दीजिए।",
+    "ask_en": "Please tell me the ID or user code you want transferred."
+   },
+   {
+    "key": "current_holder_relation",
+    "label": "Current ID holder and relation to CSP",
+    "required": true,
+    "ask_hi": "यह ID अभी जिनके नाम पर है, वो आपके क्या लगते हैं?",
+    "ask_en": "How are you related to the person this ID is currently registered to?"
+   },
+   {
+    "key": "transfer_reason",
+    "label": "Reason for transfer",
+    "required": true,
+    "ask_hi": "ID transfer क्यों करवानी है, थोड़ा बता दीजिए।",
+    "ask_en": "Please tell me briefly why you want the ID transferred."
+   },
+   {
+    "key": "document_link_received",
+    "label": "Document upload link received?",
+    "required": true,
+    "ask_hi": "क्या आपको documents upload करने का link मिल गया है?",
+    "ask_en": "Have you received the link to upload your documents?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team to review the ID transfer and send the upload link if it has not been received, and tells the CSP that the team will check the documents and get back to them.",
+  "agent_does": [
+   "Ask the CSP to upload their own KYC documents through the link Eko sent.",
+   "Tell the CSP that consent or an NOC from the current ID holder is needed for the transfer."
+  ],
+  "handover": [
+   "The current ID holder cannot be reached or does not give consent.",
+   "The current ID holder is deceased, or there is a family or ownership dispute over the ID.",
+   "Someone says the ID is being taken over without the holder's knowledge."
+  ],
+  "never_say": [
+   "That the transfer is approved or will surely happen.",
+   "That the transfer can be done without the current holder's consent.",
+   "Any time by which the transfer will be completed.",
+   "The full Aadhaar or account number of the current ID holder."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। आपने ID transfer के लिए request की थी, उसी के documents के बारे में call किया है। क्या आपको documents upload करने का link मिल गया है?"
+  },
+  "data_note": "Based on a single outbound call with no transcript turns, so the list of required documents and the handling when the holder cannot be reached are not well established.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "3ec6a8e3b36feb92"
+ },
+ "blocked_for_missed_slab": {
+  "id": "blocked_for_missed_slab",
+  "status": "DRAFT",
+  "use_case": "service_access",
+  "use_case_label": "ID, login and service access",
+  "label": "ID blocked for missed scheme enrolments",
+  "calls": 4,
+  "instances": 4,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "outbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "service_access_blocked_for_missed_scheme_enrolments_reactivation_request",
+   "service_access_blocked_for_missed_scheme_enrolments_enrolments_required_before_activation"
+  ],
+  "title": "ID or service blocked for missed scheme enrolments",
+  "summary": "The CSP's ID or a service is blocked because of low PMJJBY/PMSBY/APY enrolments. It can be reactivated only after the CSP completes enrolments and shares proof, which the RM team then sends with the reactivation request.",
+  "csp_says": [
+   "मेरा ID block हो गया है, login नहीं हो रहा, चालू करवा दीजिए",
+   "बिना बताए service बंद कर दी, अब क्या करूं, चालू कराना है",
+   "PMJJBY वाला target की वजह से ID बंद है, मैं आगे से करूंगा, अभी खुलवा दीजिए",
+   "Screenshot भेज दिया था, फिर भी ID चालू नहीं हुई"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "आपकी CSP ID या registered mobile number बता दीजिए?",
+    "ask_en": "Please tell me your CSP ID or registered mobile number."
+   },
+   {
+    "key": "product",
+    "label": "Product",
+    "required": true,
+    "ask_hi": "कौन सी service या ID बंद है जिसे चालू कराना है?",
+    "ask_en": "Which service or ID is blocked that you want activated?"
+   },
+   {
+    "key": "document",
+    "label": "Document",
+    "required": true,
+    "ask_hi": "क्या आपने PMJJBY, PMSBY या APY enrolment करके आज की date वाला screenshot भेज दिया है?",
+    "ask_en": "Have you done PMJJBY, PMSBY or APY enrolments and sent a screenshot with today's date?"
+   },
+   {
+    "key": "commit_by",
+    "label": "By when",
+    "required": false,
+    "ask_hi": "आप enrolment करके screenshot कब तक भेज देंगे?",
+    "ask_en": "By when will you complete the enrolments and send the screenshot?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team to check the enrolment proof and send the reactivation request, and tells the CSP the team will update them.",
+  "agent_does": [
+   "Explain that the service is reactivated only after PMJJBY/PMSBY/APY enrolments are done and proof is shared.",
+   "Explain that the RM team sends the activation request by email with the CSP's screenshot attached.",
+   "Ask that the screenshot or report be dated today, because an older one is not accepted.",
+   "Encourage the CSP to complete a few enrolments today and share the proof."
+  ],
+  "handover": [
+   "CSP says the ID was blocked without any warning, or says they already met the target and the block is wrong.",
+   "CSP asks for reactivation without doing any enrolments (an exception request).",
+   "CSP says enrolments are not possible in their area and wants the target changed.",
+   "CSP has already sent today-dated proof but the ID is still blocked."
+  ],
+  "never_say": [
+   "Any target number or achieved count, such as 'you need 5 PMJJBY'.",
+   "Any promise that the ID will open today or by a certain time.",
+   "'Nobody can help you' or 'it is not in my hands'.",
+   "That the CSP is at fault for not picking up calls or for not working."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। आपकी ID पर scheme enrolments कम होने की वजह से service बंद है, उसे दोबारा चालू कराने के लिए call किया है। क्या आपने हाल में PMJJBY, PMSBY या APY enrolment किए हैं?"
+  },
+  "data_note": "This card is based on 4 calls: 3 outbound and 1 inbound. All 4 agree that proof of enrolment is needed before the RM requests activation. Only one call insisted on a today-dated screenshot, and the RMs gave inconsistent targets and timing.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "6bf153de353793bb"
+ },
+ "rm_support_follow_group_for_updates": {
+  "id": "rm_support_follow_group_for_updates",
+  "status": "DRAFT",
+  "use_case": "rm_support",
+  "use_case_label": "General RM support and coordination",
+  "label": "Follow group for updates",
+  "calls": 2,
+  "instances": 2,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "rm_support_follow_group_for_updates_general"
+  ],
+  "title": "Missed update or link in the Eko WhatsApp group",
+  "summary": "The CSP cannot find a link, circular or update that Eko shared in the WhatsApp group, or is reminded to stay active in the group because all updates are posted there.",
+  "csp_says": [
+   "Sir, aapne link bheja tha kya? Mujhe dikh nahi raha.",
+   "Group mein kuch update aaya hai kya? Mere paas nahi aaya.",
+   "Woh naya circular kahan hai? Mujhe mila hi nahi.",
+   "Mujhe toh koi message nahi aaya, sabko bheja hai kya?"
+  ],
+  "details": [
+   {
+    "key": "issue_detail",
+    "label": "Which link or update the CSP needs",
+    "required": true,
+    "ask_hi": "आपको कौन सा link या update चाहिए, वह किस बारे में था?",
+    "ask_en": "Which link or update do you need, and what was it about?"
+   },
+   {
+    "key": "in_group",
+    "label": "CSP is in the Eko group?",
+    "required": true,
+    "ask_hi": "क्या आप Eko के WhatsApp group में जुड़े हुए हैं?",
+    "ask_en": "Are you a member of the Eko WhatsApp group?"
+   },
+   {
+    "key": "whatsapp_number",
+    "label": "Contact / WhatsApp number",
+    "required": true,
+    "ask_hi": "आप किस WhatsApp number पर link या group की जानकारी चाहते हैं?",
+    "ask_en": "On which WhatsApp number would you like the link or group details?"
+   },
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": false,
+    "ask_hi": "अपना Eko Retailer ID बता दीजिए।",
+    "ask_en": "Please tell me your Eko Retailer ID."
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "If the CSP still cannot find the update in the group, the agent raises a ticket for the RM team to resend the link or add the CSP to the group on the given number, and tells the CSP the team will share it there.",
+  "agent_does": [
+   "Tell the CSP that updates, links and circulars are posted in the Eko WhatsApp group for all CSPs.",
+   "Ask the CSP to check the group for the link first, and give them a moment to look while on the call.",
+   "Encourage the CSP to stay active in the group and check it regularly for updates."
+  ],
+  "handover": [
+   "The CSP says they were removed from the group or blocked without reason and is upset about it.",
+   "The CSP reports a suspicious link or message in the group claiming to be from Eko."
+  ],
+  "never_say": [
+   "Never blame the CSP for not checking the group (e.g. 'it is your fault if you don't see the group').",
+   "Never say the team cannot tell each CSP one by one.",
+   "Never invent what the link or circular contains or when it was posted.",
+   "Never promise when the link will be resent or when the CSP will be added to the group."
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI सहायक बोल रही हूँ, यह call record हो रही है। Eko के सारे updates और links WhatsApp group में डाले जाते हैं, इसलिए हम यह पक्का करना चाहते हैं कि आप उनसे जुड़े रहें। क्या आप Eko के WhatsApp group में जुड़े हुए हैं?"
+  },
+  "data_note": "Thin evidence: only 2 inbound calls. In one the RM was impolite and the turns are fragmentary. In the other, only group membership was confirmed. Resend or add-to-group steps come from the RM's suggested next action, not from what was actually done.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "21ab1fe75efd5e7b"
+ },
+ "rm_support_csp_complaint_about_rm_treatment": {
+  "id": "rm_support_csp_complaint_about_rm_treatment",
+  "status": "DRAFT",
+  "use_case": "rm_support",
+  "use_case_label": "General RM support and coordination",
+  "label": "CSP complaint about RM treatment",
+  "calls": 1,
+  "instances": 1,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "rm_support_csp_complaint_about_rm_treatment_threat_to_surrender_centre"
+  ],
+  "title": "CSP complaint about RM behaviour",
+  "summary": "A CSP complains that their Eko RM is harassing or mistreating them and may threaten to stop work or surrender the centre; the agent takes the CSP ID and a short description, then hands over to a senior person at once.",
+  "csp_says": [
+   "आपका RM हमको बहुत परेशान कर रहा है, ऐसे किसी को परेशान नहीं किया जाता।",
+   "RM का व्यवहार ठीक नहीं है, मैं शिकायत करना चाहता हूं।",
+   "ऐसा ही चला तो सेंटर सरेंडर कर देंगे, काम नहीं करेंगे।",
+   "हम यहां सोशल सर्विस भी करते हैं, पेंशन वालों का काम करते हैं, फिर भी हमें तंग किया जा रहा है।"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "आपकी शिकायत सही व्यक्ति तक पहुंचाने के लिए, क्या आप अपनी Retailer ID या CSP ID बता सकते हैं?",
+    "ask_en": "So I can pass your complaint to the right person, can you tell me your Retailer or CSP ID?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": false,
+    "ask_hi": "RM के साथ क्या हुआ, क्या आप संक्षेप में बता सकते हैं?",
+    "ask_en": "Can you briefly tell me what happened with the RM?"
+   }
+  ],
+  "end_step": "escalate",
+  "end_note": "The agent thanks the CSP, says it is sorry they had this experience, and says their complaint is being passed to a senior person at Eko who will speak to them. It then hands over.",
+  "agent_does": [],
+  "handover": [
+   "The CSP says they will surrender or close the centre or stop working.",
+   "The CSP says they will go to the police, the bank or higher authorities, or threatens to get things shut down.",
+   "The CSP wants to bring another person onto the line or asks for a manager.",
+   "The complaint mentions money being demanded, abuse, or a threat by the RM."
+  ],
+  "never_say": [
+   "Never say the CSP made a mistake or question whether the CSP understands things or is educated.",
+   "Never promise that the ID or centre 'will be started' or that the issue will be fixed.",
+   "Never defend the RM, take the RM's side, or say the complaint cannot be raised.",
+   "Never ask the CSP to send screenshots or do extra work before the complaint is taken."
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "This card rests on a single inbound call in which the RM handled the complaint poorly: the RM blamed the CSP and made a vague promise. That call gives no good-practice guidance to copy, only patterns to avoid.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "31a9a53f67a7e698"
+ },
+ "csp_profile_update": {
+  "id": "csp_profile_update",
+  "status": "DRAFT",
+  "use_case": "onboarding_compliance",
+  "use_case_label": "Onboarding and compliance documents",
+  "label": "CSP profile, contact or location update",
+  "calls": 2,
+  "instances": 2,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "mixed",
+  "leaves": [],
+  "proposed_leaves": [
+   "onboarding_compliance_csp_profile_and_contact_details_update_general",
+   "onboarding_compliance_csp_profile_and_contact_details_update_location_updated_from_backend"
+  ],
+  "title": "CSP profile, contact or location update",
+  "summary": "The CSP wants a detail on their Eko profile corrected or updated (name, contact number, operator number or shop location), or wants confirmation that an update made from the backend is now showing correctly.",
+  "csp_says": [
+   "मेरा नाम गलत लिखा है, उसमें नाम ठीक करवा दो",
+   "मेरा नंबर ब्लॉक है क्या? किसी और के मेसेज मेरे फोन पे आ रहे हैं",
+   "सेंटर तो मेरे husband चलाते हैं, उनका नंबर डाल दो",
+   "location अपडेट हुआ कि नहीं, चेक करके बताइए"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "कृपया अपना Eko CSP ID या registered mobile number बताइए।",
+    "ask_en": "Please tell me your Eko CSP ID or registered mobile number."
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": true,
+    "ask_hi": "Profile में कौन सी जानकारी बदलनी या ठीक करनी है: नाम, mobile number या location?",
+    "ask_en": "Which detail in the profile needs to be changed or corrected: name, mobile number or location?"
+   },
+   {
+    "key": "action_requested",
+    "label": "Correct value to update",
+    "required": true,
+    "ask_hi": "सही जानकारी क्या होनी चाहिए? जैसे सही नाम की spelling, नया number या सही गाँव/शहर और district।",
+    "ask_en": "What should the correct detail be? For example the correct name spelling, the new number, or the correct village/town and district."
+   },
+   {
+    "key": "whatsapp_number",
+    "label": "Contact / WhatsApp number",
+    "required": false,
+    "ask_hi": "अगर center पर कोई और काम संभालता है, तो उनका contact number क्या है?",
+    "ask_en": "If someone else runs the centre day to day, what is their contact number?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a profile update ticket for the RM team with the CSP ID and the correct details, gives the ticket number, and says the RM team will check and confirm the update.",
+  "agent_does": [
+   "If the CSP says someone else (for example a family member) runs the centre, take that person's contact number as well so the RM team has the right number on record.",
+   "If a location update was already made from the backend, note what the CSP sees in the app and add it to the ticket so the RM team can verify it is reflecting."
+  ],
+  "handover": [
+   "The CSP says their number or ID is blocked and they cannot transact",
+   "The CSP says someone else is using their ID or number without permission",
+   "The CSP wants the ID itself moved to another person (ownership change)"
+  ],
+  "never_say": [
+   "Never say the update is done or reflecting unless the app shows it",
+   "Never tell the CSP their number or ID is blocked or not blocked without checking",
+   "Never give a time by which the update will be done",
+   "Never say the wrong name or location was the CSP's or the bank's mistake"
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko की AI assistant बोल रही हूँ, यह call record हो रही है। आपकी profile की location में update किया गया है, क्या आपके app में अब सही location दिख रही है?"
+  },
+  "data_note": "Based on only 2 calls, one inbound (name and operator number) and one outbound (backend location update); neither shows a clear resolution or confirmed outcome, so the evidence is thin.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "c2aeb0ebd27cc658"
+ },
+ "bank_portal_details_form": {
+  "id": "bank_portal_details_form",
+  "status": "DRAFT",
+  "use_case": "onboarding_compliance",
+  "use_case_label": "Onboarding and compliance documents",
+  "label": "Bank portal details update form help",
+  "calls": 3,
+  "instances": 6,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "mixed",
+  "leaves": [],
+  "proposed_leaves": [
+   "onboarding_compliance_bank_portal_details_update_form_guided_form_filling",
+   "onboarding_compliance_bank_portal_details_update_form_location_coordinates_mismatch",
+   "onboarding_compliance_bank_portal_details_update_form_submission_failing_from_connectivity_or_missing_fields"
+  ],
+  "title": "Help with the bank portal details update form",
+  "summary": "The CSP needs help filling or submitting the bank portal details update form, such as the PAN update, additional details, location coordinates or a submission that fails.",
+  "csp_says": [
+   "पोर्टल पे form भरना है, समझ नहीं आ रहा क्या भरना है और क्या करना है",
+   "PAN update वाला काम नहीं हो पा रहा, कैसे करना है बताइए",
+   "form submit नहीं हो रहा, बार-बार अटक रहा है",
+   "latitude longitude वाला location match नहीं हो रहा"
+  ],
+  "details": [
+   {
+    "key": "retailer_id",
+    "label": "Retailer / CSP ID",
+    "required": true,
+    "ask_hi": "आपकी Retailer ID या CSP ID क्या है?",
+    "ask_en": "What is your Retailer ID or CSP ID?"
+   },
+   {
+    "key": "issue_detail",
+    "label": "Details",
+    "required": true,
+    "ask_hi": "form के किस हिस्से में दिक्कत है: login, PAN update, location, या submit करने में?",
+    "ask_en": "Which part of the form is the problem: login, PAN update, location, or submitting?"
+   },
+   {
+    "key": "device_or_screen",
+    "label": "Device / screen",
+    "required": false,
+    "ask_hi": "आप किस screen या field पर अटके हुए हैं?",
+    "ask_en": "On which screen or field are you stuck?"
+   },
+   {
+    "key": "whatsapp_number",
+    "label": "Contact / WhatsApp number",
+    "required": false,
+    "ask_hi": "RM team आपको किस WhatsApp number पर guide भेजे?",
+    "ask_en": "On which WhatsApp number should the RM team send you a guide?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket so the RM team can guide the CSP through the form, and tells the CSP that the RM team will contact them.",
+  "agent_does": [
+   "The PAN update is done by the CSP on their own portal, using the PAN update option.",
+   "Every field in the Additional Details section is mandatory, including CSP location type (rural/semi-urban/urban/metro) and village name.",
+   "The latitude and longitude in the form must match the GPS camera photo taken at the actual centre, not from home.",
+   "If the form will not submit because of weak internet, restart the system, make sure the net is working, then try again."
+  ],
+  "handover": [
+   "The CSP needs a portal login ID or password to start the form.",
+   "The CSP is asked to fill the form at a location other than their actual centre, or the location looks false."
+  ],
+  "never_say": [
+   "Any login ID or password for the portal",
+   "A callback time such as 'call me at 3 o'clock'",
+   "Any latitude, longitude or other value to type into the form",
+   "That the form is submitted or approved"
+  ],
+  "outbound": {
+   "applies": true,
+   "opening_hi": "नमस्ते, मैं Eko का AI assistant बोल रहा हूँ, यह call record हो रही है। मैं आपके bank portal के details update form के बारे में call कर रहा हूँ। क्या आपने यह form भर कर submit कर दिया है?"
+  },
+  "data_note": "The evidence comes from 3 calls (6 instances), some opened by the CSP and some by the RM. They all agree that RMs guided the CSP live, but the RMs also shared passwords and callback times, which the agent must not copy.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "c9993e884ceab2ae"
+ },
+ "account_opening_status_check": {
+  "id": "account_opening_status_check",
+  "status": "DRAFT",
+  "use_case": "account_enrolment_process",
+  "use_case_label": "Account opening and enrolment process",
+  "label": "Account opening status or verification query",
+  "calls": 3,
+  "instances": 3,
+  "low_data": true,
+  "not_for_agent": "",
+  "direction": "inbound",
+  "leaves": [],
+  "proposed_leaves": [
+   "account_enrolment_process_account_authorization_pending_general",
+   "account_enrolment_process_generated_account_status_check_no_reference_number",
+   "account_enrolment_process_extra_verification_during_account_opening_general"
+  ],
+  "title": "Account opening status or verification query",
+  "summary": "The CSP is stuck while opening a customer's account, for example extra verification asked, account shown as generated with nothing further, or a 'no authorization' message on a minor account, and wants the RM team to check the status and next step.",
+  "csp_says": [
+   "Account open karte waqt bahut saari cheezein verify karne ke liye maang raha hai, har customer pe nahi aata, samajh nahi aa raha",
+   "Bol raha hai account number generate ho chuka hai, par aage kuch nahi aa raha, ab kya karein?",
+   "Minor account khola tha, 'No authorization' likh raha hai, ek baar check kar dijiye",
+   "Reference number to mila hi nahi, account ka status kaise dekhein?"
+  ],
+  "details": [
+   {
+    "key": "error_message",
+    "label": "Message or fields shown on screen",
+    "required": true,
+    "ask_hi": "Account opening की screen पर ठीक-ठीक क्या message या क्या details माँगी जा रही हैं?",
+    "ask_en": "What exact message or details is the account opening screen showing or asking for?"
+   },
+   {
+    "key": "utr_or_ref",
+    "label": "Reference / application ID",
+    "required": false,
+    "ask_hi": "क्या इस account की कोई reference ID या application ID मिली है? मिली हो तो बता दीजिए।",
+    "ask_en": "Did you get a reference ID or application ID for this account? If yes, please tell me."
+   },
+   {
+    "key": "customer_mobile",
+    "label": "Customer's mobile number",
+    "required": true,
+    "ask_hi": "जिस customer का account खोल रहे थे, उनका mobile number बता दीजिए।",
+    "ask_en": "Please tell me the mobile number of the customer whose account you were opening."
+   },
+   {
+    "key": "txn_date",
+    "label": "Date of account opening attempt",
+    "required": true,
+    "ask_hi": "यह account किस तारीख को खोलने की कोशिश की थी?",
+    "ask_en": "On which date did you try to open this account?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "The agent raises a ticket for the RM team to check this account's status and what is being asked, and tells the CSP the team will call back with the next steps.",
+  "agent_does": [],
+  "handover": [
+   "The CSP says several customer accounts, such as multiple minor accounts, are stuck and customers are pressuring them",
+   "The customer's money or documents seem to have been taken without the account being opened"
+  ],
+  "never_say": [
+   "That the CSP must go to the bank to get the authorization or update",
+   "That the CSP should check with the reference number when they say they never got one",
+   "A guessed reason why extra verification is asked for this customer",
+   "Any time by which the account will be opened or the callback will come"
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "Based on 3 inbound calls that each show a different symptom (extra verification, account generated but stuck, minor account not authorized). In all of them the RM checked and promised to call back, and the RM's guesses (go to the bank, use the reference number) were unhelpful.",
+  "_model": "claude-opus-5-5",
+  "_generated": "2026-12-17",
+  "_input_hash": "84117154416c532f"
+ }
+}
