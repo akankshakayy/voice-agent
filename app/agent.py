@@ -16,7 +16,7 @@ from .seed import csp_by_phone
 import logging
 log = logging.getLogger("eko.agent")
 from .rules_engine import RulesEngine
-from .taxonomy import (CATEGORIES, HUMAN_REQUEST, ANGER, STT_CONFIDENCE_MIN, INTENT_CONFIDENCE_MIN,
+from .taxonomy import (CATEGORIES, HUMAN_REQUEST, ANGER, FRAUD, STT_CONFIDENCE_MIN, INTENT_CONFIDENCE_MIN,
                        MAX_MISUNDERSTOOD, MAX_TURNS, label)
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -230,10 +230,22 @@ def _control_turn(call, d, state, eng, heard, text, lang):
     if uc in cards.load() and (not card or uc != card["id"]):
         card = cards.get(uc)
         ctl = {"history": list(ctl.get("history") or []) + ([call["card_id"]] if call.get("card_id") else [])}
-    queued = [u for u in (d.get("other_use_cases") or []) if u in cards.load() and (not card or u != card["id"])]
+    # Another use case is queued only once the brain has named it on two turns (one mention was often a false topic
+    # switch: loops and duplicate tickets in round 1)
+    seen = dict(ctl.get("seen_other") or {})
+    for u in d.get("other_use_cases") or []:
+        if u in cards.load() and (not card or u != card["id"]):
+            seen[u] = seen.get(u, 0) + 1
+    ctl["seen_other"] = seen
+    queued = [u for u, n in seen.items() if n >= 2 and (not card or u != card["id"])]
     if queued:
         ctl["queued"] = list(dict.fromkeys((ctl.get("queued") or []) + queued))
     slots = dict(d.get("slots") or {})
+    # "not known" for a detail never asked is the brain filling a gap, not the CSP's answer: still to ask
+    asked = (ctl.get("asked") or {})
+    for k, v in list(slots.items()):
+        if control.placeholder(v) and not asked.get(k) and not str((call.get("slots") or {}).get(k) or "").strip():
+            slots.pop(k)
     if not card and uc == "off_tree" and d.get("action") != "escalate":
         # A topic in no card: noted in the CSP's words, a general ticket for the RM, queued for extraction
         slots.setdefault("issue_detail", text[:300])
@@ -244,17 +256,24 @@ def _control_turn(call, d, state, eng, heard, text, lang):
         return d
     ctl = control.note_asked(ctl, slots, card, None)
     step = control.plan(card, slots, ctl)
-    if d.get("action") == "escalate":                # a hand-over the brain saw (anger, fraud, ...) always wins
-        step = {"end": "escalate"}
+    if d.get("action") == "escalate" and (d.get("sentiment") == "angry" or _has(text, HUMAN_REQUEST + ANGER + FRAUD)
+                                          or (card or {}).get("end_step") == "escalate"):
+        step = {"end": "escalate"}                   # a hand-over with evidence (anger, a person asked, fraud) wins
     elif "end" in step:
         d["action"] = step["end"]
         if step.get("why"):
             d["escalation_reason"] = step["why"]
-    elif d.get("action") not in ("continue", "escalate"):
+    elif d.get("action") != "continue":
         d["action"] = "continue"                     # the brain wanted to end, but the card still needs a detail
     allowed = _allowed_numbers(call, state, heard)
+    d.setdefault("control", {})
+    if card:                                         # fix in code first: no second brain call for what code can fix
+        fixed, dropped = control.repair(d.get("reply", ""), step, card, slots, allowed, set(ctl.get("skipped") or []))
+        if dropped:
+            d["control"]["dropped"] = [f"{kind}: {sent[:80]}" for kind, sent in dropped]
+            d["reply"] = fixed or (i18n.t("noted_close", lang) if "end" in step else "")
     probs = control.problems(d.get("reply", ""), step, card, slots, allowed) if card or "ask" in step else []
-    d.setdefault("control", {})["problems"] = probs
+    d["control"]["problems"] = probs
     if probs and card:
         retry = {**state, "control_text": control.instructions(card, slots, ctl, step, lang) +
                  "\nYOUR PREVIOUS REPLY WAS REJECTED: " + "; ".join(probs) + ". Write the reply again."}
@@ -384,7 +403,7 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
 
     # What answered this turn, for the console: the call's brain, or "rules" when it fell back
     info = {"engine": d["engine"], "model": d.get("model"), "brain": call.get("engine"), "error": error,
-            "brain_ms": d.get("latency_ms"), "fallback": bool(error)}
+            "brain_ms": d.get("latency_ms"), "fallback": bool(error), "control": d.get("control")}
     if not d.get("understood", True):
         res = _misunderstood(call, ts, "Agent could not understand the issue", reply=d.get("reply"))
         res["turn"] = info

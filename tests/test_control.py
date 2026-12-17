@@ -61,3 +61,16 @@ def test_one_sentence_asking_two_details_counts_as_two_questions():
     two = "ठीक है जी। क्या यह login password है या transaction password, और screen पर कोई message दिख रहा है?"
     assert C.count_questions(two, c) == 2
     assert C.count_questions("ठीक है जी। Login के वक़्त screen पर क्या message आ रहा है?", c) == 1
+
+
+def test_repair_fixes_in_code_without_asking_the_brain_again():
+    slots = {"wallet_debited": "हाँ", "amount": "86000"}
+    step = C.plan(CARD, slots, {})
+    ok = C.allowed_numbers("86,000")
+    r, dropped = C.repair("ठीक है जी, 86 हज़ार नोट किया। 24 घंटे में आ जाएगा। request कब डाला था? UTR है?", step, CARD, slots, ok)
+    assert r == "ठीक है जी, 86 हज़ार नोट किया। request कब डाला था?" and len(dropped) == 2
+    end = {"end": "create_ticket"}
+    r, _ = C.repair("धन्यवाद जी, सब नोट कर लिया। और कुछ?", end, CARD, {**slots, "request_time": "5"}, ok)
+    assert r == "धन्यवाद जी, सब नोट कर लिया।"
+    r, _ = C.repair("कितने रुपये का था?", step, CARD, slots, ok)    # only a re-ask: nothing acceptable left
+    assert r == ""
