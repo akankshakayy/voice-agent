@@ -58,3 +58,37 @@ Switching is one setting once a server exists: `RECORDINGS_LLM_CHAIN=openai:<mod
 
 A real CPU timing can be taken with the `gpt-oss:20b` already in Ollama (same kind of model as option 3) without
 installing anything, but it would load the shared server for a few minutes: only with the user's OK.
+
+## CPU timing on this server (17 Dec 2026, measured)
+
+Ollama on the host (no network change), the models already installed, no GPU. Each model got the same 3 agent
+turns, built exactly as the live agent sends them (the card-driven prompt: ~18,000-character system prompt with
+every use-case card, the call state and the `agent_turn` tool), then one recording review (the app's review prompt
+and tool, a real 24-line call, masked). Streamed, so time to first word is measured. Each model was unloaded right
+after its last request. "First word" for gpt-oss is the whole answer: the tool call arrives in one piece at the end.
+
+| Model | Request | Total | First word | Model load | Prompt tokens / time | Output tokens / time | Usable answer |
+|---|---|---|---|---|---|---|---|
+| qwen2.5:7b | turn 1 (cold) | 344 s | 337 s | 147 s | 7,672 / 188 s | 41 / 8 s | no: plain text, no tool call |
+| qwen2.5:7b | turn 2 | 58 s | 53 s | 0 | 7,909 / 53 s | 26 / 5 s | no: plain text, asked a detail not on the card |
+| qwen2.5:7b | turn 3 | 73 s | 58 s | 0 | 7,989 / 58 s | 78 / 15 s | no: plain text, off-topic question |
+| qwen2.5:7b | review | 107 s | – | 0 | 4,090 / 87 s | 122 / 20 s | no: empty, no tool call |
+| gpt-oss:20b | turn 1 (cold) | 561 s | 561 s | 430 s | 4,901 / 107 s | 128 / 23 s | tool call; asked a question but set action=create_ticket |
+| gpt-oss:20b | turn 2 | 34 s | 34 s | 1 s | 5,076 / 9 s (prompt cache) | 135 / 24 s | tool call; invalid action "ask" |
+| gpt-oss:20b | turn 3 | 30 s | 30 s | 0 | 5,120 / 9 s (prompt cache) | 133 / 21 s | tool call; asked for a UTR instead of closing |
+| gpt-oss:20b | review | 93 s | 93 s | 0 | 1,998 / 40 s | 394 / 52 s | tool call, review and summary written |
+
+Server load (1-minute average, 40 cores, other services running): 12.2 before qwen2.5:7b -> 37.8 after; 37.8 before
+gpt-oss:20b -> 39.1 after (5-minute average up to 42). Load stayed around 32-40 for minutes after the models were
+unloaded. Free memory was fine (43-46 GB available); the CPU is the limit: about 5-6 output tokens a second.
+
+**Is CPU usable?**
+
+- **(a) Live agent turns: no.** A warm gpt-oss:20b turn takes 30-34 s against the 2.5 s target, a cold one 9 min
+  (7 min just to load); qwen2.5:7b does not return the structured answer at all. The answers were also weaker than
+  the Claude/Groq brains (wrong action with a question, an invalid action value).
+- **(b) Background reviews: only barely, and not on this shared server as it is.** gpt-oss:20b wrote a review of a
+  short call in 93 s (warm); a typical longer call would take several minutes, so roughly 20-40 reviews an hour at
+  best, after a 7-minute load. It pushes the shared server's load from ~12 to ~40, slowing the other services, and its
+  review quality has not been checked against Gemma/Claude. qwen2.5:7b cannot do reviews (no tool call). A GPU (options
+  1-2 above) is what makes self-hosting practical.
