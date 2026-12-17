@@ -1,4 +1,4 @@
-"""The free LLM chain for recordings: Gemini Flash -> Gemma -> Groq (docs/LLM_REVIEW_SWITCH.md).
+"""The open-model LLM chain for recordings: Gemma 4 (Gemini API) -> gpt-oss-20b on Groq (docs/LLM_REVIEW_SWITCH.md).
 
 On Gemini models one request does the whole job for an RM call: the review (speakers, outcome, details, short summary)
 and the detailed summary together, because free quota (requests per day) is the bottleneck. Groq, last in the chain,
@@ -54,7 +54,7 @@ def chain() -> list[str]:
 def enabled() -> bool:
     """True when the chain starts with a Gemini model; otherwise recordings keep the old Groq-only path."""
     c = chain()
-    return bool(c) and c[0].startswith(("gemini:", "sarvam:"))
+    return bool(c) and c[0].split(":", 1)[0] in ("gemini", "sarvam", "openai")
 
 
 # ---------------------------------------------------------------- pacing and quotas
@@ -177,7 +177,7 @@ def gemini_call(model_id: str, system: str, user: str, tool: dict, max_tokens: i
     """One request to a Gemini-API model, forced to answer with `tool`'s arguments. Returns (arguments, usage).
     Models without function calling (Gemma) get the schema in the prompt and answer in JSON."""
     key = os.environ["GEMINI_API_KEY"]
-    use_tools = model_id not in _TOOLS_UNSUPPORTED
+    use_tools = model_id not in _TOOLS_UNSUPPORTED and not model_id.startswith("gemma")
     for _ in range(2):
         body = {"contents": [{"role": "user", "parts": [{"text": user}]}],
                 "generationConfig": {"temperature": 0, "maxOutputTokens": max_tokens}}
@@ -222,76 +222,161 @@ def gemini_call(model_id: str, system: str, user: str, tool: dict, max_tokens: i
     raise ValueError(f"{model_id} returned no {tool['name']}")
 
 
+def openai_style_call(url: str, headers: dict, model_id: str, system: str, user: str, tool: dict,
+                      max_tokens: int = 16000, client: httpx.Client | None = None, label: str = "") -> tuple[dict, dict]:
+    """One request to an OpenAI-compatible chat endpoint (Sarvam, or a self-hosted Ollama / vLLM), forced to answer
+    with `tool`'s arguments. An endpoint that refuses tools gets the schema in the prompt and answers in JSON."""
+    key = f"{label}:{model_id}"
+    use_tools = key not in _TOOLS_UNSUPPORTED
+    for _ in range(2):
+        body = {"model": model_id, "temperature": 0, "max_tokens": max_tokens,
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+        if use_tools:
+            body["tools"] = [{"type": "function", "function": {"name": tool["name"], "description": tool["description"],
+                                                               "parameters": tool["parameters"]}}]
+            body["tool_choice"] = {"type": "function", "function": {"name": tool["name"]}}
+        else:
+            body["messages"][1]["content"] = (f"Answer with one JSON object only (no other text), matching this JSON "
+                                              f"schema for \"{tool['name']}\":\n"
+                                              f"{json.dumps(tool['parameters'], ensure_ascii=False)}\n\n{user}")
+            body["response_format"] = {"type": "json_object"}
+        c = client or httpx.Client(timeout=600)
+        try:
+            resp = c.post(url, json=body, headers=headers)
+        finally:
+            if client is None:
+                c.close()
+        data = resp.json() if resp.content else {}
+        if resp.status_code == 429:
+            raise _ModelLimit(60, False)
+        if resp.status_code in (400, 422, 501) and use_tools:
+            _TOOLS_UNSUPPORTED.add(key)                 # no tool calling on this endpoint/model: plain JSON instead
+            use_tools = False
+            continue
+        if resp.status_code >= 400:
+            raise RuntimeError(f"{label} {model_id} ({resp.status_code}): {json.dumps(data)[:300]}")
+        u = data.get("usage") or {}
+        usage = {"in": u.get("prompt_tokens"), "out": u.get("completion_tokens")}
+        msg = ((data.get("choices") or [{}])[0].get("message") or {})
+        for tc in msg.get("tool_calls") or []:
+            return json.loads(tc["function"]["arguments"]), usage
+        m = re.search(r"\{.*\}", msg.get("content") or "", re.S)
+        if m:
+            return json.loads(m.group(0)), usage
+        raise ValueError(f"{model_id} returned no {tool['name']}")
+    raise ValueError(f"{model_id} returned no {tool['name']}")
+
+
 def sarvam_call(model_id: str, system: str, user: str, tool: dict, max_tokens: int = 16000,
                 client: httpx.Client | None = None) -> tuple[dict, dict]:
-    """One request to a Sarvam chat model (SARVAM_API_KEY), forced to answer with `tool`'s arguments."""
-    body = {"model": model_id, "temperature": 0, "max_tokens": max_tokens,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "tools": [{"type": "function", "function": {"name": tool["name"], "description": tool["description"],
-                                                        "parameters": tool["parameters"]}}],
-            "tool_choice": {"type": "function", "function": {"name": tool["name"]}}}
-    c = client or httpx.Client(timeout=300)
-    try:
-        resp = c.post(SARVAM_URL, json=body, headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]})
-    finally:
-        if client is None:
-            c.close()
-    data = resp.json() if resp.content else {}
-    if resp.status_code == 429:
-        raise _ModelLimit(60, False)
-    if resp.status_code >= 400:
-        raise RuntimeError(f"Sarvam {model_id} ({resp.status_code}): {json.dumps(data)[:300]}")
-    u = data.get("usage") or {}
-    usage = {"in": u.get("prompt_tokens"), "out": u.get("completion_tokens")}
-    msg = ((data.get("choices") or [{}])[0].get("message") or {})
-    for tc in msg.get("tool_calls") or []:
-        return json.loads(tc["function"]["arguments"]), usage
-    m = re.search(r"\{.*\}", msg.get("content") or "", re.S)
-    if m:
-        return json.loads(m.group(0)), usage
-    raise ValueError(f"{model_id} returned no {tool['name']}")
+    """Sarvam chat models (SARVAM_API_KEY): "sarvam:<model>" in the chain."""
+    return openai_style_call(SARVAM_URL, {"api-subscription-key": os.environ["SARVAM_API_KEY"]}, model_id, system, user,
+                             tool, max_tokens, client, "sarvam")
+
+
+def selfhost_call(model_id: str, system: str, user: str, tool: dict, max_tokens: int = 16000,
+                  client: httpx.Client | None = None) -> tuple[dict, dict]:
+    """A self-hosted open model behind an OpenAI-compatible API: "openai:<model>" in the chain, served at
+    LLM_SELFHOST_URL (Ollama: http://<host>:11434/v1, vLLM: http://<host>:8000/v1); LLM_SELFHOST_KEY if it needs one.
+    Moving Gemma from the Gemini API to our own server is one setting: RECORDINGS_LLM_CHAIN=openai:gemma4:31b,groq."""
+    base = os.environ.get("LLM_SELFHOST_URL", "").rstrip("/")
+    if not base:
+        raise RuntimeError("LLM_SELFHOST_URL is not set")
+    headers = {"Authorization": f"Bearer {os.environ['LLM_SELFHOST_KEY']}"} if os.environ.get("LLM_SELFHOST_KEY") else {}
+    return openai_style_call(f"{base}/chat/completions", headers, model_id, system, user, tool, max_tokens, client,
+                             "openai")
+
+
+_CALLS = {"gemini": gemini_call, "sarvam": sarvam_call, "openai": selfhost_call}
 
 
 def _estimate(text: str, max_out: int) -> int:
     return int(len(text) / 3) + max_out // 2
 
 
+RETRIES = int(os.environ.get("LLM_RETRIES", "3"))           # extra tries per model on a transient error
+RETRY_WAITS = [20, 60, 120]                                  # seconds before each extra try
+
+
+class NoReview(RuntimeError):
+    """Every model in the chain failed or gave an unusable answer: the caller retries later, never stores it empty."""
+
+
+def _transient(e: Exception) -> bool:
+    text = str(e)
+    return (isinstance(e, (httpx.TimeoutException, httpx.TransportError, ValueError))
+            or bool(re.search(r"\((5\d\d)\)", text)))
+
+
 def structured(system: str, user: str, tool: dict, groq_fallback=None, max_tokens: int = 16000,
-               sleep=time.sleep) -> tuple[dict, str, dict]:
-    """Ask the chain for `tool`'s arguments. Each model is tried in order; a model whose minute is full is passed over
-    if a later one is free, a model out for the day is skipped. groq_fallback(): what to do when the chain reaches
-    Groq (the old path), returning (arguments, model). Returns (arguments, 'gemini:<id>' or the Groq model, usage)."""
+               sleep=None, validate=None) -> tuple[dict, str, dict]:
+    """Ask the chain for `tool`'s arguments. Each model is tried in order: a transient error (5xx such as "high
+    demand", a timeout, a broken or invalid answer) is retried RETRIES times, then the next model is asked. A model
+    whose minute is full is passed over if a later one is free, a model out for the day is skipped.
+    validate(arguments) -> problem text or None: an answer that fails it counts as a bad answer.
+    groq_fallback(): the old Groq path, returning (arguments, model). Returns (arguments, '<provider>:<id>' or the
+    Groq model, usage with "tries": every attempt and its error). Raises NoReview when every model failed."""
+    sleep = sleep or time.sleep
     tokens = _estimate(system + user, max_tokens)
+    tries: list[dict] = []
     for _round in range(3):
         waits = []
         for m in chain():
             if m == "groq":
                 if groq_fallback is None:
                     continue
-                return (*groq_fallback(), {})
+                try:
+                    args, model = groq_fallback()
+                except RateLimited:
+                    raise
+                except Exception as e:                   # noqa: BLE001 - recorded, then NoReview below
+                    tries.append({"model": "groq", "error": f"{type(e).__name__}: {str(e)[:200]}"})
+                    continue
+                problem = validate(args) if validate else None
+                if problem:
+                    tries.append({"model": model, "error": f"bad answer: {problem}"})
+                    continue
+                tries.append({"model": model, "error": None})
+                return args, model, {"tries": tries}
             w = wait_for(m, tokens)
             if w > 0:
                 waits.append(w)
                 continue
-            try:
-                _count(m, tokens)
-                call = sarvam_call if m.startswith("sarvam:") else gemini_call
-                args, usage = call(m.split(":", 1)[1], system, user, tool, max_tokens)
-            except _ModelLimit as e:
-                if e.daily:
-                    mark_out_for_day(m)
-                    waits.append(float("inf"))
-                else:
-                    waits.append(e.wait)
-                continue
-            llm_engine.record_usage(m.split(":", 1)[1], usage.get("in"), usage.get("out"))
-            return args, m, usage
+            provider, mid = m.split(":", 1)
+            for i in range(RETRIES + 1):
+                try:
+                    _count(m, tokens)
+                    args, usage = _CALLS[provider](mid, system, user, tool, max_tokens)
+                    problem = validate(args) if validate else None
+                    if problem:
+                        raise ValueError(f"bad answer: {problem}")
+                except _ModelLimit as e:
+                    tries.append({"model": m, "error": f"429 {'daily' if e.daily else 'minute'}"})
+                    if e.daily:
+                        mark_out_for_day(m)
+                        waits.append(float("inf"))
+                    else:
+                        waits.append(e.wait)
+                    break
+                except Exception as e:                   # noqa: BLE001 - transient ones are retried, others skip
+                    tries.append({"model": m, "error": f"{type(e).__name__}: {str(e)[:200]}"})
+                    log.warning("%s failed (try %d): %s", m, i + 1, str(e)[:200])
+                    if _transient(e) and i < RETRIES:
+                        sleep(RETRY_WAITS[min(i, len(RETRY_WAITS) - 1)])
+                        continue
+                    break
+                tries.append({"model": m, "error": None})
+                llm_engine.record_usage(mid, usage.get("in"), usage.get("out"))
+                return args, m, {**usage, "tries": tries}
         finite = [w for w in waits if w != float("inf")]
         if finite and min(finite) <= 90:
             sleep(min(finite))                           # a minute frees up soon: wait for it
             continue
         break
     resets = [_out_until[m] - time.time() for m in chain() if _out_until.get(m, 0) > time.time()]
-    if waits and all(w == float("inf") for w in waits) and resets:
+    if waits and all(w == float("inf") for w in waits) and resets and not any(t["error"] and "429" not in t["error"]
+                                                                              for t in tries):
         raise RateLimited("Every free LLM's daily quota is used up", max(60, min(resets)), quota=True)
-    raise RateLimited("Free LLM limits reached", min([w for w in waits if w != float("inf")] or [120]))
+    if waits and not tries:
+        raise RateLimited("Free LLM limits reached", min([w for w in waits if w != float("inf")] or [120]))
+    raise NoReview("No model gave a usable answer: " + "; ".join(f"{t['model']} {t['error']}" for t in tries[-4:]))

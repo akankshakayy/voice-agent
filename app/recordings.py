@@ -47,6 +47,8 @@ MAX_ATTEMPTS = 3                 # a recording that fails this many runs is mark
 MAX_PROMPT_CHARS = 9000          # ~3k tokens: fits a Groq free-tier minute with room for the answer
 RATE_LIMIT_RETRIES = 3
 DAILY_AT = os.environ.get("RECORDINGS_DAILY_AT", "").strip()   # "" = process each recording as it arrives
+REVIEW_RETRY_S = 1800            # no usable review: try again in 30 min, then 1 h, 2 h ... at most 6 h apart
+REVIEW_MAX_TRIES = 12            # about 2.5 days of tries before it shows as failed (never as done without a review)
 RETRY_AFTER_S = 600              # a failed recording waits 10 min, then 20, before its next try
 TZ = ZoneInfo(os.environ.get("RECORDINGS_TZ", "Asia/Kolkata"))
 AUDIO_EXTS = {"m4a", "mp3", "aac", "amr", "3gp", "ogg", "opus", "wav", "flac", "mp4", "webm"}
@@ -888,12 +890,25 @@ def review_and_summary(segs: list[dict], rm_voice: str | None = None) -> tuple[d
     None when the chain fell through to Groq, whose summary is written the old way afterwards)."""
     hint = misheard.hint()
     system = _review_prompt() + report.SUMMARY_RULES + (f"\n\n{hint}" if hint else "")
-    out, model, _usage = llm_chain.structured(system, _review_input(segs, rm_voice, llm_chain.MAX_TRANSCRIPT_CHARS),
-                                              COMBINED_TOOL, groq_fallback=lambda: review_call(segs, rm_voice))
-    if not model.startswith("gemini:"):
-        return out, model, None                       # review_call already cleaned it
+    out, model, usage = llm_chain.structured(system, _review_input(segs, rm_voice, llm_chain.MAX_TRANSCRIPT_CHARS),
+                                             COMBINED_TOOL, groq_fallback=lambda: review_call(segs, rm_voice),
+                                             validate=_review_problem)
+    if model.split(":", 1)[0] not in ("gemini", "sarvam", "openai"):
+        out["_tries"] = usage.get("tries")
+        return out, model, None                       # review_call already cleaned it; summary written the old way
     summary = (out.pop("detailed_summary", None) or "").strip() or None
-    return clean_review(out, segs, rm_voice), model, summary
+    review = clean_review(out, segs, rm_voice)
+    review["_tries"] = usage.get("tries")
+    return review, model, summary
+
+
+def _review_problem(out: dict) -> str | None:
+    """Why a model's review can't be stored (it is retried or handed to the next model), or None if it is usable."""
+    if not str(out.get("summary") or "").strip():
+        return "empty summary"
+    if out.get("is_csp_call") is None:
+        return "no is_csp_call"
+    return None
 
 
 def clean_review(out: dict, segs: list[dict], rm_voice: str | None = None) -> dict:
@@ -1078,13 +1093,19 @@ def process_one(r: dict, backfill: bool = False):
     with llm_engine.count_usage() as review_usage:
         if llm_chain.enabled():
             review, model, summary_md = review_and_summary(segs, rm_voice)
+        elif llm_engine.provider():
+            review, model = review_call(segs, rm_voice) if rm_voice else review_call(segs)
+            if _review_problem(review):
+                raise llm_chain.NoReview(f"{model}: {_review_problem(review)}")
         else:
-            review, model = ((review_call(segs, rm_voice) if rm_voice else review_call(segs)) if llm_engine.provider()
-                             else ({}, None))
+            raise llm_chain.NoReview("No review model is configured")
     review_s = time.perf_counter() - t3
+    review_tries = review.pop("_tries", None)
     speakers = ([s.get("speaker") or "unknown" for s in corrected] if corrected is not None
                 else review.get("speakers") or ["unknown"] * len(segs))
     t = timing(review_s)
+    if review_tries:
+        t["review_tries"] = review_tries          # every model tried for this review and why it failed, if it did
     if vp:
         ai_rm = [v for v, role in (review.get("ai_voice_roles") or review.get("voice_roles") or {}).items() if role == "rm"]
         t["voiceprint"] = {"rm_voice": rm_voice, "margin": vp.get("margin"), "scores": vp.get("scores"),
@@ -1115,8 +1136,61 @@ def _write_summary(rec_id: int):
         return
     try:
         report.make_summary(rec_id)
+    except (report.RateLimited, llm_chain.RateLimited, llm_chain.NoReview) as e:
+        log.warning("Summary for recording %d not written yet, tried again later: %s", rec_id, str(e)[:200])
     except Exception:
         log.exception("Summary failed for recording %d", rec_id)
+
+
+def summary_retry_due(now: float | None = None, limit: int = 3) -> list[int]:
+    """Done recordings whose summary was put off by a busy or used-up model and whose next try is due."""
+    rows = db.q("""SELECT id FROM recordings WHERE status='done' AND (report_md IS NULL OR report_md='')
+                   AND json_extract(timing_json, '$.summary_retry.next') <= ?
+                   ORDER BY json_extract(timing_json, '$.summary_retry.next') LIMIT ?""", (now or time.time(), limit))
+    return [r["id"] for r in rows]
+
+
+def retry_summaries(limit: int = 3) -> int:
+    """Write the summaries that are due again (a few per pass, never while new uploads wait or another run is busy)."""
+    if not _busy.acquire(blocking=False):
+        return 0
+    try:
+        ids = summary_retry_due(limit=limit)
+        for i in ids:
+            _write_summary(i)
+            if i in summary_retry_due(limit=10 ** 6):     # nothing rescheduled or wrote it (e.g. no model set): stop
+                t = json.loads((db.q("SELECT timing_json FROM recordings WHERE id=?", (i,), one=True) or {})
+                               .get("timing_json") or "{}")
+                t.pop("summary_retry", None)
+                db.update("recordings", i, timing_json=t)
+        return len(ids)
+    finally:
+        _busy.release()
+
+
+_RATE_LIMIT_SQL = "(lower({c}) LIKE '%rate limit%' OR {c} LIKE '%RateLimit%' OR {c} LIKE '%429%' OR lower({c}) LIKE '%quota%')"
+
+
+def requeue_rate_limited(now: float | None = None) -> dict:
+    """Recordings that older code failed because a free model was busy or out of quota go back in line: reviews
+    to 'new', summaries into the summary retry queue (due now). Safe to run at every start-up."""
+    now = now or time.time()
+    reviews = db.q(f"""SELECT id FROM recordings WHERE status='failed' AND {_RATE_LIMIT_SQL.format(c="COALESCE(error, '')")}
+                       AND transcript_json IS NOT NULL AND transcript_json NOT IN ('', '[]')""")
+    for r in reviews:
+        db.update("recordings", r["id"], status="new", attempts=0, error=None, next_try_at=None)
+    summaries = db.q(f"""SELECT id, report_error FROM recordings WHERE status='done' AND (report_md IS NULL OR report_md='')
+                         AND {_RATE_LIMIT_SQL.format(c="COALESCE(report_error, '')")}""")
+    for r in summaries:
+        report.schedule_summary_retry(r["id"], r["report_error"] or "rate limit", now=now - SUMMARY_DUE_NOW)
+    res = {"reviews": len(reviews), "summaries": len(summaries)}
+    if reviews or summaries:
+        log.warning("Re-queued after rate limits: %d review(s), %d summary(ies)", res["reviews"], res["summaries"])
+        wake()
+    return res
+
+
+SUMMARY_DUE_NOW = 1800 * 2 ** 11    # schedule_summary_retry(now - this): the first try is due at once
 
 
 _busy = threading.Lock()
@@ -1150,6 +1224,15 @@ def process_pending(limit: int | None = None, sleep=time.sleep, now: float | Non
                         sleep(min(e.wait, 120))
                         continue
                     stopped = str(e)
+                except llm_chain.NoReview as e:      # transcribed, but no model gave a usable review: try again later
+                    attempts = r["attempts"] + 1
+                    gave_up = attempts >= REVIEW_MAX_TRIES
+                    log.warning("Recording %d: no review (try %d): %s", r["id"], attempts, str(e)[:300])
+                    db.update("recordings", r["id"], attempts=attempts, error=f"Review not written yet: {e}"[:500],
+                              status="failed" if gave_up else "new",
+                              next_try_at=None if gave_up else (now or time.time())
+                              + min(REVIEW_RETRY_S * 2 ** (attempts - 1), 6 * 3600))
+                    failed += gave_up
                 except Exception as e:
                     log.exception("Recording %d failed", r["id"])
                     attempts = r["attempts"] + 1
@@ -1320,6 +1403,12 @@ def processing_loop(stop: threading.Event):
                 except Exception:
                     log.exception("Recordings run failed")
                     next_try = time.time() + 1800
+            if not _count_new() and not paused():
+                try:
+                    if retry_summaries():
+                        continue                 # more may be due: check again without waiting
+                except Exception:
+                    log.exception("Summary retry pass failed")
             if BACKFILL and time.time() >= next_backfill and not _count_new() and not paused():
                 try:
                     res = backfill_batch()

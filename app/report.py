@@ -254,10 +254,40 @@ def make_summary(rec_id: int) -> dict:
             md, model = summarize_with_chain(rec) if llm_chain.enabled() else summarize(rec)
         db.update("recordings", rec_id, report_md=md, agent_report_md=None, report_error=None, report_at=time.time(),
                   report_s=round(time.perf_counter() - t0, 1), report_model=model, summary_usage_json=used)
+    except (RateLimited, llm_chain.RateLimited, llm_chain.NoReview) as e:
+        # A busy or used-up free model is not the recording's fault: no error is saved, the summary is tried again
+        # later (recordings.retry_summaries), 30 min, then 1 h, 2 h ... at most 6 h apart, up to 12 tries.
+        schedule_summary_retry(rec_id, f"{type(e).__name__}: {e}")
+        raise
     except Exception as e:
         db.update("recordings", rec_id, report_error=f"{type(e).__name__}: {e}"[:400])
         raise
+    t = (db.q("SELECT timing_json FROM recordings WHERE id=?", (rec_id,), one=True) or {}).get("timing_json")
+    if t and "summary_retry" in t:
+        t = json.loads(t)
+        t.pop("summary_retry", None)
+        db.update("recordings", rec_id, timing_json=t)
     return {"ok": True}
+
+
+SUMMARY_RETRY_S = 1800
+SUMMARY_MAX_TRIES = 12
+
+
+def schedule_summary_retry(rec_id: int, why: str, now: float | None = None) -> dict:
+    """Mark the summary for a later try (timing_json.summary_retry = {tries, next, error}); after SUMMARY_MAX_TRIES
+    it is saved as an error the page shows."""
+    now = now or time.time()
+    row = db.q("SELECT timing_json FROM recordings WHERE id=?", (rec_id,), one=True) or {}
+    t = json.loads(row.get("timing_json") or "{}") or {}
+    tries = int((t.get("summary_retry") or {}).get("tries") or 0) + 1
+    if tries > SUMMARY_MAX_TRIES:
+        t.pop("summary_retry", None)
+        db.update("recordings", rec_id, timing_json=t, report_error=f"Not written after {SUMMARY_MAX_TRIES} tries: {why}"[:400])
+        return {}
+    t["summary_retry"] = {"tries": tries, "next": now + min(SUMMARY_RETRY_S * 2 ** (tries - 1), 6 * 3600), "error": why[:200]}
+    db.update("recordings", rec_id, timing_json=t, report_error=None)
+    return t["summary_retry"]
 
 
 # ---------------------------------------------------------------- downloads
