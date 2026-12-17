@@ -219,3 +219,67 @@ def test_self_hosted_endpoint_is_one_setting(monkeypatch):
     review, model, summary = recordings.review_and_summary(SEGS)
     assert seen[0][0] == "http://gpu-box:11434/v1/chat/completions" and seen[0][1]["model"] == "gemma4:31b"
     assert model == "openai:gemma4:31b" and summary == "## In short\nZ"
+
+
+# ---------------------------------------------------------------- summaries put off by rate limits (hotfix 17 Dec)
+def _done_row(**kw):
+    from app import db
+    cols = {"sha256": "d", "rm_id": 1, "mode": "rm", "file_path": "x.m4a", "status": "done", "uploaded_at": time.time(),
+            "attempts": 0, "transcript_json": json.dumps(SEGS), **kw}
+    return db.x(f"INSERT INTO recordings({', '.join(cols)}) VALUES({', '.join('?' * len(cols))})", tuple(cols.values()))
+
+
+def test_rate_limited_summary_is_retried_later_not_saved_as_error(monkeypatch):
+    from app import db, recordings, report
+    rid = _done_row()
+    def limited(rec):
+        raise report.RateLimited("Groq rate limit", 30)
+    monkeypatch.setattr(report, "summarize", limited)
+    monkeypatch.setattr(report.llm_chain, "enabled", lambda: False)
+    monkeypatch.setattr(recordings.llm_engine, "provider", lambda: "groq")
+    t0 = time.time()
+    recordings._write_summary(rid)
+    row = db.q("SELECT report_error, report_md, timing_json FROM recordings WHERE id=?", (rid,), one=True)
+    retry = json.loads(row["timing_json"])["summary_retry"]
+    assert row["report_error"] is None and row["report_md"] is None
+    assert retry["tries"] == 1 and retry["next"] == pytest.approx(t0 + 1800, abs=5)
+    assert recordings.summary_retry_due(now=t0) == [] and recordings.summary_retry_due(now=t0 + 1801) == [rid]
+    # the next try writes it, and the retry mark goes
+    monkeypatch.setattr(report, "summarize", lambda rec: ("## In short\nok", "openai/gpt-oss-20b"))
+    monkeypatch.setattr(recordings, "summary_retry_due", lambda now=None, limit=3: [rid] if limit == 3 else [])
+    assert recordings.retry_summaries() == 1
+    row = db.q("SELECT report_md, report_model, timing_json FROM recordings WHERE id=?", (rid,), one=True)
+    assert row["report_md"].startswith("## In short") and "summary_retry" not in json.loads(row["timing_json"])
+
+
+def test_summary_gives_up_as_an_error_after_max_tries():
+    from app import db, report
+    rid = _done_row()
+    for _ in range(report.SUMMARY_MAX_TRIES):
+        assert report.schedule_summary_retry(rid, "RateLimited: x")
+    assert report.schedule_summary_retry(rid, "RateLimited: x") == {}
+    assert db.q("SELECT report_error FROM recordings WHERE id=?", (rid,), one=True)["report_error"].startswith("Not written")
+
+
+def test_startup_requeues_rate_limited_reviews_and_summaries():
+    from app import db, recordings
+    r1 = _done_row(sha256="a", status="failed", error="RateLimited: Free LLM limits reached")
+    r2 = _done_row(sha256="b", report_error="RateLimited: Groq rate limit")
+    r3 = _done_row(sha256="c", status="failed", error="Transcription failed: bad audio")       # not a rate limit
+    r4 = _done_row(sha256="e", report_error="ValueError: No model returned a summary")          # not a rate limit
+    assert recordings.requeue_rate_limited() == {"reviews": 1, "summaries": 1}
+    st = {r["id"]: r for r in db.q("SELECT id, status, error, report_error FROM recordings")}
+    assert st[r1]["status"] == "new" and st[r1]["error"] is None
+    assert st[r2]["report_error"] is None and recordings.summary_retry_due() == [r2]
+    assert st[r3]["status"] == "failed" and st[r4]["report_error"].startswith("ValueError")
+    assert recordings.requeue_rate_limited() == {"reviews": 0, "summaries": 0}             # safe to run again
+
+
+def test_retry_pass_drops_the_mark_when_nothing_can_write_it(monkeypatch):
+    from app import db, recordings
+    rid = _done_row(report_error="RateLimited: Groq rate limit")
+    recordings.requeue_rate_limited()
+    monkeypatch.setattr(recordings.llm_engine, "provider", lambda: None)
+    monkeypatch.setattr(recordings.llm_chain, "enabled", lambda: False)
+    assert recordings.retry_summaries() == 1
+    assert recordings.summary_retry_due() == []          # no endless loop
