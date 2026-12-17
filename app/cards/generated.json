@@ -349,7 +349,7 @@
     "key": "device_or_screen",
     "label": "Device / screen",
     "required": false,
-    "ask_hi": "क्या आपने कोई tab देखा है? अगर हाँ, तो उसका brand, model या processor बता दीजिए।",
+    "ask_hi": "आपके पास जो tab है, उसका brand और model क्या है?",
     "ask_en": "Have you picked out a tablet? If yes, please tell me its brand, model or processor."
    }
   ],
@@ -570,7 +570,7 @@
     "key": "retailer_id",
     "label": "Retailer / CSP ID",
     "required": false,
-    "ask_hi": "क्या यह आपके अपने ID के लिए है या किसी retailer के लिए? retailer के लिए है तो उसका Eko ID बताइए।",
+    "ask_hi": "यह किस ID के लिए है, आपकी अपनी या किसी retailer की?",
     "ask_en": "Is this for your own ID or for a retailer? If it is for a retailer, please tell me their Eko ID."
    },
    {
@@ -639,7 +639,7 @@
     "key": "location",
     "label": "Desired CSP location (village/town, district, state)",
     "required": true,
-    "ask_hi": "आप CSP point किस location पर खोलना चाहते हैं? गाँव या शहर, district और state बताइए।",
+    "ask_hi": "आप CSP point किस गाँव या शहर और district में खोलना चाहते हैं?",
     "ask_en": "Where do you want to open the CSP point? Please tell me the village or town, district and state."
    },
    {
@@ -1682,7 +1682,7 @@
     "key": "ticket_id",
     "label": "Existing ticket number",
     "required": false,
-    "ask_hi": "क्या इस लॉगिन problem के लिए पहले से कोई ticket raise किया है? हो तो उसका number बताइए।",
+    "ask_hi": "क्या इस login problem के लिए पहले से कोई ticket number है?",
     "ask_en": "Have you already raised a ticket for this login problem? If yes, please tell me its number."
    }
   ],
@@ -2999,7 +2999,7 @@
     "key": "utr_or_ref",
     "label": "Reference / application ID",
     "required": false,
-    "ask_hi": "क्या इस account की कोई reference ID या application ID मिली है? मिली हो तो बता दीजिए।",
+    "ask_hi": "क्या इस account की कोई reference ID या application ID आपके पास है?",
     "ask_en": "Did you get a reference ID or application ID for this account? If yes, please tell me."
    },
    {

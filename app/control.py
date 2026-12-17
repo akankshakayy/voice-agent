@@ -63,18 +63,49 @@ def questions(reply: str) -> list[str]:
     return [s for s in _SPLIT.split((reply or "").strip()) if s.strip().endswith(("?", "？")) or _ASK_VERBS.search(s)]
 
 
+_JOIN = re.compile(r"(?:,|\bऔर\b|\band\b|\bतथा\b|\bसाथ ही\b)", re.I)
+
+
+def count_questions(reply: str, card: dict | None = None) -> int:
+    """Questions in a reply: sentences that ask, plus a sentence that joins asks about two of the card's details
+    ("login या transaction password, और कोई message दिख रहा है?" = 2)."""
+    n = 0
+    dets = cards.details(card) if card else []
+    for q in questions(reply):
+        n += 1
+        if dets and _JOIN.search(q):
+            sets = [frozenset(d["key"] for d in dets if asks_about(part, d)) for part in _JOIN.split(q)
+                    if len(part.split()) >= 2]
+            sets = [x for x in sets if x]
+            n += len(sets) >= 2 and len(set(sets)) >= 2 and not any(a & b for a in sets for b in sets if a is not b)
+    return n
+
+
+def reasks(question: str, card: dict | None, known: set) -> str | None:
+    """The known detail this question asks for again, when it can only be asking for known ones."""
+    hits = [d for d in (cards.details(card) if card else []) if asks_about(question, d)]
+    if hits and all(d["key"] in known for d in hits):
+        return hits[0]["key"]
+    return None
+
+
 def asks_about(question: str, detail: dict) -> bool:
+    """Does this question ask for this detail? Its kind's words ("कितने रुपये" for an amount), or at least two
+    distinctive words shared with the card's own question for it."""
     q = question.lower()
     fam = _family(detail["key"])
     if fam and re.search(_KEY_WORDS[fam], q, re.I):
         return True
-    words = {w for w in re.findall(r"[\wऀ-ॿ]{4,}", f"{detail.get('ask_hi', '')} {detail.get('ask_en', '')} "
-                                                       f"{detail.get('label', '')}".lower())} - _STOP
-    return bool(words) and sum(w in q for w in words) >= max(1, min(2, len(words) // 3))
+    own = f"{detail.get('ask_hi', '')} {detail.get('ask_en', '')} {detail.get('label', '')}".lower()
+    words = {w for w in re.findall(r"[\wऀ-ॿ]{3,}", own)} - _STOP
+    hits = sum(w in q for w in words)
+    return hits >= 2 or (len(words) == 1 and hits == 1)
 
 
-_STOP = {"आपके", "आपका", "आपकी", "क्या", "कितने", "बताइए", "please", "what", "which", "your", "this", "that", "have",
-         "किस", "पास", "करना", "किया", "होगा", "था", "there", "tell", "you", "with"}
+_STOP = {"आपके", "आपका", "आपकी", "आप", "क्या", "कितने", "बताइए", "बता", "दीजिए", "please", "what", "which", "your",
+         "this", "that", "have", "किस", "पास", "करना", "किया", "होगा", "था", "there", "tell", "you", "with", "the",
+         "and", "are", "है", "हैं", "रहा", "रही", "रहे", "के", "का", "की", "को", "में", "से", "पर", "और", "या", "कोई",
+         "कौन", "सा", "हो", "तो", "भी", "ही", "जी", "for", "from", "did", "does", "any", "can", "nahi", "नहीं"}
 
 
 def plan(card: dict | None, slots: dict, control: dict) -> dict:
@@ -117,14 +148,14 @@ def problems(reply: str, step: dict, card: dict | None, slots: dict, allowed: se
         if qs and step["end"] != "end_call":
             out.append(f"the end step is due ({step['end']}): close politely, ask nothing")
     elif "ask" in step:
-        if len(qs) != 1:
-            out.append(f"ask exactly one question (found {len(qs)})")
+        nq = count_questions(reply, card)
+        if nq != 1:
+            out.append(f"ask exactly one question (found {nq})")
         if qs and card:
-            for d in cards.details(card):
-                if d["key"] != step["ask"]["key"] and str(slots.get(d["key"]) or "").strip() \
-                        and asks_about(qs[0], d) and not asks_about(qs[0], step["ask"]):
-                    out.append(f"it asks again for '{d['label']}', which is already known")
-                    break
+            known = {k for k, v in slots.items() if str(v or "").strip()} - {step["ask"]["key"]}
+            again = reasks(qs[0], card, known)
+            if again:
+                out.append(f"it asks again for '{again}', which is already known")
             if not any(asks_about(q, step["ask"]) for q in qs):
                 out.append(f"the question must be about '{step['ask']['label']}'")
     elif len(qs) > 1:

@@ -402,7 +402,7 @@
     "key": "ticket_ref",
     "label": "Which request / ticket",
     "required": true,
-    "ask_hi": "किस request के बारे में पूछ रहे हैं? ticket number हो तो बताइए।",
+    "ask_hi": "किस request या ticket number के बारे में पूछ रहे हैं?",
     "ask_en": "Which request is it about? Please tell me the ticket number if you have it."
    }
   ],

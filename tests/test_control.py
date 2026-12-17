@@ -54,3 +54,10 @@ def test_fallback_is_the_cards_own_question():
 def test_draft_card_guidance_is_never_used_until_reviewed():
     draft = next(c for c in cards.load().values() if c["status"] == "DRAFT" and c.get("agent_does"))
     assert cards.guidance(draft) == [] and cards.guidance(cards.get("aeps_debited_not_received"))
+
+
+def test_one_sentence_asking_two_details_counts_as_two_questions():
+    c = cards.get("login_locked")
+    two = "ठीक है जी। क्या यह login password है या transaction password, और screen पर कोई message दिख रहा है?"
+    assert C.count_questions(two, c) == 2
+    assert C.count_questions("ठीक है जी। Login के वक़्त screen पर क्या message आ रहा है?", c) == 1
