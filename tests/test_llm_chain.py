@@ -22,6 +22,7 @@ def setup(monkeypatch):
     from app.seed import seed
     db.reset_connection(os.path.join(tempfile.mkdtemp(), "t.db"))
     seed()
+    llm_chain._busy_until.clear()
     for k in ("RECORDINGS_LLM_CHAIN", "RECORDINGS_LLM_LIMITS"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "test")
@@ -146,7 +147,7 @@ def _pending_row(monkeypatch):
                    VALUES('s', 1, 'rm', 'x.m4a', 'new', ?, 0)""", (time.time(),))
 
 
-def test_high_demand_is_retried_then_groq_writes_it(monkeypatch):
+def test_high_demand_goes_straight_to_groq_and_the_busy_model_is_left_alone(monkeypatch):
     from app import llm_chain, recordings
     monkeypatch.setenv("RECORDINGS_LLM_CHAIN", "gemini:gemma-x,groq")
     monkeypatch.setenv("GROQ_API_KEY", "g")
@@ -156,10 +157,18 @@ def test_high_demand_is_retried_then_groq_writes_it(monkeypatch):
     monkeypatch.setattr(llm_chain.time, "sleep", waits.append)
     review, model, summary = recordings.review_and_summary(SEGS)
     assert model == "openai/gpt-oss-20b" and summary is None
-    assert waits == [20, 60, 120]                                # 1 try + 3 retries on Gemma, then Groq
+    assert waits == []                                           # no minutes lost retrying an overloaded model
     tries = review["_tries"]
-    assert [t["model"] for t in tries] == ["gemini:gemma-x"] * 4 + ["openai/gpt-oss-20b"]
+    assert [t["model"] for t in tries] == ["gemini:gemma-x", "openai/gpt-oss-20b"]
     assert tries[-1]["error"] is None and "(503)" in tries[0]["error"]
+    review2, model2, _ = recordings.review_and_summary(SEGS)     # the next one does not even ask Gemma
+    assert model2 == "openai/gpt-oss-20b" and [t["model"] for t in review2["_tries"]] == ["openai/gpt-oss-20b"]
+
+
+def test_only_an_overloaded_model_skips_the_retries():
+    from app import llm_chain
+    assert llm_chain._overloaded(RuntimeError("Gemini x (503): high demand"))
+    assert not llm_chain._overloaded(RuntimeError("Gemini x (500): internal"))
 
 
 def test_empty_summary_is_not_accepted(monkeypatch):
