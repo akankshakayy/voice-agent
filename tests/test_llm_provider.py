@@ -30,9 +30,17 @@ def test_playbook_from_real_calls_is_in_the_instructions(monkeypatch):
     from app import llm_engine
     state = {"lang": "hi", "direction": "inbound", "purpose": "support"}
     monkeypatch.delenv("AGENT_PLAYBOOK", raising=False)
+    monkeypatch.setenv("AGENT_CARDS", "off")          # the playbook prompt (cards replace it by default)
     inbound = llm_engine._system_prompt(state)[0]
     assert "HOW REAL RMs HANDLE CALLS FROM CSPs" in inbound and "HOW REAL RMs RUN CALLS TO CSPs" not in inbound
     outbound = llm_engine._system_prompt({**state, "direction": "outbound", "purpose": "slab_target"})[0]
     assert "HOW REAL RMs RUN CALLS TO CSPs" in outbound and "HOW REAL RMs HANDLE CALLS FROM CSPs" not in outbound
     monkeypatch.setenv("AGENT_PLAYBOOK", "off")
     assert "HOW REAL RMs" not in llm_engine._system_prompt(state)[0]
+
+
+def test_cards_replace_the_playbook_by_default(monkeypatch):
+    from app import llm_engine
+    monkeypatch.delenv("AGENT_CARDS", raising=False)
+    prompt = llm_engine._system_prompt({"lang": "hi", "direction": "inbound", "purpose": "support"})[0]
+    assert "USE CASES (id: title" in prompt and "withdrawal_not_received" in prompt and "HOW REAL RMs" not in prompt

@@ -11,8 +11,10 @@ import threading
 import time
 from datetime import datetime, timezone, timedelta
 
-from . import db, i18n, integrations, spoken, telemetry
+from . import cards, control, db, i18n, integrations, llm_engine, spoken, telemetry
 from .seed import csp_by_phone
+import logging
+log = logging.getLogger("eko.agent")
 from .rules_engine import RulesEngine
 from .taxonomy import (CATEGORIES, HUMAN_REQUEST, ANGER, STT_CONFIDENCE_MIN, INTENT_CONFIDENCE_MIN,
                        MAX_MISUNDERSTOOD, MAX_TURNS, label)
@@ -188,12 +190,106 @@ def start_call(direction="inbound", phone=None, purpose="support", ts=None, lang
                     lang, time.time(), simulated))
     if direction == "outbound" and CATEGORIES.get(purpose, {}).get("outbound_only"):
         db.update("calls", call_id, intent=purpose, intent_confidence=0.9)   # the reason we called
+    if direction == "outbound" and llm_engine.cards_on() and cards.for_purpose(purpose):
+        db.update("calls", call_id, card_id=cards.for_purpose(purpose))    # the card for why we called
     call = _call(call_id)
     reply = i18n.t("choose_lang", "hi") if lang == "ask" else _greeting(call, csp, rm, lang)
     _log_turn(call_id, "agent", reply, ts, engine="system")
     _speak_soon(reply, lang, first_only=False)   # the whole greeting is ready before the console asks for it
     _prewarm(call_id, brain)
     return {"call_id": call_id, "reply": reply, "ended": False, "call": public_call(call_id)}
+
+
+def _examples_text(card) -> str:
+    """2-3 real good RM exchanges for this use case (data/cards/examples.json, from train calls only; absent on a
+    server without the training data, then the card alone guides)."""
+    if not card:
+        return ""
+    ex = cards.examples(card)
+    if not ex:
+        return ""
+    rows = []
+    for e in ex[:3]:
+        rows.append("\n".join(f"  CSP: {t['csp'][:200]}\n  RM: {t['rm'][:200]}" for t in e["turns"][:3]))
+    return ("HOW GOOD REAL RMS HANDLED THIS (style only; follow the card's details and rules, never copy times or "
+            "promises):\n" + "\n  ---\n".join(rows))
+
+
+def _allowed_numbers(call, state, heard) -> set:
+    texts = [t["text"] for t in state.get("history") or []] + [heard] + list((call.get("slots") or {}).values())
+    return control.allowed_numbers(*texts)
+
+
+def _control_turn(call, d, state, eng, heard, text, lang):
+    """The card decides the next question and the end step; the brain's reply is checked and, if it breaks the card,
+    regenerated once with the exact question, then replaced by the card's own question."""
+    ctl = json.loads(call.get("control_json") or "{}")
+    card = cards.get(call.get("card_id"))
+    uc = d.get("use_case") or "unknown"
+    if uc in cards.load() and (not card or uc != card["id"]):
+        card = cards.get(uc)
+        ctl = {"history": list(ctl.get("history") or []) + ([call["card_id"]] if call.get("card_id") else [])}
+    queued = [u for u in (d.get("other_use_cases") or []) if u in cards.load() and (not card or u != card["id"])]
+    if queued:
+        ctl["queued"] = list(dict.fromkeys((ctl.get("queued") or []) + queued))
+    slots = dict(d.get("slots") or {})
+    if not card and uc == "off_tree" and d.get("action") != "escalate":
+        # A topic in no card: noted in the CSP's words, a general ticket for the RM, queued for extraction
+        slots.setdefault("issue_detail", text[:300])
+        _queue_off_tree(call, text)
+        d.update(action="create_ticket", reply=i18n.t("off_tree", lang), slots=slots,
+                 summary=d.get("summary") or f"Not a known use case: {text[:150]}")
+        db.update("calls", call["id"], card_id="off_tree", control_json=ctl)
+        return d
+    ctl = control.note_asked(ctl, slots, card, None)
+    step = control.plan(card, slots, ctl)
+    if d.get("action") == "escalate":                # a hand-over the brain saw (anger, fraud, ...) always wins
+        step = {"end": "escalate"}
+    elif "end" in step:
+        d["action"] = step["end"]
+        if step.get("why"):
+            d["escalation_reason"] = step["why"]
+    elif d.get("action") not in ("continue", "escalate"):
+        d["action"] = "continue"                     # the brain wanted to end, but the card still needs a detail
+    allowed = _allowed_numbers(call, state, heard)
+    probs = control.problems(d.get("reply", ""), step, card, slots, allowed) if card or "ask" in step else []
+    d.setdefault("control", {})["problems"] = probs
+    if probs and card:
+        retry = {**state, "control_text": control.instructions(card, slots, ctl, step, lang) +
+                 "\nYOUR PREVIOUS REPLY WAS REJECTED: " + "; ".join(probs) + ". Write the reply again."}
+        try:
+            d2 = eng.decide(retry, heard)
+            p2 = control.problems(d2.get("reply", ""), step, card, slots, allowed)
+            d["control"]["regenerated"] = True
+            if not p2:
+                d["reply"] = d2["reply"]
+                slots = {**slots, **{k: v for k, v in (d2.get("slots") or {}).items() if v}}
+            else:
+                d["control"]["fallback"] = p2
+                d["reply"] = control.fallback(step, lang, i18n.t("ack_ok", lang) if "ask" in step
+                                              else i18n.t("noted_close", lang))
+        except Exception as e:                       # brain down on the retry: the card's own words
+            d["control"]["fallback"] = [f"retry failed: {type(e).__name__}"]
+            d["reply"] = control.fallback(step, lang, i18n.t("ack_ok", lang) if "ask" in step
+                                          else i18n.t("noted_close", lang))
+    if "ask" in step and d["action"] == "continue":
+        ctl = control.note_asked(ctl, slots, card, step["ask"]["key"])
+    d["slots"] = slots
+    if card and card.get("status") and "end" in step and d["action"] == "create_ticket" and ctl.get("queued"):
+        d["control"]["next_use_case"] = ctl["queued"][0]
+    db.update("calls", call["id"], card_id=card["id"] if card else call.get("card_id"), control_json=ctl)
+    return d
+
+
+def _queue_off_tree(call, text):
+    """A topic in no card goes into data/off_tree_queue.jsonl for the next extraction run (it becomes a use case)."""
+    path = os.path.join(os.path.dirname(db.DB_PATH), "off_tree_queue.jsonl")
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"call_id": call["id"], "csp_id": call.get("csp_id"), "text": text[:500],
+                                "ts": time.time()}, ensure_ascii=False) + "\n")
+    except OSError:
+        log.warning("Could not queue an off-tree topic for extraction")
 
 
 def handle_turn(call_id, text, stt_confidence=None, ts=None):
@@ -257,6 +353,12 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
     eng = _engine(call.get("engine"))
     error = None
     heard = spoken.normalize(text)
+    use_cards = llm_engine.cards_on()
+    if use_cards:
+        card0, control0 = cards.get(call.get("card_id")), json.loads(call.get("control_json") or "{}")
+        step0 = control.plan(card0, call["slots"] or {}, control0)
+        state["control_text"] = control.instructions(card0, call["slots"] or {}, control0, step0, lang)
+        state["examples_text"] = _examples_text(card0)
     try:
         d = eng.decide(state, heard)
         if d.get("action", "continue") == "continue" and not str(d.get("reply") or "").strip():
@@ -271,6 +373,8 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
                         model=d.get("model"))
     telemetry.record_trace(call_id, turn_id, ts, d, heard, state, error)   # what the engine saw and said
 
+    if use_cards and not error and d.get("understood", True) and d.get("engine") != "rules":
+        d = _control_turn(call, d, state, eng, heard, text, lang)
     db.update("calls", call_id, intent=d.get("intent"), intent_confidence=d.get("intent_confidence"),
               language=d.get("language"), sentiment=d.get("sentiment"), slots_json=d.get("slots") or {},
               summary=d.get("summary") or call["summary"],
@@ -306,6 +410,25 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
         action, d["escalation_reason"] = "escalate", "Call exceeded max turns without resolution"
         d["reply"] = i18n.t("max_turns", lang)
 
+    nxt = (d.get("control") or {}).get("next_use_case")
+    if action == "create_ticket" and nxt and cards.get(nxt):
+        # One use case done, the caller raised another: its ticket now, then the next card on the same call
+        ticket = _create_ticket(call, ts, escalated=False, summary=d.get("summary"))
+        integrations.ticket_created(ticket["id"])
+        ctl = json.loads(_call(call_id).get("control_json") or "{}")
+        ctl = {"history": list(ctl.get("history") or []) + [call.get("card_id")],
+               "queued": [u for u in ctl.get("queued") or [] if u != nxt]}
+        db.update("calls", call_id, card_id=nxt, control_json=ctl,
+                  slots_json={k: v for k, v in (call["slots"] or {}).items() if k.startswith("_")})
+        card = cards.get(nxt)
+        first = control.plan(card, {}, {})
+        q = control.fallback(first, call.get("lang"), "") if "ask" in first else ""
+        reply = f"{d.get('reply', '')} {i18n.t('ticket_noted', call.get('lang'), no=_speak(ticket['ticket_no']))} " \
+                f"{i18n.t('next_topic', call.get('lang'), topic=card.get('title') or nxt)} {q}".strip()
+        _speak_soon(reply, call.get("lang"))
+        _log_turn(call_id, "agent", reply, ts, engine=d["engine"])
+        return {"call_id": call_id, "reply": reply, "ended": False, "call": public_call(call_id), "turn": info,
+                "ticket": ticket}
     if action == "continue":
         _speak_soon(d["reply"], call.get("lang"))
         _log_turn(call_id, "agent", d["reply"], ts, engine=d["engine"])
@@ -368,8 +491,7 @@ def _finish(call, ts, action, reply, d, outcome=None):
 
     if action == "create_ticket":
         ticket = _create_ticket(call, ts, escalated=False, summary=d.get("summary"))
-        sla = CATEGORIES.get(call["intent"], {}).get("sla_hours", 24)
-        done = i18n.t("ticket_raised", lang, no=_speak(ticket["ticket_no"]), rm=rm_first, sla=sla)
+        done = i18n.t("ticket_raised", lang, no=_speak(ticket["ticket_no"]), rm=rm_first)
         reply = f"{reply} {done}".strip()
         outcome = outcome or "ticket_raised"
     elif action == "escalate":
@@ -423,8 +545,11 @@ def _ticket_status_reply(call):
 
 
 def _create_ticket(call, ts, escalated, reason=None, summary=None):
-    cat = call["intent"] if call["intent"] in CATEGORIES else "unclassified"
-    cfg = CATEGORIES.get(cat, {})
+    card = cards.get(call.get("card_id")) if call.get("card_id") else None
+    cat = card["id"] if card else (call["intent"] if call["intent"] in CATEGORIES else
+                                   ("off_tree" if call.get("card_id") == "off_tree" else "unclassified"))
+    cfg = CATEGORIES.get(cat, {}) if not card else {"slots": [x["key"] for x in cards.details(card) if x.get("required")],
+                                                     "priority": "medium", "sla_hours": 24}
     req = cfg.get("slots", [])
     slots = {k: v for k, v in (call["slots"] or {}).items() if not k.startswith("_")}
     completeness = round(sum(1 for s in req if slots.get(s)) / len(req), 2) if req else 1.0

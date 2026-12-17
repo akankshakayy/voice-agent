@@ -76,10 +76,16 @@ PHRASES = {
         "en": "Sorry, I couldn't hear that clearly. Could you please say it again?",
     },
     "ticket_raised": {
-        "hi": "आपका ticket raise हो गया है, number {no}। {rm} जी की team {sla} घंटे के अंदर इसे देखेगी। धन्यवाद!",
-        "en": "Your ticket has been raised, number {no}. {rm}'s team will look into it within {sla} hours. Thank you!",
+        "hi": "आपका ticket raise हो गया है, number {no}। {rm} जी की team इसे देखेगी। धन्यवाद!",
+        "en": "Your ticket has been raised, number {no}. {rm}'s team will look into it. Thank you!",
     },
     "reference": {"hi": "Reference number {no}।", "en": "Reference number {no}."},
+    "off_tree": {"hi": "समझ गई जी। मैंने आपकी बात आपके शब्दों में नोट कर ली है, आपके RM इसे देखेंगे।",
+                 "en": "I see. I have noted this in your words, and your RM will look into it."},
+    "ack_ok": {"hi": "ठीक है जी।", "en": "Okay."},
+    "noted_close": {"hi": "ठीक है जी, मैंने सब नोट कर लिया है।", "en": "Okay, I have noted everything."},
+    "ticket_noted": {"hi": "इसका ticket number {no} है।", "en": "The ticket number for this is {no}."},
+    "next_topic": {"hi": "अब आपकी दूसरी बात, {topic}।", "en": "Now your other point, {topic}."},
     "bye": {"hi": "धन्यवाद! आपका दिन शुभ हो।", "en": "Thank you! Have a good day."},
     "no_tickets": {
         "hi": "आपके नाम पर अभी कोई complaint दर्ज नहीं है। अगर कोई नई समस्या है तो बताइए।",

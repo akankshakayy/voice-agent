@@ -122,6 +122,11 @@ AGENT_TURN_TOOL = {
                            "description": "False if the caller's last message was unclear, garbled or off-topic."},
             "language": {"type": "string", "enum": ["hi", "hinglish", "en", "other"]},
             "intent": {"type": "string", "enum": INTENTS},
+            "use_case": {"type": "string",
+                         "description": "Card id from USE CASES for what the caller is talking about now; 'off_tree' "
+                                        "if the topic is in no card; 'unknown' if not clear yet."},
+            "other_use_cases": {"type": "array", "items": {"type": "string"},
+                                "description": "Other card ids the caller raised in this call, still to handle."},
             "intent_confidence": {"type": "number", "minimum": 0, "maximum": 1},
             "slots": {"type": "object", "additionalProperties": {"type": "string"},
                       "description": "All issue details collected so far (cumulative), using the slot keys listed."},
@@ -188,7 +193,18 @@ def _system_prompt(state: dict, split: bool = False, with_playbook: bool = True)
     slot_keys = ", ".join(f"{k} ({v})" for k, v in SLOT_LABELS.items())
     misheard_hint = misheard.hint()
 
-    if outbound:
+    use_cards = cards_on()
+    if use_cards and not outbound:
+        job = """YOUR JOB ON THIS CALL
+1. Identify the use case from USE CASES below (set use_case to its id). A caller can raise several: handle the current
+   one, list the rest in other_use_cases. A topic in no card: use_case=off_tree.
+2. CALL STATE tells you the card for the current use case: its details in order, which are KNOWN, and the NEXT one
+   to ask. Record every detail the caller gives in slots. Ask exactly ONE question per reply, never a known detail.
+3. When CALL STATE says all required details are in, take the end step it names, with one short closing sentence.
+4. Escalate (action=escalate, give escalation_reason) at once when the CSP is angry, asks for a person or their RM,
+   reports fraud, mis-selling or harassment, threatens to close the centre or go to the police or bank.
+5. Never improvise an answer you were not given. Unclear message: understood=false and ask them to repeat once."""
+    elif outbound:
         from .taxonomy import OUTBOUND_PURPOSES
         goal = OUTBOUND_PURPOSES.get(purpose, OUTBOUND_PURPOSES["support"])
         job = f"""YOU CALLED THIS CSP. Purpose: {goal['label']}. The system has already greeted them and said why you are
@@ -224,7 +240,7 @@ commitment the CSP makes, a document to send, a callback promised: each is an op
 CATEGORIES
 {cats}
 
-{playbook("outbound" if outbound else "inbound") if with_playbook else ""}
+{_cards_menu() if use_cards else (playbook("outbound" if outbound else "inbound") if with_playbook else "")}
 DETAIL (SLOT) KEYS: {slot_keys}
 Record in `slots` EVERY detail the caller has stated anywhere in the call, starting with their very first
 message - e.g. "I deposited 10000 by NEFT, UTR 412398765432" -> amount=10000, payment_mode=NEFT,
@@ -264,6 +280,10 @@ If the last message was unclear or garbled, set understood=false and politely as
 
     # TIER 3: Current state (grows with each turn)
     slots = {k: v for k, v in (state.get("slots") or {}).items() if not k.startswith("_")}
+    if state.get("control_text"):
+        tier_medium += f"{state['control_text']}\n"
+    if state.get("examples_text"):
+        tier_medium += f"{state['examples_text']}\n"
     tier_low = f"""- Current understanding: intent={state.get('intent')} confidence={state.get('intent_confidence')} details={json.dumps(slots, ensure_ascii=False)}
 - Confirmation already asked: {'yes' if (state.get('slots') or {}).get('_asked') == '_confirm' else 'no'}
 - Intent confidence below {INTENT_CONFIDENCE_MIN} means you should ask a clarifying question instead of guessing.
@@ -282,6 +302,16 @@ If the last message was unclear or garbled, set understood=false and politely as
     }
 
     return prompt, tier_tokens
+
+
+def cards_on() -> bool:
+    """AGENT_CARDS=off runs the old playbook prompt, for comparison."""
+    return os.environ.get("AGENT_CARDS", "on").lower() != "off"
+
+
+def _cards_menu() -> str:
+    from . import cards
+    return "USE CASES (id: title | what CSPs typically say):\n" + cards.menu() + "\n"
 
 
 def _build_messages(state: dict, user_text: str) -> list[dict]:
@@ -368,6 +398,8 @@ def _parse(out: dict, state: dict, engine: str, latency: float, tin: int, tout: 
         "understood": bool(out.get("understood", True)),
         "language": out.get("language", "hinglish"),
         "intent": intent if intent in INTENTS else "unknown",
+        "use_case": str(out.get("use_case") or "unknown"),
+        "other_use_cases": [str(x) for x in (out.get("other_use_cases") or []) if x],
         "intent_confidence": float(out.get("intent_confidence") or 0),
         "slots": merged,
         "sentiment": out.get("sentiment", "neutral"),
