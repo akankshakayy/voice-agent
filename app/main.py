@@ -74,6 +74,11 @@ async def lifespan(_app):
     except Exception:
         log.exception("Re-queueing untranscribed recordings failed")
 
+    try:
+        recordings.requeue_rate_limited()
+    except Exception:
+        log.exception("Re-queueing rate-limited recordings failed")
+
     # RM recordings the phone cut short (under 5 s of real audio) are set aside, out of every queue
     threading.Thread(target=recordings.sweep_too_short, daemon=True, name="too-short-sweep").start()
 

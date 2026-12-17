@@ -1136,8 +1136,61 @@ def _write_summary(rec_id: int):
         return
     try:
         report.make_summary(rec_id)
+    except (report.RateLimited, llm_chain.RateLimited, llm_chain.NoReview) as e:
+        log.warning("Summary for recording %d not written yet, tried again later: %s", rec_id, str(e)[:200])
     except Exception:
         log.exception("Summary failed for recording %d", rec_id)
+
+
+def summary_retry_due(now: float | None = None, limit: int = 3) -> list[int]:
+    """Done recordings whose summary was put off by a busy or used-up model and whose next try is due."""
+    rows = db.q("""SELECT id FROM recordings WHERE status='done' AND (report_md IS NULL OR report_md='')
+                   AND json_extract(timing_json, '$.summary_retry.next') <= ?
+                   ORDER BY json_extract(timing_json, '$.summary_retry.next') LIMIT ?""", (now or time.time(), limit))
+    return [r["id"] for r in rows]
+
+
+def retry_summaries(limit: int = 3) -> int:
+    """Write the summaries that are due again (a few per pass, never while new uploads wait or another run is busy)."""
+    if not _busy.acquire(blocking=False):
+        return 0
+    try:
+        ids = summary_retry_due(limit=limit)
+        for i in ids:
+            _write_summary(i)
+            if i in summary_retry_due(limit=10 ** 6):     # nothing rescheduled or wrote it (e.g. no model set): stop
+                t = json.loads((db.q("SELECT timing_json FROM recordings WHERE id=?", (i,), one=True) or {})
+                               .get("timing_json") or "{}")
+                t.pop("summary_retry", None)
+                db.update("recordings", i, timing_json=t)
+        return len(ids)
+    finally:
+        _busy.release()
+
+
+_RATE_LIMIT_SQL = "(lower({c}) LIKE '%rate limit%' OR {c} LIKE '%RateLimit%' OR {c} LIKE '%429%' OR lower({c}) LIKE '%quota%')"
+
+
+def requeue_rate_limited(now: float | None = None) -> dict:
+    """Recordings that older code failed because a free model was busy or out of quota go back in line: reviews
+    to 'new', summaries into the summary retry queue (due now). Safe to run at every start-up."""
+    now = now or time.time()
+    reviews = db.q(f"""SELECT id FROM recordings WHERE status='failed' AND {_RATE_LIMIT_SQL.format(c="COALESCE(error, '')")}
+                       AND transcript_json IS NOT NULL AND transcript_json NOT IN ('', '[]')""")
+    for r in reviews:
+        db.update("recordings", r["id"], status="new", attempts=0, error=None, next_try_at=None)
+    summaries = db.q(f"""SELECT id, report_error FROM recordings WHERE status='done' AND (report_md IS NULL OR report_md='')
+                         AND {_RATE_LIMIT_SQL.format(c="COALESCE(report_error, '')")}""")
+    for r in summaries:
+        report.schedule_summary_retry(r["id"], r["report_error"] or "rate limit", now=now - SUMMARY_DUE_NOW)
+    res = {"reviews": len(reviews), "summaries": len(summaries)}
+    if reviews or summaries:
+        log.warning("Re-queued after rate limits: %d review(s), %d summary(ies)", res["reviews"], res["summaries"])
+        wake()
+    return res
+
+
+SUMMARY_DUE_NOW = 1800 * 2 ** 11    # schedule_summary_retry(now - this): the first try is due at once
 
 
 _busy = threading.Lock()
@@ -1350,6 +1403,12 @@ def processing_loop(stop: threading.Event):
                 except Exception:
                     log.exception("Recordings run failed")
                     next_try = time.time() + 1800
+            if not _count_new() and not paused():
+                try:
+                    if retry_summaries():
+                        continue                 # more may be due: check again without waiting
+                except Exception:
+                    log.exception("Summary retry pass failed")
             if BACKFILL and time.time() >= next_backfill and not _count_new() and not paused():
                 try:
                     res = backfill_batch()
