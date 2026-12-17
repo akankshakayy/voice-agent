@@ -234,8 +234,9 @@ def fallback(step: dict, lang: str, ack: str) -> str:
 def instructions(card: dict | None, slots: dict, control: dict, step: dict, lang: str) -> str:
     """What the brain is told about the use case this turn (goes into CALL STATE)."""
     if not card:
-        return ("USE CASE: not identified yet. Identify it from the USE CASES list (use_case = its id; off_tree if the "
-                "topic is not in the list at all). Ask one short question to understand the issue if needed.")
+        return ("USE CASE: not identified yet. Pick the closest one from the USE CASES list as soon as the caller's "
+                "words point to one (use_case = its id; you can change it later; off_tree if the topic is in no card "
+                "at all). Only when there is no topic yet, ask one short question to understand the issue.")
     lines = [f"USE CASE: {card['id']} - {card.get('title')}" + (" (DRAFT card)" if card.get("status") != "REVIEWED" else "")]
     det = []
     for d in cards.details(card):

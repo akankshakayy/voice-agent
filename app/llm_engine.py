@@ -268,8 +268,10 @@ def _system_prompt(state: dict, split: bool = False, with_playbook: bool = True)
     use_cards = cards_on()
     if use_cards and not outbound:
         job = """YOUR JOB ON THIS CALL
-1. Identify the use case from USE CASES below (set use_case to its id). A caller can raise several: handle the current
-   one, list the rest in other_use_cases. A topic in no card: use_case=off_tree.
+1. Identify the use case from USE CASES below (set use_case to its id). As soon as the caller's words point to a use
+   case, pick the closest one, even if unsure: you can change it on a later turn. use_case=unknown only when there is
+   no topic at all yet (a greeting, a garbled line). A caller can raise several: handle the current one, list the
+   rest in other_use_cases. A topic in no card at all: use_case=off_tree.
 2. CALL STATE tells you the card for the current use case: its details in order, which are KNOWN, and the NEXT one
    to ask. Record every detail the caller gives in slots. Ask exactly ONE question per reply, never a known detail.
 3. When CALL STATE says all required details are in, take the end step it names, with one short closing sentence.

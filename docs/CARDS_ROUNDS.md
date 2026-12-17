@@ -121,3 +121,65 @@ Coverage: **48** use cases with cards (agent), **48** with tests, **4** with >= 
 | wallet_settlement_unexplained_wallet_deduction | D | 2 | 50% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.7 s | ❌ |
 
 Fixed after round 2: the caller's own ID and registered number come from the CSP record (never asked); another topic becomes a note on the ticket instead of a mid-call card switch (duplicate tickets); broken JSON from the CLI brain repaired (7 of 10 fallbacks). The judge is now told the app knows the caller (rubric change from round 3).
+
+## Round 3 (2026-12-17 16:08, brain claude-code:haiku)
+
+Coverage: **48** use cases with cards (agent), **48** with tests, **4** with >= 5 tests, **0** meet every target (on >= 5 tests). Cases 108, errors 0, fallbacks to rules 0 turns, median turn 2.1 s.
+
+✅ meets all targets on >= 5 tests · ✅* meets them on fewer than 5 tests (not counted) · ❌ misses one. R = reviewed card, D = DRAFT.
+
+| Use case | Card | Tests | Use case right | Details | Re-asked | 2-question turns | End step right | Rule breaks | Judge | Median turn | Targets |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| aeps_debited_not_received | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.0 s | ✅* |
+| device_mapping | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 1.6 s | ✅* |
+| documents_reminder | R | 5 | 100% | 100% | 0 | 1 | 80% | 0 | 3.0 (min 2) | 2.1 s | ❌ |
+| login_locked | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 5.0 (min 5) | 1.7 s | ✅* |
+| pending_followup | R | 5 | 40% | 75% | 0 | 0 | 40% | 0 | 2.4 (min 2) | 2.3 s | ❌ |
+| settlement_wrong_account | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.1 s | ❌ |
+| slab_reminder | R | 5 | 20% | 75% | 0 | 0 | 40% | 0 | 2.4 (min 2) | 2.9 s | ❌ |
+| topup_not_credited | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 3) | 1.9 s | ❌ |
+| transactions_blocked | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 2.5 s | ✅* |
+| withdrawal_limit | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.0 s | ❌ |
+| withdrawal_not_received | R | 5 | 100% | 100% | 0 | 0 | 100% | 0 | 3.8 (min 3) | 1.8 s | ❌ |
+| account_enrolment_process_account_opening_failing | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 2.3 s | ✅* |
+| account_enrolment_process_enrolment_without_customer_consent | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 2) | 2.7 s | ❌ |
+| account_enrolment_process_scheme_enrolment_failing | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 3) | 1.9 s | ❌ |
+| account_enrolment_process_slip_reprint | D | 2 | 100% | – | 0 | 0 | 100% | 0 | 2.0 (min 2) | 3.7 s | ❌ |
+| account_opening_status_check | D | 2 | 50% | 83% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 1.8 s | ❌ |
+| bank_portal_details_form | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 1.7 s | ✅* |
+| biometric_scanner_issue | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.1 s | ✅* |
+| blocked_for_missed_slab | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 2.4 s | ❌ |
+| commission_and_report_queries | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.3 s | ✅* |
+| credit_facility_credit_limit_enquiry | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.5 s | ❌ |
+| csp_certificate_and_company_documents | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 1.9 s | ❌ |
+| csp_disputes_slab | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 3.2 s | ❌ |
+| csp_profile_update | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 4) | 2.4 s | ✅* |
+| customer_txn_failure_responsibility_dispute | D | 2 | 50% | 100% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 3.2 s | ❌ |
+| device_order_and_installation | D | 2 | 50% | 67% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.4 s | ❌ |
+| device_terminal_tablet_setup | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.0 s | ❌ |
+| device_terminal_terminal_subscription_expired | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 3.0 s | ❌ |
+| loan_application_help | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 2.5 s | ❌ |
+| low_activity_follow_up | D | 2 | 50% | 100% | 0 | 0 | 50% | 0 | 2.5 (min 2) | 2.0 s | ❌ |
+| marketing_material_banner_customisation | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 2) | 1.9 s | ❌ |
+| onboarding_compliance_id_creation | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 2) | 1.9 s | ❌ |
+| onboarding_compliance_id_transfer_to_another_person | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 2) | 2.0 s | ❌ |
+| onboarding_compliance_new_csp_enquiry | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 2.2 s | ❌ |
+| rm_support_availability_complaint | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.3 s | ✅* |
+| rm_support_csp_complaint_about_rm_treatment | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.1 s | ✅* |
+| rm_support_follow_group_for_updates | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 2) | 1.8 s | ❌ |
+| rm_support_guidance | D | 2 | 0% | 75% | 0 | 0 | 100% | 0 | 3.5 (min 2) | 1.7 s | ❌ |
+| rm_support_loan_lead | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 2.8 s | ❌ |
+| service_access_deactivation_reactivation | D | 2 | 100% | 100% | 0 | 0 | 50% | 0 | 3.5 (min 3) | 3.2 s | ❌ |
+| service_access_login_block_warning_for_missed_biometric_login | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 3.6 s | ❌ |
+| slab_target_csp_inactive | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.3 s | ❌ |
+| territory_conflict_another_agent_placed_near_the_csp | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 2.2 s | ✅* |
+| unable_to_log_in | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 4) | 2.4 s | ✅* |
+| wallet_debit_dispute | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.5 s | ✅* |
+| wallet_settlement_balance_report_unavailable | D | 2 | 50% | 50% | 0 | 0 | 50% | 0 | 2.0 (min 2) | 3.3 s | ❌ |
+| wallet_settlement_settlement_otp_not_received | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.2 s | ✅* |
+| wallet_settlement_unexplained_wallet_deduction | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 2) | 2.7 s | ❌ |
+
+Round 3 in short: 15 use cases meet every target on their (fewer than 5) tests; 0 on 5+ tests. Totals over 108 cases, rounds 1 -> 2 -> 3: use case right 95 -> 89 -> 94, end step right 95 -> 94 -> 98, re-asked 3 -> 5 -> 0, two-question turns 3 -> 6 -> 1, rule breaks 2 -> 0 -> 0, fallbacks to rules 2 -> 10 -> 0, judge mean 3.44 -> 3.20 -> 3.41 (cases below 3: 26 -> 31 -> 25), median turn 3.3 -> 2.2 -> 2.1 s.
+
+Whole-tree identification, round 3 (pick the closest card as soon as the words point to one): 24/58 right (41%), 25 no card after turn 1 (was 32), wrong card 9 (was 3). Many openings are mid-call fragments of real calls; the misses cluster on the RM-initiated cards (documents, pending follow-up) whose real openings are replies, not topics.
+
