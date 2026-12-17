@@ -116,6 +116,10 @@ def _validate(card: dict, slots: dict) -> list[str]:
     for d in card.get("details") or []:
         if not d.get("key") or not d.get("ask_hi") or d["ask_hi"].count("?") > 1:
             errs.append(f"detail {d.get('key')}")
+        else:
+            from app import control
+            if control.count_questions(d["ask_hi"], card) != 1:
+                errs.append(f"detail {d['key']}: ask_hi must be exactly one question")
     return errs
 
 
