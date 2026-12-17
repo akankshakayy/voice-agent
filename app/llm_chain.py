@@ -190,7 +190,7 @@ def gemini_call(model_id: str, system: str, user: str, tool: dict, max_tokens: i
             body["contents"][0]["parts"][0]["text"] = (
                 f"{system}\n\nAnswer with one JSON object only (no other text), matching this JSON schema for "
                 f"\"{tool['name']}\":\n{json.dumps(tool['parameters'], ensure_ascii=False)}\n\n{user}")
-        c = client or httpx.Client(timeout=300)
+        c = client or httpx.Client(timeout=float(os.environ.get("GEMINI_TIMEOUT", "120")))
         try:
             resp = c.post(GEMINI_URL.format(model=model_id), json=body, headers={"x-goog-api-key": key})
         finally:
@@ -298,6 +298,16 @@ RETRIES = int(os.environ.get("LLM_RETRIES", "3"))           # extra tries per mo
 RETRY_WAITS = [20, 60, 120]                                  # seconds before each extra try
 
 
+BUSY_PAUSE = int(os.environ.get("LLM_BUSY_PAUSE", "600"))    # an overloaded model ("high demand") is left alone this long
+_busy_until: dict[str, float] = {}
+
+
+def _overloaded(e: Exception) -> bool:
+    """The provider says the model is overloaded (503 / UNAVAILABLE / high demand): retrying it soon only wastes minutes."""
+    text = str(e)
+    return bool(re.search(r"\(503\)|UNAVAILABLE|high demand|overloaded", text, re.I))
+
+
 class NoReview(RuntimeError):
     """Every model in the chain failed or gave an unusable answer: the caller retries later, never stores it empty."""
 
@@ -338,6 +348,8 @@ def structured(system: str, user: str, tool: dict, groq_fallback=None, max_token
                     continue
                 tries.append({"model": model, "error": None})
                 return args, model, {"tries": tries}
+            if _busy_until.get(m, 0) > time.time():     # overloaded a moment ago: straight to the next model
+                continue
             w = wait_for(m, tokens)
             if w > 0:
                 waits.append(w)
@@ -361,6 +373,10 @@ def structured(system: str, user: str, tool: dict, groq_fallback=None, max_token
                 except Exception as e:                   # noqa: BLE001 - transient ones are retried, others skip
                     tries.append({"model": m, "error": f"{type(e).__name__}: {str(e)[:200]}"})
                     log.warning("%s failed (try %d): %s", m, i + 1, str(e)[:200])
+                    if _overloaded(e):
+                        _busy_until[m] = time.time() + BUSY_PAUSE
+                        log.warning("%s is overloaded: next model now, %s left alone for %d s", m, m, BUSY_PAUSE)
+                        break
                     if _transient(e) and i < RETRIES:
                         sleep(RETRY_WAITS[min(i, len(RETRY_WAITS) - 1)])
                         continue
