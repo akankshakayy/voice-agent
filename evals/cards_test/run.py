@@ -72,7 +72,7 @@ def run_case(case: dict, brain: str) -> dict:
         convo += [{"who": "csp", "text": text}, {"who": "agent", "text": res["reply"]}]
         turns.append({"csp": text, "reply": res["reply"], "wall_ms": wall, "brain_ms": tu.get("brain_ms"),
                       "engine": tu.get("engine"), "model": tu.get("model"), "fallback": bool(tu.get("fallback")),
-                      "error": tu.get("error"), "card": c["card_id"], "slots_before": slots_before,
+                      "error": tu.get("error"), "control": tu.get("control"), "card": c["card_id"], "slots_before": slots_before,
                       "slots": {k: v for k, v in json.loads(c["slots_json"] or "{}").items() if not k.startswith("_")},
                       "ended": bool(res.get("ended"))})
         if res.get("ended"):

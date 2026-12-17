@@ -56,20 +56,20 @@ PHRASES = {
         "en": "Thank you {name} ji, I have found your account. Please tell me the problem.",
     },
     "human_escalate": {
-        "hi": "बिल्कुल, मैं आपकी बात आपके RM तक पहुँचा रही हूँ। वे आपको जल्दी call करेंगे।",
-        "en": "Of course, I am passing this to your RM. They will call you back shortly.",
+        "hi": "बिल्कुल, मैं आपकी बात आपके RM तक पहुँचा रही हूँ। वे आपसे बात करेंगे।",
+        "en": "Of course, I am passing this to your RM. They will get back to you.",
     },
     "angry_escalate": {
-        "hi": "माफ़ कीजिए, आपको इतनी परेशानी हुई। मैं यह call अभी आपके RM को दे रही हूँ, वे आपसे जल्दी बात करेंगे।",
-        "en": "I am sorry for the trouble you have had. I am handing this to your RM right now, they will speak with you soon.",
+        "hi": "माफ़ कीजिए, आपको इतनी परेशानी हुई। मैं यह call अभी आपके RM को दे रही हूँ, वे आपसे बात करेंगे।",
+        "en": "I am sorry for the trouble you have had. I am handing this to your RM right now, they will speak with you.",
     },
     "max_turns": {
-        "hi": "मैं यह call आपके RM को forward कर रही हूँ, वे आपसे जल्दी बात करेंगे।",
-        "en": "I am forwarding this call to your RM, they will speak with you soon.",
+        "hi": "मैं यह call आपके RM को forward कर रही हूँ, वे आपसे बात करेंगे।",
+        "en": "I am forwarding this call to your RM, they will speak with you.",
     },
     "not_understood_final": {
-        "hi": "माफ़ कीजिए, मुझे आपकी बात ठीक से समझ नहीं आ रही। मैं आपके RM को बता रही हूँ, वे आपको जल्द call back करेंगे।",
-        "en": "Sorry, I am not able to understand you clearly. I am informing your RM, they will call you back soon.",
+        "hi": "माफ़ कीजिए, मुझे आपकी बात ठीक से समझ नहीं आ रही। मैं आपके RM को बता रही हूँ, वे आपको call back करेंगे।",
+        "en": "Sorry, I am not able to understand you clearly. I am informing your RM, they will call you back.",
     },
     "not_understood_retry": {
         "hi": "माफ़ कीजिए, आवाज़ साफ़ नहीं आई। क्या आप एक बार फिर से बता सकते हैं?",
@@ -101,8 +101,8 @@ PHRASES = {
     "st_closed": {"hi": "बंद हो चुका है", "en": "has been closed"},
     # Rules engine
     "confirm_declined": {
-        "hi": "ठीक है, मैं आपके RM को यह call forward कर रही हूँ, वे आपसे जल्दी संपर्क करेंगे।",
-        "en": "Alright, I am forwarding this call to your RM, they will contact you soon.",
+        "hi": "ठीक है, मैं आपके RM को यह call forward कर रही हूँ, वे आपसे संपर्क करेंगे।",
+        "en": "Alright, I am forwarding this call to your RM, they will contact you.",
     },
     "unclear_intent": {
         "hi": "माफ़ कीजिए, मैं समझ नहीं पाई। क्या आपकी समस्या money transfer, AePS, wallet, commission, bill payment या app से जुड़ी है?",

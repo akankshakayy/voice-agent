@@ -34,8 +34,8 @@ _DIGITS = re.compile(r"\d[\d,]*(?:\.\d+)?")
 # Words that show which detail a question is about (generic, by slot key family; anything else uses the card's own
 # question and label words)
 _KEY_WORDS = {
-    "amount": r"कितने\s*(?:रुपये|रुपए|का)|amount|राशि|कितना पैसा|how much",
-    "time": r"कितने\s*बजे|किस\s*(?:दिन|तारीख|समय)|कब\b|when|what time|which day|date|time",
+    "amount": r"कितने\s*(?:रुपये|रुपए|का)|कितनी\s*(?:रकम|राशि|limit)|amount|राशि|रकम|कितना पैसा|how much|₹",
+    "time": r"कितने\s*बजे|किस\s*(?:दिन|तारीख|समय)|कब\b|तारीख|समय|बजे|when|what time|which day|date|time",
     "bank": r"bank|बैंक",
     "id": r"\bid\b|आईडी|utr|rrn|qid|reference|transaction\s*id|ticket\s*(?:number|नंबर)|user\s*code",
     "debited": r"कट\s*गया|कटा|debit",
@@ -108,6 +108,15 @@ _STOP = {"आपके", "आपका", "आपकी", "आप", "क्या
          "कौन", "सा", "हो", "तो", "भी", "ही", "जी", "for", "from", "did", "does", "any", "can", "nahi", "नहीं"}
 
 
+_PLACEHOLDER = re.compile(r"^\s*(?:not\s+(?:known|given|provided|mentioned|asked|applicable)|unknown|n/?a|none|nil|-+|"
+                          r"पता\s*नहीं|नहीं\s*पता|pata\s*nahi|\?+)\s*$", re.I)
+
+
+def placeholder(v) -> bool:
+    """A slot value that says nothing ("not known", "unknown", "N/A")."""
+    return bool(_PLACEHOLDER.match(str(v or ""))) or str(v or "").lower().endswith(" not known")
+
+
 def plan(card: dict | None, slots: dict, control: dict) -> dict:
     """What the call does next: {"ask": detail} or {"end": end_step} or {"identify": True} (no card yet)."""
     if not card:
@@ -133,11 +142,54 @@ def note_asked(control: dict, slots: dict, card: dict | None, asked_key: str | N
 
 
 def allowed_numbers(*texts) -> set[str]:
+    """Figures someone gave, also as spoken in thousands / lakhs ("86,000" -> 86 हज़ार)."""
     out = set()
     for t in texts:
         for m in _DIGITS.findall(str(t or "")):
-            out.add(m.replace(",", ""))
+            n = m.replace(",", "")
+            out.add(n)
+            if n.isdigit():
+                v = int(n)
+                for unit in (1000, 100000):
+                    if v >= unit and v % (unit // 10) == 0:
+                        out.add(f"{v / unit:g}")
     return out
+
+
+def _missing(card: dict | None, slots: dict, skipped=()) -> list[dict]:
+    """The card's details still unknown (required or not: a question about an optional one is fine too)."""
+    return [d for d in (cards.details(card) if card else []) if d["key"] not in skipped
+            and not str(slots.get(d["key"]) or "").strip()]
+
+
+def repair(reply: str, step: dict, card: dict | None, slots: dict, allowed: set[str], skipped=()) -> tuple[str, list]:
+    """Fix a reply in code, without asking the brain again: drop sentences that break a rule (promised time,
+    password/OTP ask, figures nobody gave); at the end step drop questions; when asking, keep the first question
+    about a detail the card still needs (any order) and drop the other questions. Returns (reply, what was dropped);
+    the reply may come back without a question when none was acceptable."""
+    keep, dropped = [], []
+    missing = _missing(card, slots, skipped)
+    known = {k for k, v in slots.items() if str(v or "").strip()}
+    asked = False
+    for sent in _SPLIT.split((reply or "").strip()):
+        if not sent.strip():
+            continue
+        is_q = sent.strip().endswith(("?", "？")) or bool(_ASK_VERBS.search(sent))
+        bad = [n for n in allowed_numbers(sent) if n not in allowed and len(n.replace(".", "")) >= 2]
+        if _TIME_PROMISE.search(sent) or _SECRET_ASK.search(sent) or bad:
+            dropped.append(("rule", sent))
+            continue
+        if is_q:
+            ok = ("ask" in step and not asked and count_questions(sent, card) == 1 and not reasks(sent, card, known)
+                  and (any(asks_about(sent, d) for d in missing) or not card))
+            if "end" in step and step["end"] == "end_call":
+                ok = not asked
+            if not ok:
+                dropped.append(("question", sent))
+                continue
+            asked = True
+        keep.append(sent.strip())
+    return " ".join(keep), dropped
 
 
 def problems(reply: str, step: dict, card: dict | None, slots: dict, allowed: set[str]) -> list[str]:
@@ -156,8 +208,9 @@ def problems(reply: str, step: dict, card: dict | None, slots: dict, allowed: se
             again = reasks(qs[0], card, known)
             if again:
                 out.append(f"it asks again for '{again}', which is already known")
-            if not any(asks_about(q, step["ask"]) for q in qs):
-                out.append(f"the question must be about '{step['ask']['label']}'")
+            missing = _missing(card, slots) or [step["ask"]]
+            if not any(asks_about(q, d) for q in qs for d in missing):
+                out.append(f"the question must be about '{step['ask']['label']}' (or another missing detail)")
     elif len(qs) > 1:
         out.append(f"ask exactly one question (found {len(qs)})")
     if _TIME_PROMISE.search(reply or ""):

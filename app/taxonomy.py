@@ -173,6 +173,7 @@ except (OSError, ValueError):
     pass
 
 # Phrases meaning "connect me to a human / my RM"
+FRAUD = ["fraud", "dhokha", "धोखा", "scam", "hack", "हैक", "chori", "चोरी", "फ्रॉड", "police", "पुलिस", "धमकी"]
 HUMAN_REQUEST = ["rm se baat", "rm sir", "rm madam", "insaan", "human", "manager se", "agent se baat",
                  "kisi aadmi", "real person", "आरएम", "मैनेजर से", "इंसान",
                  "talk to my rm", "speak to my rm", "talk to rm", "speak to rm", "connect me to", "talk to a person"]
