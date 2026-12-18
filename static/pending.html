@@ -52,5 +52,6 @@ setInterval(async () => {
   try { const u = await (await fetch("api/auth/me")).json(); if (u.role && u.role !== "pending") location.href = "./"; } catch (e) {}
 }, 10000);
 </script>
+<script src="static/assistant.js"></script>
 </body>
 </html>

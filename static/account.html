@@ -129,5 +129,6 @@ $("everywhere").onclick = async () => {
 fetch("api/auth/options").then(r => r.json()).then(o => { OPTS = o; $("pwHint").textContent = `At least ${o.min_password} characters.`; })
   .catch(() => {}).finally(load);
 </script>
+<script src="static/assistant.js"></script>
 </body>
 </html>

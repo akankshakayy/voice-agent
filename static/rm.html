@@ -90,6 +90,9 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {
   ["fStatus", "fCat"].forEach(id => $(id).onchange = renderTickets);
   $("fSearch").oninput = renderTickets;
   $("drawerBg").onclick = closeDrawer;
+  { const q = new URLSearchParams(location.search);   // links from the Sahayak assistant: ?status=open&ticket=42
+    if (q.get("status") && [...$("fStatus").options].some(o => o.value === q.get("status"))) $("fStatus").value = q.get("status");
+    if (+q.get("ticket")) setTimeout(() => openTicket(+q.get("ticket")), 300); }
   refresh(); setInterval(refresh, 5000);
 })();
 
@@ -215,5 +218,6 @@ async function saveTicket(id) {
   await openTicket(id); refresh();
 }
 </script>
+<script src="static/assistant.js"></script>
 </body>
 </html>
