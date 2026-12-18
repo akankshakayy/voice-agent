@@ -57,5 +57,20 @@ def send(to: str, subject: str, text: str) -> bool:
     return True
 
 
+def alert(subject: str, text: str) -> bool:
+    """An alert to every admin (ADMIN_EMAILS): release blocked, a target dropped, a scheduled run failed. Alerts carry
+    measures and test names only, never CSP data. Sent at once (the caller is a script, not a page)."""
+    to = [e.strip() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()]
+    if not (configured() and to):
+        return False
+    for addr in to:
+        try:
+            _deliver(addr, subject, text)
+        except Exception as e:  # noqa: BLE001 - one bad address never stops the others
+            log.error("Alert email could not be sent: %s", type(e).__name__)
+            return False
+    return True
+
+
 def _spawn(fn):
     threading.Thread(target=fn, daemon=True, name="mail").start()

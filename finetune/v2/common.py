@@ -35,12 +35,19 @@ def cli_json(system: str, prompt: str, model: str = DRAFT_MODEL, timeout: int = 
     from finetune.extract_calls import _cli_env
     cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--no-session-persistence",
            "--tools", "", "--system-prompt", system]
+    import os
+    import time
+    from harness.trace import record
+    agent, t0 = os.environ.get("HARNESS_AGENT", "offline_scripts"), time.time()
     with tempfile.TemporaryDirectory() as cwd:
         r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=_cli_env(), cwd=cwd)
     res = json.loads(r.stdout) if r.stdout.strip().startswith("{") else {}
     if r.returncode != 0 or res.get("is_error"):
+        record(agent, model, (time.time() - t0) * 1000, False, note=str(res.get("result") or r.stderr)[:200],
+               runtime="bridge")
         raise RuntimeError(f"cli rc={r.returncode} {str(res.get('result') or r.stderr)[:300]}")
     used = ",".join(sorted((res.get("modelUsage") or {}).keys())) or model
+    record(agent, used, (time.time() - t0) * 1000, True, runtime="bridge", usd=res.get("total_cost_usd"))
     m = re.search(r"\{.*\}", res.get("result") or "", re.S)
     if not m:
         raise ValueError(f"no JSON in answer: {(res.get('result') or '')[:200]!r}")

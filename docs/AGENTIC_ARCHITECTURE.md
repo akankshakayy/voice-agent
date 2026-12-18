@@ -116,3 +116,33 @@ proposals) and test results; it cannot change live data, tickets, cards or setti
 | 5 | 20 Jan | Learning agent: proposals only, approve on /harness | one full cycle ending in an approved card update |
 | 6 | 27 Jan | Follow-up agent | overdue and repeat items flagged against hand-checked tickets |
 | 7 | after GPU | bridge jobs to the server; outbound planner, ops Q&A | each agent's gate passes on the server runtime |
+
+## Build status
+
+### Phase 1: harness core (18 Dec, done)
+
+- **Registry:** `harness/agents.json`: the five agents with goal, trigger, runtime now / after the GPU, models,
+  tools, permissions, never-gated and gated actions, the files their version is hashed from, and their test sets
+  with targets and tolerances.
+- **Versions:** `python -m harness.versions`: a short hash per agent of its code, prompts and cards. Every card test
+  round, inbound recognition run and extraction check now stores the versions it measured.
+- **Traces:** every Claude CLI request made by the bridge scripts (`finetune/v2/common.cli_json`) writes one line to
+  `data/harness/traces/<agent>.jsonl`: agent, version, model, time, ok, cost; no call text. The voice agent keeps
+  its per-turn traces in the database as before.
+- **Release gate:** `python -m harness.gate` blocks on a new unit-test failure (51 pre-existing failures are listed
+  in `harness/known_failures.txt` and do not hide new ones), on an agent whose code changed without test results for
+  the new version, and on any measure worse than the accepted baseline (`harness/baseline.json`) beyond its
+  tolerance. Below-target measures are reported but do not block. Every decision is logged in
+  `harness/releases.jsonl`.
+- **Before every deploy:** `scripts/deploy.sh` refuses an uncommitted or unpushed tree, runs the gate, and only then
+  (after you type yes) pulls, validates and deploys on the server.
+- **Alerts:** a block emails every admin (`ADMIN_EMAILS`) through `app/mailer.alert` (measures and test names only,
+  never CSP data) and is logged in `data/harness/alerts.jsonl`. On the laptop SMTP is not set, so alerts are only
+  logged until the gate runs where the mailer is configured.
+- **Initial baseline:** round 3 (17 Dec, the last measured state before the harness) for the voice agent, and the
+  grounding pilot for the recording analyst; a person replaces it with `--accept --by <name>`.
+
+**Measure (dry run, stored rounds):** an older, worse build (round 1) against the round 3 baseline is **BLOCKED**:
+re-asked details 0 -> 3, two-question turns 1 -> 5, rule breaks 0 -> 2, median turn 2.1 -> 3.3 s. Round 3 against
+itself passes. On the working tree today the gate blocks, correctly: the voice agent's code changed since the last
+measured round.

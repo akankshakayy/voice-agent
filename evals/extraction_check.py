@@ -96,6 +96,10 @@ def run():
     with cf.ThreadPoolExecutor(4) as ex:
         for cid, r in zip(ids, ex.map(lambda c: _safe(c), ids)):
             print(cid, r)
+    import time
+    from harness.versions import version
+    (OUT / "meta.json").write_text(json.dumps({"finished": time.strftime("%Y-%m-%d %H:%M"), "calls": len(ids),
+                                               "versions": {"recording_analyst": version("recording_analyst")}}))
 
 
 def _safe(c):
