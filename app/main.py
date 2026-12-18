@@ -2802,6 +2802,115 @@ class Simulate(BaseModel):
     engine: str = "rules"    # rules = no LLM calls; auto = use the configured LLM if a key is present
 
 
+# ------------------------------------------------------------------ feedback (one table, any agent's output)
+class FeedbackBody(BaseModel):
+    item_type: str
+    item_id: str
+    rating: int | None = None
+    reasons: list[str] = []
+    comment: str | None = None
+    correct_value: str | None = None
+
+
+@app.post("/api/feedback", dependencies=[Depends(allow("admin", "ops", "rm"))])
+def give_feedback(body: FeedbackBody, request: Request):
+    from . import feedback
+    try:
+        return feedback.give(request.state.user, body.item_type, body.item_id, body.rating, body.reasons,
+                             body.comment, body.correct_value)
+    except feedback.FeedbackError as e:
+        raise HTTPException(e.status, str(e))
+
+
+@app.get("/api/feedback/mine", dependencies=[Depends(allow("admin", "ops", "rm"))])
+def my_feedback(refs: str, request: Request):
+    from . import feedback
+    return feedback.mine(request.state.user, [r for r in refs.split(",") if r][:200])
+
+
+@app.get("/api/feedback/summary", dependencies=[Depends(allow(*STAFF))])
+def feedback_summary(days: float = 30):
+    from . import feedback
+    return feedback.summary(days)
+
+
+@app.get("/api/feedback", dependencies=[Depends(allow(*STAFF))])
+def feedback_list(limit: int = 100, rating: int | None = None, agent: str | None = None):
+    from . import feedback
+    return feedback.recent(min(limit, 500), rating, agent)
+
+
+# ------------------------------------------------------------------ Sahayak assistant (docs/ASSISTANT_FEEDBACK_LEARNING.md)
+class AssistantAsk(BaseModel):
+    message: str
+    page: str = "/"
+    item: dict | None = None
+    conversation: str | None = None
+
+
+def _no_assistant_loop(request: Request):
+    if request.headers.get("x-assistant-action"):
+        raise HTTPException(403, "The assistant cannot call itself")
+
+
+@app.post("/api/assistant/ask", dependencies=[Depends(_no_assistant_loop)])
+def assistant_ask(body: AssistantAsk, request: Request):
+    from .assistant import core
+    u = request.state.user
+    if u.get("api_key_id"):
+        raise HTTPException(403, "The assistant is for signed-in people, not API keys")
+    return core.ask(u, request.cookies.get(auth.COOKIE) or "", body.message[:2000], body.page[:60], body.item,
+                    body.conversation)
+
+
+@app.post("/api/assistant/actions/{action_id}/confirm", dependencies=[Depends(_no_assistant_loop)])
+def assistant_confirm(action_id: int, request: Request):
+    from .assistant import actions
+    r = actions.confirm(action_id, request.state.user, request.cookies.get(auth.COOKIE) or "")
+    if r.get("error"):
+        raise HTTPException(409, r["error"])
+    return r
+
+
+@app.post("/api/assistant/actions/{action_id}/cancel", dependencies=[Depends(_no_assistant_loop)])
+def assistant_cancel(action_id: int, request: Request):
+    from .assistant import actions
+    r = actions.cancel(action_id, request.state.user)
+    if r.get("error"):
+        raise HTTPException(404, r["error"])
+    return r
+
+
+@app.post("/api/assistant/actions/{action_id}/approve", dependencies=[Depends(_no_assistant_loop)])
+def assistant_approve(action_id: int, request: Request, actor=Depends(allow("admin"))):
+    from .assistant import actions
+    r = actions.decide(action_id, actor, request.cookies.get(auth.COOKIE) or "", True)
+    if r.get("error"):
+        raise HTTPException(409, r["error"])
+    return r
+
+
+@app.post("/api/assistant/actions/{action_id}/deny", dependencies=[Depends(_no_assistant_loop)])
+def assistant_deny(action_id: int, request: Request, actor=Depends(allow("admin"))):
+    from .assistant import actions
+    r = actions.decide(action_id, actor, "", False)
+    if r.get("error"):
+        raise HTTPException(409, r["error"])
+    return r
+
+
+@app.get("/api/assistant/approvals", dependencies=[Depends(allow(*STAFF))])
+def assistant_approvals():
+    from .assistant import actions
+    return actions.pending_approvals()
+
+
+@app.get("/api/assistant/log", dependencies=[Depends(allow(*STAFF))])
+def assistant_log(limit: int = 200):
+    from .assistant import actions
+    return actions.log(min(limit, 1000))
+
+
 @app.post("/api/simulate", dependencies=[Depends(allow(*STAFF))])
 def simulate(body: Simulate):
     from .simulator import RealDataError, run_live, run_backfill, _test_csps

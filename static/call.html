@@ -626,5 +626,6 @@ $("micBtn").onclick = () => listening ? stopListen() : (stopSpeaking(), listen()
 $("quick").onclick = e => { const b = e.target.closest("button[data-say]"); if (b && !b.disabled && callId) { stopSpeaking(); stopListen(); sendText(b.dataset.say, null, "sample phrase"); } };
 window.speechSynthesis?.getVoices();
 </script>
+<script src="static/assistant.js"></script>
 </body>
 </html>

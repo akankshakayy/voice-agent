@@ -211,7 +211,10 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
     $("drawerBg").onclick = closeDrawer;
     $("uploadForm").onsubmit = upload;
     await refresh();
-    const id = Number(location.hash.slice(1));
+    const qs = new URLSearchParams(location.search);   // links from the Sahayak assistant: ?mode=dc&q=...&rec=812
+    if (["rm", "dc", "employee"].includes(qs.get("mode"))) setMode(qs.get("mode"));
+    if (qs.get("q")) { $("fSearch").value = qs.get("q"); toggleList(true); render(); }
+    const id = Number(location.hash.slice(1)) || Number(qs.get("rec"));
     if (id) openRec(id);
     window.addEventListener("hashchange", () => { const n = Number(location.hash.slice(1)); if (n) openRec(n); });
   } catch (e) {
@@ -784,5 +787,6 @@ async function upload(e) {
   } finally { $("uBtn").disabled = false; }
 }
 </script>
+<script src="static/assistant.js"></script>
 </body>
 </html>
