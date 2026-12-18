@@ -31,7 +31,7 @@ from .v2.common import cli_json
 
 FT = pathlib.Path("data/finetune")
 V1_EXT = FT / "extracted"
-G = FT / "grounded"
+G = pathlib.Path(__import__("os").environ.get("GROUND_DIR") or FT / "grounded")
 G_EXT = G / "extracted"
 G_CALLS = G / "calls"
 G_RAW = G / "passes"           # both passes' raw answers, for audit
@@ -221,41 +221,57 @@ def ground(cid: int, force: bool = False) -> str:
     return "ok"
 
 
-SYSTEM_C = """You check the advice written for each use case of a recorded Eko RM-CSP phone call (Hindi/Hinglish
-speech-to-text, speaker labels sometimes wrong). The advice is what a good RM should do next; it is allowed to be
-advice, but every FACT inside it must be in the transcript. For each use case you get next_action_note and
-details_to_collect, plus the numbered transcript.
-- next_action_note: remove every fact the transcript does not show (a time, count, ticket, earlier request, failure,
-  number or channel, who must act, that someone will check back). Keep it advice ("Ask ...", "Raise a ticket for
-  ..."), never something that happened. If nothing is left, write a general step that needs no fact from the call.
-- details_to_collect: drop an item that assumes something the call does not show (e.g. "whether the CSP can log in"
-  when nobody mentioned logging in). Keep items that are simply what a good RM would ask.
-Answer with JSON only: {"use_cases":[{"index":0,"next_action_note":"...","details_to_collect":["..."],
-"removed":["the facts or items removed, a few words each"]}]}"""
+SYSTEM_C = """You check the list of details a good RM should collect for each use case of a recorded Eko RM-CSP phone
+call (Hindi/Hinglish speech-to-text, speaker labels sometimes wrong). Every item must be tied to THIS call: cite the
+transcript lines that make it needed (the money issue, the transaction, the account, the app screen that was
+mentioned). Keep plain items a good RM asks for this kind of issue (amount, transaction ID, date) when the lines show
+the issue. An item that presumes something nobody said (a ticket, a time, an earlier request, a failure, a login
+problem) gets no lines. Return every item, with lines [] when no line supports it.
+Answer with JSON only: {"use_cases":[{"index":0,"items":[{"item":"...","lines":[3,4]}]}]}"""
+
+SYSTEM_D = """You verify citations. Each item is a detail an RM should collect on a recorded Eko RM-CSP call, with the
+transcript lines given as its reason (Hindi/Hinglish speech-to-text, speaker labels sometimes wrong). Does the cited
+text show this item is needed in this call, without presuming anything the lines do not say? Answer with JSON only:
+{"verdicts":[{"id":"...","verdict":"supported | unsupported","why":"a few words"}]}"""
 
 
 def check_advice(cid: int) -> str:
-    """Pass C: the facts inside the advice fields (next_action_note, details_to_collect) against the transcript."""
+    """Round 3: the free-text next-step note is dropped (only finetune/cards_gen.py read it, as background for the
+    card writer); each details_to_collect item must cite the lines that make it needed (pass C) and a separate
+    pass checks the citation (pass D). Items without a supported citation are dropped."""
     p = G_CALLS / f"{cid}.json"
     d = json.loads(p.read_text())
     if d.get("advice_checked") or not d.get("use_cases"):
         return "ok"
     rec = json.loads((RAW / f"{cid}.json").read_text())
-    ucs = [{"index": u["index"], "next_action": u.get("next_action"), "next_action_note": u.get("next_action_note"),
+    text = _lines(rec)
+    n_max = max(text) if text else 0
+    ucs = [{"index": u["index"], "use_case": u.get("labels") or u.get("use_case"), "next_action": u.get("next_action"),
             "details_to_collect": u.get("details_to_collect")} for u in d["use_cases"]]
-    c, _ = cli_json(SYSTEM_C, f"Advice per use case:\n{json.dumps(ucs, ensure_ascii=False)}\n\nTranscript:\n"
+    c, _ = cli_json(SYSTEM_C, f"Details to collect per use case:\n{json.dumps(ucs, ensure_ascii=False)}\n\nTranscript:\n"
                               f"{transcript_text(rec)}", model=MODEL)
-    by = {int(x.get("index", -1)): x for x in c.get("use_cases") or []}
+    cited = {}
+    for x in c.get("use_cases") or []:
+        for j, it in enumerate(x.get("items") or []):
+            if str(it.get("item") or "").strip():
+                cited[f"c{x.get('index')}.{j}"] = {"index": x.get("index"), "item": str(it["item"]).strip(),
+                                                   "lines": _valid(it.get("lines"), n_max)}
+    with_lines = {k: v for k, v in cited.items() if v["lines"]}
+    verdicts = {}
+    if with_lines:
+        b, _ = cli_json(SYSTEM_D, "\n\n".join(f"[{k}] {v['item']}\nLines:\n{_context(v['lines'], text)}"
+                                                for k, v in with_lines.items()), model=MODEL)
+        verdicts = {str(v.get("id", "")).strip("[] "): v for v in b.get("verdicts") or []}
     for u in d["use_cases"]:
-        x = by.get(u["index"])
-        if not x:
-            continue
-        if str(x.get("next_action_note") or "").strip():
-            u["next_action_note_before"], u["next_action_note"] = u.get("next_action_note"), x["next_action_note"].strip()
-        if isinstance(x.get("details_to_collect"), list):
-            u["details_to_collect"] = [str(i) for i in x["details_to_collect"] if str(i).strip()]
-        u["advice_removed"] = x.get("removed") or []
-    d["advice_checked"] = True
+        mine = {k: v for k, v in cited.items() if v["index"] == u["index"]}
+        keep = [v for k, v in mine.items() if v["lines"] and (verdicts.get(k) or {}).get("verdict") == "supported"]
+        u["details_to_collect_before"] = u.get("details_to_collect")
+        u["details_to_collect"] = [v["item"] for v in keep]
+        u["details_to_collect_lines"] = {v["item"]: v["lines"] for v in keep}
+        u["advice_removed"] = [v["item"] for v in mine.values() if v not in keep]
+        if "next_action_note" in u:
+            u["next_action_note_dropped"] = u.pop("next_action_note")
+    d["advice_checked"] = "r3"
     p.write_text(json.dumps(d, ensure_ascii=False, indent=1))
     return "ok"
 
