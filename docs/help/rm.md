@@ -89,7 +89,8 @@ Opens on the right when you click a ticket. **Close** (or a click outside) close
 - Status filter: "Open + in progress" (default), "All statuses", "Open", "In progress", "Resolved / closed".
 - Category filter: "All categories", each issue type, "Unclassified".
 - Search box: matches ticket number, CSP name, CSP code, summary and details.
-- The page reads no URL parameters yet; filters are set on the page.
+- Links: `rm?status=open` (or `in_progress`, `resolved,closed`, `open,in_progress`) sets the status filter;
+  `rm?ticket=42` opens ticket 42. The Sahayak assistant uses these when you ask it to open something.
 
 ## Good to know
 - An RM sees and edits only tickets of their own CSPs. Asking for another RM's ticket returns "not found".

@@ -55,7 +55,8 @@ Opens on the right; the address gets `#<recording number>`.
 - **Transcript** with **✓ Transcript is correct** and **✎ Correct transcript**. Personal numbers (Aadhaar, phone,
   OTP…) are hidden. The orange line is where the CSP explains the problem. Speakers are shown as Speaker 1, 2…,
   with RM/CSP on RM–CSP calls.
-- Admin and ops only: **Process again**, **Write summary again**. Admin only: **Delete recording**.
+- The page shows **Process again** and **Write summary again** to admin and ops; an RM can ask the Sahayak assistant to
+  do either for their OWN recordings (the server allows it for the recording's own RM). Admin only: **Delete recording**.
 
 ### Call metrics
 For the processed calls in the tab, RM/employee and dates chosen: **Calls measured**, **Cost per call**, **Words per
@@ -115,7 +116,8 @@ different people fixed it on enough calls. Admin and ops can **Block** a wrong p
 - From date / To date.
 - Search: a recording number (`#123` or `123`), CSP name or code, other number, summary, file name, RM name.
 - Link to one recording: `/recordings#<recording number>` opens it directly.
-- The page reads no other URL parameters.
+- Links: `recordings?rec=812` opens recording 812 (like `#812`); `?mode=rm|dc|employee` picks the tab; `?q=...` fills
+  the search box. The Sahayak assistant uses these when you ask it to open something.
 
 ## Good to know
 - An RM sees only their own recordings and can open, check and correct only those (transcript, summary, issue);
@@ -125,5 +127,5 @@ different people fixed it on enough calls. Admin and ops can **Block** a wrong p
 - Corrections never overwrite the AI's version: both are kept, which is how accuracy is measured.
 - "Too short" recordings (under 5 s of audio) are kept but not transcribed or summarised.
 - Files over the size limit are refused per file.
-- Known problem: the page loads the employee list (`/api/employees`), which only admins may read. For ops and RM
-  accounts that load fails, and the page shows "Error loading page" instead of the recordings.
+- Only admins load the employee list; ops and RM accounts open the page normally (fixed 18 Dec 2026: before, they
+  got "Error loading page").
