@@ -52,8 +52,15 @@ You get the numbered transcript and the use cases already found in it (with thei
   transaction id, bank, scheme counts), whether or not this RM got them.
 - next_action: one of the given values, the right next step after this use case; next_action_note: one line.
 - priority: high (money stuck / service blocked / deadline today), medium, or low; with the basis in a few words.
-- resolution_time: what was promised or implied ("same day", "24-48 hours", "by month end") else "not stated".
-Only use what the call supports. If a use case has no usable CSP/RM exchange, return an empty turns list."""
+- resolution_time: a time someone actually said in the call ("same day", "by month end"), else "not stated". Never
+  infer one.
+- next_action_note: what a good RM should do next. Write it as advice ("Raise a ticket for ..."), never as something
+  that happened; do not claim anyone agreed, promised or sent anything unless a line says so, and do not add a
+  callback, timeline or contact that the call gives no reason for.
+- priority_basis: only facts said in the call.
+Only use what the call supports. A garbled line is not evidence: leave it out of turns, or keep it as heard and never
+"fix" it into words nobody said. If a use case is marked keep=false or has no usable CSP/RM exchange, return an empty
+turns list."""
 
 
 class Turn(BaseModel):
@@ -101,17 +108,20 @@ def _branch_index() -> dict:
     return idx
 
 
-def annotate(call_id: int) -> str:
-    out = CALLS / f"{call_id}.json"
+def annotate(call_id: int, ext_dir: pathlib.Path = EXTRACTED, calls_dir: pathlib.Path = CALLS) -> str:
+    out = calls_dir / f"{call_id}.json"
     if out.exists():
         return "cached"
-    ext = json.loads((EXTRACTED / f"{call_id}.json").read_text())["extraction"]
+    calls_dir.mkdir(parents=True, exist_ok=True)
+    ext = json.loads((ext_dir / f"{call_id}.json").read_text())["extraction"]
     if not ext["is_real_conversation"] or not ext["use_cases"]:
         out.write_text(json.dumps({"id": call_id, "use_cases": [], "not_business": True}))
         return "ok"
     rec = json.loads((RAW / f"{call_id}.json").read_text())
     ucs = [{"index": k, "use_case": u["use_case"], "sub_case": u["sub_case"], "summary": u["summary"],
-            "lines": u["lines"]} for k, u in enumerate(ext["use_cases"])]
+            "lines": u["lines"], **({"keep": False} if u.get("keep") is False else {}),
+            **({"rm_actions": u["rm_actions"], "outcome": u.get("outcome")} if "claims" in u else {})}
+           for k, u in enumerate(ext["use_cases"])]
     # The shape goes in the prompt, not --json-schema: with the schema flag the CLI's safeguard refused some calls
     # ("looked like a request for Claude's internal reasoning"); the same content as plain text passes.
     prompt = (f"Use cases found in this call:\n{json.dumps(ucs, ensure_ascii=False)}\n\nnext_action values: "

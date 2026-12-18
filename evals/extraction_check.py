@@ -4,6 +4,8 @@ the summary or RM actions invent anything (an action or promise not in the trans
 
     .venv/bin/python -m evals.extraction_check run       # check (cached per call)
     .venv/bin/python -m evals.extraction_check report    # docs/EXTRACTION_CHECK.md + local spot-check file
+    .venv/bin/python -m evals.extraction_check run --grounded   # same 20 calls, grounded extraction (finetune/ground.py)
+    .venv/bin/python -m evals.extraction_check compare   # before/after table -> docs/EXTRACTION_GROUNDING.md
 
 Results and the spot-check file hold real call text: data/finetune/extraction_check/ (not in git).
 """
@@ -40,21 +42,34 @@ Be concrete; cite line numbers. Answer with JSON only:
 
 def sample() -> list[int]:
     ids = []
-    for p in sorted((FT / "extracted").glob("*.json"), key=lambda p: int(p.stem)):
+    src = FT / "v1_ungrounded" / "extracted"           # the sample is drawn from v1, also after the swap
+    src = src if src.exists() else FT / "extracted"
+    for p in sorted(src.glob("*.json"), key=lambda p: int(p.stem)):
         e = json.loads(p.read_text())["extraction"]
         if e.get("is_real_conversation") and e.get("use_cases"):
             ids.append(int(p.stem))
     return sorted(random.Random(SEED).sample(ids, N))
 
 
+EXT_DIR, CALLS_DIR = FT / "extracted", FT / "dataset" / "calls"
+
+
+def use_grounded():
+    """Check the grounded extraction (before the swap) into its own result folder."""
+    global EXT_DIR, CALLS_DIR, OUT
+    EXT_DIR, CALLS_DIR, OUT = FT / "grounded" / "extracted", FT / "grounded" / "calls", FT / "extraction_check_grounded"
+
+
 def payload(cid: int) -> dict:
-    ext = json.loads((FT / "extracted" / f"{cid}.json").read_text())
-    ann = json.loads((FT / "dataset" / "calls" / f"{cid}.json").read_text())
+    ext = json.loads((EXT_DIR / f"{cid}.json").read_text())
+    ann = json.loads((CALLS_DIR / f"{cid}.json").read_text())
     idx = _branch_index()
     ucs = []
     for k, u in enumerate(ext["extraction"]["use_cases"]):
         a = next((x for x in ann.get("use_cases", []) if x["index"] == k), {})
         br = idx.get(f"{cid}.{k}")
+        if u.get("keep") is False:
+            continue
         ucs.append({"index": k, "placed_in": br["labels"] if br else "not placed", "summary": u["summary"],
                     "raised_by": u.get("raised_by"), "details": u.get("details"),
                     "rm_actions": u.get("rm_actions") or u.get("actions"), "outcome": u.get("outcome"),
@@ -146,5 +161,53 @@ def report():
     print(DOC.read_text())
 
 
+def tally(out_dir: pathlib.Path) -> dict:
+    t = collections.Counter()
+    examples = collections.defaultdict(list)
+    for c in sample():
+        p = out_dir / f"{c}.json"
+        if not p.exists():
+            continue
+        r = json.loads(p.read_text())
+        t["calls"] += 1
+        t["calls with a missed use case"] += bool(r["check"].get("missed_use_cases"))
+        for u in r["check"].get("use_cases", []):
+            t["use cases"] += 1
+            t["placement ok"] += bool(u.get("placement_ok"))
+            t["details ok"] += bool(u.get("details_ok"))
+            t["end step ok"] += bool(u.get("end_step_ok"))
+            inv = u.get("invented") or []
+            t["invents something"] += bool(inv)
+            t["invented claims"] += len(inv)
+            t[f"verdict {u.get('verdict')}"] += 1
+    return t
+
+
+def compare():
+    before, after = tally(FT / "extraction_check"), tally(FT / "extraction_check_grounded")
+    from finetune.ground import summary
+    g = summary(sample())
+    pct = lambda t, k: f"{t[k]}/{t['use cases']} ({100 * t[k] / max(t['use cases'], 1):.0f}%)"
+    rows = ["| Check (same 20 calls, same blind Opus checker) | Before (v1) | After (grounded) |", "|---|---|---|"]
+    for k in ("invents something", "placement ok", "details ok", "end step ok"):
+        rows.append(f"| {k} | {pct(before, k)} | {pct(after, k)} |")
+    rows.append(f"| invented claims, total | {before['invented claims']} | {after['invented claims']} |")
+    rows.append(f"| calls with a missed use case | {before['calls with a missed use case']}/{before['calls']} | "
+                f"{after['calls with a missed use case']}/{after['calls']} |")
+    rows.append(f"| verdict good | {before['verdict good']} | {after['verdict good']} |")
+    rows += ["", f"Grounding pass on these 20 calls: {g['claims']} claims written with line citations; "
+             f"{g['supported']} supported, {g['partly']} cut down to what the lines say, {g['unsupported']} removed "
+             f"({g['no_line']} cited no line); {g['added_use_cases']} missed use cases added, "
+             f"{g['dropped_use_cases']} use cases marked as not in the call."]
+    return "\n".join(rows)
+
+
 if __name__ == "__main__":
-    run() if sys.argv[1:2] == ["run"] else report()
+    if "--grounded" in sys.argv:
+        use_grounded()
+    if sys.argv[1:2] == ["run"]:
+        run()
+    elif sys.argv[1:2] == ["compare"]:
+        print(compare())
+    else:
+        report()
