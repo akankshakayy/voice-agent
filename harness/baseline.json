@@ -1,0 +1,46 @@
+{
+ "voice_agent": {
+  "cards": {
+   "measures": {
+    "use_case_right": 0.87,
+    "details": 0.956,
+    "reasks": 0,
+    "two_question_turns": 1,
+    "end_step_right": 0.907,
+    "rule_breaks": 0,
+    "judge_mean": 3.41,
+    "judge_below_3": 25,
+    "median_turn_s": 2.12,
+    "cases": 108
+   },
+   "version": "round3 (17 Dec, before versioning)",
+   "source": "data/cards_tests/round3",
+   "accepted_at": "2026-12-18 12:17",
+   "by": "initial baseline set at harness start (18 Dec): the last measured state before the harness; replace with --accept"
+  },
+  "inbound_recognition": {
+   "measures": {
+    "right_by_turn2": 0.802,
+    "cases": 106
+   },
+   "version": "round3 code (HEAD e5dfe52)",
+   "source": "data/cards_tests/round3",
+   "accepted_at": "2026-12-18 12:17",
+   "by": "initial baseline set at harness start (18 Dec): the last measured state before the harness; replace with --accept"
+  }
+ },
+ "recording_analyst": {
+  "extraction_check": {
+   "measures": {
+    "invents_share": 0.348,
+    "details_ok": 0.826,
+    "placement_ok": 0.826,
+    "cases": 23
+   },
+   "version": "grounding pilot 2 (commit 61915f1)",
+   "source": "data/finetune/extraction_check_grounded",
+   "accepted_at": "2026-12-18 12:17",
+   "by": "initial baseline set at harness start (18 Dec): the last measured state before the harness; replace with --accept"
+  }
+ }
+}
