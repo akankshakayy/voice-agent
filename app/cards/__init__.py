@@ -60,9 +60,10 @@ def load() -> dict:
             if cid in cards:
                 cards[cid]["recognition"] = {**r, "splits": []}
         for sp in rec.get("splits") or []:
-            for cid in sp.get("cards") or []:
+            for cid in _split_cards(sp):
                 if cid in cards:
                     cards[cid].setdefault("recognition", {"splits": []})["splits"].append(sp)
+        _cache["open_ticket_first"] = rec.get("open_ticket_first")
         _cache.update(mtime=m, cards=cards, node_to_card=node_to_card)
         return cards
 
@@ -122,6 +123,11 @@ def for_purpose(purpose: str | None) -> str | None:
     return next((cid for cid, c in load().items() if purpose and c.get("outbound_purpose") == purpose), None)
 
 
+def _split_cards(sp: dict) -> list[str]:
+    """Every card a split question can lead to."""
+    return [o["card"] for st in (sp.get("steps") or {}).values() for o in st["options"].values() if o.get("card")]
+
+
 def menu() -> str:
     """Compact list for identifying the use case: id | title | typical CSP words | when it is NOT this card, then the
     split questions for cards that sound alike at first. Cards marked not_for_agent (RM-only, e.g. the bank reviewing
@@ -135,12 +141,20 @@ def menu() -> str:
         rows.append(f"- {cid}: {c.get('title') or c.get('label')}" + (f" | e.g. \"{says}\"" if says else "")
                     + (f" | NOT this card when {r['not_when']}" if r.get("not_when") else ""))
         for sp in r.get("splits") or []:
-            splits[tuple(sp["cards"])] = sp
+            splits[sp["id"]] = sp
+    otf = _cache.get("open_ticket_first")
+    if otf:
+        rows += ["", f"OPEN TICKET FIRST: if the CSP's recent tickets include one with status open or in_progress and "
+                 f"their words could be about it (cards {', '.join(otf['cards'])}), before any other question ask "
+                 f"\"{otf['ask_hi']}\" (with that ticket's category). Yes -> {otf['yes']}; no -> {otf['no']}."]
     if splits:
-        rows += ["", "CARDS THAT SOUND ALIKE AT FIRST: if the caller's words fit more than one of them and nothing they said decides it, "
-                 "ask this ONE question (use_case 'unknown' until answered), then pick by the answer:"]
-        for names, sp in splits.items():
-            ans = "; ".join(f"{k} if {v}" for k, v in (sp.get("answers") or {}).items())
-            rows.append(f"- {' vs '.join(names)}" + (f" ({sp['when']})" if sp.get("when") else "")
-                        + f": \"{sp['ask_hi']}\" -> {ans}")
+        rows += ["", "CARDS THAT SOUND ALIKE AT FIRST: ask a split question ONLY when the caller's words have not "
+                 "decided it. Voice: one question, two options; ask step 1, then only the step its answer points to. "
+                 "use_case stays 'unknown' until an answer names a card. Never ask a transaction ID or amount first."]
+        for sid, sp in splits.items():
+            rows.append(f"- {sid} (when {sp['when']}):")
+            for k, st in sp["steps"].items():
+                opts = "; ".join(f"{o['means']} -> " + (o["card"] if o.get("card") else f"step {o['next']}")
+                                 for o in st["options"].values())
+                rows.append(f"  step {k}: \"{st['ask_hi']}\" -> {opts}")
     return "\n".join(rows)
