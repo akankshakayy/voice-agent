@@ -96,7 +96,8 @@ Deletes on the DC, Employee, Allowed Number and Applicant tabs ask "Delete … ?
 
 ## Filters and links
 - Each tab has its own search box; Applicant Numbers also has the Active / Inactive / All list.
-- The page reads no URL parameters; it always opens on District Coordinators.
+- Links: `admin?tab=dcs|employees|allowed-numbers|applicant-numbers|voice-samples` opens that tab (default District
+  Coordinators). The Sahayak assistant uses these.
 
 ## Good to know
 - Only admins can open this page or use any of its actions.
