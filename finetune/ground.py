@@ -9,6 +9,9 @@ frozen split stay valid). For each one:
   code:  drop claims that cite no line or a line that does not exist.
   pass B (separate Opus call): each claim against the text of its cited lines (with one line around): supported,
          partly (rewritten to what the lines say) or unsupported (removed).
+  annotate (finetune/build_dataset): turns, advice (next step, details to collect) from the grounded use cases.
+  pass C (round 2, 18 Dec): the facts inside the advice against the transcript (6 of the 14 claims the check still
+         found invented were in next_action_note / details_to_collect, which passes A and B never saw).
 
 Output, same shape as data/finetune/extracted/ plus the claims with their lines and verdicts:
   data/finetune/grounded/extracted/<id>.json   (annotation: data/finetune/grounded/calls/<id>.json)
@@ -44,7 +47,9 @@ Strict grounding rules:
   "will", "promised", "resolved", "escalated", "ticket", "callback", "email" unless a line says it.
 - Record values AS HEARD: "छे एस बी वाए" is "SBY: six"; "88 अजर" is "about 88 thousand (heard '88 अजर')"; a time
   "बारा बच्चे-12 मिनट" is "12:12". Use "unclear" only when the words for that value cannot be made out at all.
-  Never guess a value, product or reason that the words do not show.
+  Never guess a value, product or reason that the words do not show. Do not add a status the words do not give:
+  "छे एस बी वाए" is "SBY: six", not "six SBY done" or "six still to do"; no "current", "completed", "pending",
+  "enrolments", "whole team" unless said.
 - List a detail only when someone gave a value for it (or tried to and it is unintelligible). Never list a detail
   just because nobody said it ("amount: unclear" when no amount was mentioned is wrong).
 - If the summary would be empty, still write what the lines do show, however little.
@@ -77,6 +82,11 @@ claim answer:
 - "unsupported": the lines do not say it (an action, promise, agreement, time, amount, reason or result nobody said;
   a value read from garbled words; the wrong person doing it).
 A detail value that the lines do not clearly contain is "unsupported" unless the value is "unclear".
+Speaker: a claim that names the RM or the CSP as the speaker is "partly" (fixed to "one speaker ...") when the label
+looks wrong, e.g. the line repeats or finishes the other speaker's previous half-sentence, or the words (verb gender,
+"मुझे/आप") point to the other side.
+A claim that adds a status, count meaning or plan to the words ("current", "completed", "to be done", "will check")
+is "partly", cut to what was said.
 Be strict: a reasonable guess is not supported. Answer with JSON only:
 {"verdicts":[{"id":"<the claim's id exactly as given in brackets>","verdict":"supported|partly|unsupported","fixed":"",
 "why":"a few words"}]}  - one verdict per claim, in the given order."""
@@ -211,9 +221,49 @@ def ground(cid: int, force: bool = False) -> str:
     return "ok"
 
 
+SYSTEM_C = """You check the advice written for each use case of a recorded Eko RM-CSP phone call (Hindi/Hinglish
+speech-to-text, speaker labels sometimes wrong). The advice is what a good RM should do next; it is allowed to be
+advice, but every FACT inside it must be in the transcript. For each use case you get next_action_note and
+details_to_collect, plus the numbered transcript.
+- next_action_note: remove every fact the transcript does not show (a time, count, ticket, earlier request, failure,
+  number or channel, who must act, that someone will check back). Keep it advice ("Ask ...", "Raise a ticket for
+  ..."), never something that happened. If nothing is left, write a general step that needs no fact from the call.
+- details_to_collect: drop an item that assumes something the call does not show (e.g. "whether the CSP can log in"
+  when nobody mentioned logging in). Keep items that are simply what a good RM would ask.
+Answer with JSON only: {"use_cases":[{"index":0,"next_action_note":"...","details_to_collect":["..."],
+"removed":["the facts or items removed, a few words each"]}]}"""
+
+
+def check_advice(cid: int) -> str:
+    """Pass C: the facts inside the advice fields (next_action_note, details_to_collect) against the transcript."""
+    p = G_CALLS / f"{cid}.json"
+    d = json.loads(p.read_text())
+    if d.get("advice_checked") or not d.get("use_cases"):
+        return "ok"
+    rec = json.loads((RAW / f"{cid}.json").read_text())
+    ucs = [{"index": u["index"], "next_action": u.get("next_action"), "next_action_note": u.get("next_action_note"),
+            "details_to_collect": u.get("details_to_collect")} for u in d["use_cases"]]
+    c, _ = cli_json(SYSTEM_C, f"Advice per use case:\n{json.dumps(ucs, ensure_ascii=False)}\n\nTranscript:\n"
+                              f"{transcript_text(rec)}", model=MODEL)
+    by = {int(x.get("index", -1)): x for x in c.get("use_cases") or []}
+    for u in d["use_cases"]:
+        x = by.get(u["index"])
+        if not x:
+            continue
+        if str(x.get("next_action_note") or "").strip():
+            u["next_action_note_before"], u["next_action_note"] = u.get("next_action_note"), x["next_action_note"].strip()
+        if isinstance(x.get("details_to_collect"), list):
+            u["details_to_collect"] = [str(i) for i in x["details_to_collect"] if str(i).strip()]
+        u["advice_removed"] = x.get("removed") or []
+    d["advice_checked"] = True
+    p.write_text(json.dumps(d, ensure_ascii=False, indent=1))
+    return "ok"
+
+
 def annotate(cid: int) -> str:
     from . import build_dataset
-    return build_dataset.annotate(cid, ext_dir=G_EXT, calls_dir=G_CALLS)
+    r = build_dataset.annotate(cid, ext_dir=G_EXT, calls_dir=G_CALLS)
+    return r if r.startswith("error") else f"{r}/{check_advice(cid)}"
 
 
 def _safe(cid):

@@ -193,9 +193,30 @@ def report(rnd: int) -> str:
     return "\n".join(out)
 
 
+def confusion(rnd: int) -> str:
+    """Every wrong or undecided case after turn 2, grouped by the pair of cards that got confused (either direction),
+    with what the agent asked when it picked no card."""
+    rd = ROOT / "data" / "cards_tests" / f"round{rnd}"
+    rows = [r for r in json.loads((rd / "inbound.json").read_text()) if not r.get("error") and r["card_t2"] != r["card"]]
+    pairs = collections.defaultdict(list)
+    for r in rows:
+        got = r["card_t2"] if r["card_t2"] not in (None, "off_tree") else "(no card)"
+        pairs[tuple(sorted((r["card"], got))) if got != "(no card)" else (r["card"], got)].append(r)
+    out = [f"Round {rnd}: {len(rows)} wrong or undecided cases by turn 2", "",
+           "| Pair (right / picked, either way) | n | Cases: right -> picked (turn 1 -> turn 2) |", "|---|---|---|"]
+    for pair, rs in sorted(pairs.items(), key=lambda x: -len(x[1])):
+        cases = "; ".join(f"{r['id']}: {r['card']} -> {r['card_t2'] or 'none'} ({r['card_t1'] or 'none'} -> "
+                          f"{r['card_t2'] or 'none'})" for r in rs)
+        out.append(f"| {pair[0]} / {pair[1]} | {len(rs)} | {cases} |")
+    out += ["", "No card by turn 2, what the agent said last:"]
+    out += [f"- {r['id']} (want {r['card']}): CSP \"{r['turns'][-1]['csp'][:90]}\" -> agent \"{r['turns'][-1]['reply'][:110]}\""
+            for r in rows if r["card_t2"] in (None, "off_tree")]
+    return "\n".join(out)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["build", "run", "worker", "report"])
+    ap.add_argument("cmd", choices=["build", "run", "worker", "report", "confusion"])
     ap.add_argument("--round", type=int)
     ap.add_argument("--brain", default="claude-code:haiku")
     ap.add_argument("--workers", type=int, default=3)
@@ -208,6 +229,8 @@ def main():
         run(a.round, a.brain, a.workers)
     elif a.cmd == "worker":
         worker(a.worker, a.workers, ROOT / "data" / "cards_tests" / f"round{a.round}", a.brain)
+    elif a.cmd == "confusion":
+        print(confusion(a.round))
     else:
         print(report(a.round))
 
