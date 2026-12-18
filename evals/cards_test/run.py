@@ -138,7 +138,9 @@ def main():
     for f in sorted(round_dir.glob("runs_*.json")):
         rows += json.loads(f.read_text())
     (round_dir / "runs.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
-    meta = {"round": a.round, "brain": a.brain, "cases": len(rows), "finished": time.strftime("%Y-%m-%d %H:%M")}
+    from harness.versions import version
+    meta = {"round": a.round, "brain": a.brain, "cases": len(rows), "finished": time.strftime("%Y-%m-%d %H:%M"),
+            "versions": {"voice_agent": version("voice_agent")}}
     (round_dir / "meta.json").write_text(json.dumps(meta, indent=1))
     print(meta)
 
