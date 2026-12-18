@@ -80,7 +80,7 @@ def _instance_text(iid: str) -> dict | None:
             summ = ucs[int(idx)]["summary"]
     return {"instance": iid, "opened_by": u.get("opening_by"), "summary": _mask(summ),
             "details_rm_collected": u["details_to_collect"], "rm_next_action": u["next_action"],
-            "rm_next_action_note": _mask(u.get("next_action_note", "")), "resolution_time_said": u.get("resolution_time"),
+            "resolution_time_said": u.get("resolution_time"),
             "turns": [{"csp": _mask(t["csp"])[:300], "rm": _mask(t["rm"])[:300], "good": t["good"]} for t in u["turns"][:10]]}
 
 
