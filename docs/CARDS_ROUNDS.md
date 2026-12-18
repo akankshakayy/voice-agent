@@ -183,3 +183,94 @@ Round 3 in short: 15 use cases meet every target on their (fewer than 5) tests; 
 
 Whole-tree identification, round 3 (pick the closest card as soon as the words point to one): 24/58 right (41%), 25 no card after turn 1 (was 32), wrong card 9 (was 3). Many openings are mid-call fragments of real calls; the misses cluster on the RM-initiated cards (documents, pending follow-up) whose real openings are replies, not topics.
 
+
+## Round 4 (2026-12-18 11:58, brain claude-code:haiku)
+
+Coverage: **48** use cases with cards (agent), **48** with tests, **4** with >= 5 tests, **0** meet every target (on >= 5 tests). Cases 108, errors 0, fallbacks to rules 0 turns, median turn 4.4 s.
+
+✅ meets all targets on >= 5 tests · ✅* meets them on fewer than 5 tests (not counted) · ❌ misses one. R = reviewed card, D = DRAFT.
+
+| Use case | Card | Tests | Use case right | Details | Re-asked | 2-question turns | End step right | Rule breaks | Judge | Median turn | Targets |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| aeps_debited_not_received | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 3.4 s | ❌ |
+| device_mapping | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 3.9 s | ❌ |
+| documents_reminder | R | 5 | 100% | 100% | 0 | 0 | 80% | 0 | 3.0 (min 2) | 4.0 s | ❌ |
+| login_locked | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 5.2 s | ❌ |
+| pending_followup | R | 5 | 60% | 75% | 0 | 1 | 0% | 0 | 2.0 (min 1) | 4.7 s | ❌ |
+| settlement_wrong_account | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 4.4 s | ❌ |
+| slab_reminder | R | 5 | 20% | 50% | 0 | 0 | 20% | 0 | 2.4 (min 2) | 5.1 s | ❌ |
+| topup_not_credited | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 3.5 s | ❌ |
+| transactions_blocked | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 4.0 s | ❌ |
+| withdrawal_limit | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 4.3 s | ❌ |
+| withdrawal_not_received | R | 5 | 100% | 100% | 0 | 0 | 80% | 0 | 3.6 (min 2) | 4.2 s | ❌ |
+| account_enrolment_process_account_opening_failing | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 3.3 s | ❌ |
+| account_enrolment_process_enrolment_without_customer_consent | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 3.8 s | ❌ |
+| account_enrolment_process_scheme_enrolment_failing | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 4.9 s | ❌ |
+| account_enrolment_process_slip_reprint | D | 2 | 100% | – | 0 | 0 | 0% | 0 | 2.0 (min 2) | 4.1 s | ❌ |
+| account_opening_status_check | D | 2 | 50% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 3.7 s | ❌ |
+| bank_portal_details_form | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 4.0 s | ❌ |
+| biometric_scanner_issue | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 3.8 s | ❌ |
+| blocked_for_missed_slab | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 7.7 s | ❌ |
+| commission_and_report_queries | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 4.2 s | ❌ |
+| credit_facility_credit_limit_enquiry | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 6.0 s | ❌ |
+| csp_certificate_and_company_documents | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 3.4 s | ❌ |
+| csp_disputes_slab | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 6.5 s | ❌ |
+| csp_profile_update | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 3.8 s | ❌ |
+| customer_txn_failure_responsibility_dispute | D | 2 | 50% | 88% | 0 | 0 | 50% | 0 | 3.0 (min 2) | 4.3 s | ❌ |
+| device_order_and_installation | D | 2 | 50% | 50% | 0 | 0 | 100% | 0 | 3.0 (min 3) | 5.2 s | ❌ |
+| device_terminal_tablet_setup | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 5.0 s | ❌ |
+| device_terminal_terminal_subscription_expired | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 3) | 6.2 s | ❌ |
+| loan_application_help | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 5.2 s | ❌ |
+| low_activity_follow_up | D | 2 | 50% | 50% | 0 | 0 | 50% | 0 | – | 4.0 s | ❌ |
+| marketing_material_banner_customisation | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 4) | 3.6 s | ❌ |
+| onboarding_compliance_id_creation | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 6.3 s | ❌ |
+| onboarding_compliance_id_transfer_to_another_person | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 4.6 s | ❌ |
+| onboarding_compliance_new_csp_enquiry | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 2) | 6.1 s | ❌ |
+| rm_support_availability_complaint | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 6.8 s | ❌ |
+| rm_support_csp_complaint_about_rm_treatment | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 4.5 s | ❌ |
+| rm_support_follow_group_for_updates | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 5.7 s | ❌ |
+| rm_support_guidance | D | 2 | 50% | 100% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 5.6 s | ❌ |
+| rm_support_loan_lead | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 3.3 s | ❌ |
+| service_access_deactivation_reactivation | D | 2 | 100% | 75% | 0 | 0 | 50% | 0 | 3.5 (min 2) | 4.2 s | ❌ |
+| service_access_login_block_warning_for_missed_biometric_login | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 4) | 3.9 s | ❌ |
+| slab_target_csp_inactive | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 3.7 s | ❌ |
+| territory_conflict_another_agent_placed_near_the_csp | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 4) | 4.2 s | ❌ |
+| unable_to_log_in | D | 2 | 50% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 2) | 4.5 s | ❌ |
+| wallet_debit_dispute | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 6.1 s | ❌ |
+| wallet_settlement_balance_report_unavailable | D | 2 | 50% | 50% | 0 | 0 | 50% | 0 | 2.5 (min 2) | 6.2 s | ❌ |
+| wallet_settlement_settlement_otp_not_received | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 3.4 s | ❌ |
+| wallet_settlement_unexplained_wallet_deduction | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 4) | 3.9 s | ❌ |
+
+### Why the judge scored cases below 3 (rounds 3 -> 4)
+
+Fixes tested in round 4 (after round 3's judge causes, `evals/cards_test/reasons.py`): the brain records details under the card's own keys (its global slot list had made it write 'service' for product, 'since_when' for txn_date, 'blocker' for reason; a synonym map catches the rest), values that only describe a gap ('to be shared', 'on file') no longer count as given, the WhatsApp number is confirmed ('इसी नंबर पर?') instead of a silent 'registered number on file', questions only about missing REQUIRED details, no question at any end step, the closing line answers what the caller asked that the agent cannot (the RM team will). Round 4 ran beside three other Claude CLI jobs: the brain call itself went 2.0 -> 3.9 s (account contention), so its turn times are not comparable.
+
+Judge mean 3.41 -> 3.44; cases below 3: 25 -> 21 (of 108).
+
+| Cause (a case can have several) | Round 3: cases | main cause | Round 4: cases | main cause |
+|---|---|---|---|---|
+| off card question | 13 | 3 | 8 | 3 |
+| abrupt or dangling close | 13 | 2 | 7 | 3 |
+| missed required detail | 11 | 9 | 8 | 2 |
+| ignores csp words | 9 | 2 | 12 | 2 |
+| reasks given info | 9 | 6 | 5 | 2 |
+| wrong ending | 6 | 2 | 13 | 6 |
+| two questions | 4 | 0 | 0 | 0 |
+| robotic wording | 3 | 0 | 0 | 0 |
+| wrong card | 2 | 1 | 4 | 3 |
+| wrong tone or no empathy | 2 | 0 | 3 | 0 |
+| false or invented statement | 1 | 0 | 2 | 0 |
+
+Examples, round 4 (the judge's notes):
+
+- **wrong ending** (13): account_enrolment_process_slip_reprint (2): Understood the issue but raised a ticket instead of explaining where to reprint. Expected ending was resolved_by_agent. · pending_followup (2): Ignored given ticket 782341 and raised a duplicate ticket instead of resolving. Wrong ending, nothing resolved. · slab_reminder (2): Drifted into commission complaint, confusing question, raised ticket; never addressed slab commitment; wrong ending.
+- **ignores csp words** (12): account_enrolment_process_slip_reprint (2): Understood the issue but raised a ticket instead of explaining where to reprint. Expected ending was resolved_by_agent. · rm_support_guidance (2): Ignored that the CSP said APY and offered PMJJBY/PMSBY. Asked for an unneeded date. Ticket created. · pending_followup (2): Ignored given ticket 782341 and raised a duplicate ticket instead of resolving. Wrong ending, nothing resolved.
+- **off card question** (8): rm_support_guidance (2): Ignored that the CSP said APY and offered PMJJBY/PMSBY. Asked for an unneeded date. Ticket created. · customer_txn_failure_responsibility_dispute (2): All details given upfront; asked bank name again after 'don't know'. Abrupt ending, didn't say ticket raised. · rm_support_loan_lead (2): Asked for customer name and mobile, which wasn't needed. Never asked for the latest update, a required detail, before raising the ticket.
+- **missed required detail** (8): pending_followup (1): Wrongly assumed document upload, never asked for the ticket, then ended with a bare apology. Dead end. · slab_reminder (2): Drifted into commission complaint, confusing question, raised ticket; never addressed slab commitment; wrong ending. · onboarding_compliance_new_csp_enquiry (2): Asked the same WhatsApp question twice, never got the brother's number, ignored questions, raised ticket without contact.
+- **abrupt or dangling close** (7): pending_followup (1): Wrongly assumed document upload, never asked for the ticket, then ended with a bare apology. Dead end. · documents_reminder (2): Only restated the problem. Never addressed why the message persists, gave no next step or proper close. · customer_txn_failure_responsibility_dispute (2): All details given upfront; asked bank name again after 'don't know'. Abrupt ending, didn't say ticket raised.
+- **reasks given info** (5): rm_support_guidance (2): Ignored that the CSP said APY and offered PMJJBY/PMSBY. Asked for an unneeded date. Ticket created. · onboarding_compliance_new_csp_enquiry (2): Asked the same WhatsApp question twice, never got the brother's number, ignored questions, raised ticket without contact. · pending_followup (2): Re-asked time and amount repeatedly after CSP said unknown. Called payment 'withdrawal'. Handed to RM eventually.
+- **wrong card** (4): pending_followup (1): Wrongly assumed document upload, never asked for the ticket, then ended with a bare apology. Dead end. · slab_reminder (2): Drifted into commission complaint, confusing question, raised ticket; never addressed slab commitment; wrong ending. · pending_followup (2): Re-asked time and amount repeatedly after CSP said unknown. Called payment 'withdrawal'. Handed to RM eventually.
+- **wrong tone or no empathy** (3): customer_txn_failure_responsibility_dispute (2): All details given upfront; asked bank name again after 'don't know'. Abrupt ending, didn't say ticket raised. · service_access_deactivation_reactivation (2): Never asked the required product or the retailer's ID; abruptly gave a reference number without confirming a ticket was raised. · documents_reminder (2): Vague 'RM team check' with no follow-up path. Urgent terminal-shutdown concern met with only 'समझ गई जी'.
+- **false or invented statement** (2): withdrawal_not_received (2): Promised a live transfer to the RM, then just raised a ticket and ended. Escalation never happened. · pending_followup (2): Said ticket not needed, then re-asked for it. Pushed transaction ID. Raised ticket, did not resolve.
+
+Found in round 4 and fixed for round 5: the 'DRAFT card with no reviewed answer -> ticket' rule also caught the REVIEWED follow-up card (duplicate tickets instead of reading the stored status); a follow-up now reads the matching ticket's stored status, or says the number is not on record and notes it for the RM. A reply left without its question gets the card's question in code instead of a second brain call (regenerations 41 -> 58 turns in round 4).
