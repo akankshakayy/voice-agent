@@ -29,6 +29,17 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CASES = ROOT / "data" / "cards_tests" / "inbound_ident_cases.json"
+# Held-out set (18 Dec review): never tuned on. Its runs print no case lines and its report gives totals only (no
+# misses, no confusion table), so nobody fixes cards from its mistakes. The 90% target counts on this set.
+HELDOUT = ROOT / "data" / "cards_tests" / "inbound_heldout_cases.json"
+
+
+def _cases_file(which: str) -> pathlib.Path:
+    return HELDOUT if which == "heldout" else CASES
+
+
+def _prefix(which: str) -> str:
+    return "heldout" if which == "heldout" else "inbound"
 
 SCRIPT_SYSTEM = """You write test openings for Eko Sahayak, an AI phone agent that answers calls from CSPs
 (shopkeepers offering Eko banking services in small Indian towns). The use case below is usually raised by the RM
@@ -77,6 +88,36 @@ def build(force: bool = False):
     print(f"{len(real)} real + {len(scripted)} scripted ({len(out_cards)} RM-raised cards)")
 
 
+def build_heldout(force: bool = False):
+    """Real CSP-raised topics NOT in the main set: test-split calls whose first CSP words were too short for the main
+    set (the first CSP turn of >= 12 characters is used instead) and validation-split calls. Printed as counts only."""
+    if HELDOUT.exists() and not force:
+        raise SystemExit(f"{HELDOUT} exists (frozen); --force to rebuild")
+    from app import cards
+    from finetune.build_cards import nodes
+    from finetune.cards_gen import _instance_text
+    from .ident import SPLIT
+    split = json.loads(SPLIT.read_text())["assign"]
+    used = {c["id"] for c in json.loads(CASES.read_text())["cases"]}
+    out = []
+    for nid, n in nodes().items():
+        card = cards.for_node(nid)
+        if not card or (cards.get(card) or {}).get("not_for_agent"):
+            continue
+        for iid in n["instances"]:
+            if split.get(iid.split(".")[0]) not in ("test", "validation") or f"R{iid}" in used:
+                continue
+            x = _instance_text(iid) or {}
+            if (x.get("opened_by") or "").lower() != "csp":
+                continue
+            opening = next((t["csp"] for t in x.get("turns") or [] if len(t.get("csp") or "") >= 12), None)
+            if opening:
+                out.append({"id": f"H{iid}", "source": "real", "card": card, "opening": opening,
+                            "situation": _situation(iid)})
+    HELDOUT.write_text(json.dumps({"built": time.strftime("%Y-%m-%d %H:%M"), "cases": out}, ensure_ascii=False, indent=1))
+    print(f"held-out: {len(out)} real cases frozen (contents not shown)")
+
+
 def _situation(iid: str) -> str:
     from finetune.cards_gen import _instance_text
     x = _instance_text(iid) or {}
@@ -117,11 +158,11 @@ def run_case(case: dict, brain: str) -> dict:
     return out
 
 
-def worker(k: int, n: int, rd: pathlib.Path, brain: str):
+def worker(k: int, n: int, rd: pathlib.Path, brain: str, which: str = "main"):
     from dotenv import load_dotenv
     load_dotenv()
-    cases = json.loads(CASES.read_text())["cases"][k::n]
-    out = rd / f"inbound_{k}.json"
+    cases = json.loads(_cases_file(which).read_text())["cases"][k::n]
+    out = rd / f"{_prefix(which)}_{k}.json"
     rows = json.loads(out.read_text()) if out.exists() else []
     done = {r["id"] for r in rows}
     for c in cases:
@@ -132,37 +173,43 @@ def worker(k: int, n: int, rd: pathlib.Path, brain: str):
         except Exception as e:  # noqa: BLE001 - recorded, the run goes on
             rows.append({"id": c["id"], "card": c["card"], "source": c["source"], "error": f"{type(e).__name__}: {e}"[:200]})
         out.write_text(json.dumps(rows, ensure_ascii=False, indent=1))
-        print(f"[{k}] {c['id']} -> {rows[-1].get('card_t2')} (want {c['card']})", flush=True)
+        if which == "heldout":
+            print(f"[{k}] held-out case {len(rows)}/{len(cases)} done", flush=True)
+        else:
+            print(f"[{k}] {c['id']} -> {rows[-1].get('card_t2')} (want {c['card']})", flush=True)
 
 
-def run(rnd: int, brain: str, workers: int):
+def run(rnd: int, brain: str, workers: int, which: str = "main"):
     rd = ROOT / "data" / "cards_tests" / f"round{rnd}"
     rd.mkdir(parents=True, exist_ok=True)
+    pre = _prefix(which)
     procs = []
     for k in range(workers):
-        dbp = rd / f"scratch_inbound_{k}.db"
+        dbp = rd / f"scratch_{pre}_{k}.db"
         if not dbp.exists():
             shutil.copy(ROOT / "data" / "eko_agent.db", dbp)
         env = {**os.environ, "EKO_DB_PATH": str(dbp), "PYTHONPATH": str(ROOT), "CALL_NOTES_LLM": "0", "TTS_WARM": "0"}
         procs.append(subprocess.Popen([sys.executable, "-m", "evals.cards_test.inbound_ident", "worker", "--round",
-                                       str(rnd), "--brain", brain, "--workers", str(workers), "--worker", str(k)],
+                                       str(rnd), "--brain", brain, "--workers", str(workers), "--worker", str(k), "--set", which],
                                       env=env, cwd=ROOT))
     for p in procs:
         p.wait()
     rows = []
-    for f in sorted(rd.glob("inbound_[0-9]*.json")):
+    for f in sorted(rd.glob(f"{pre}_[0-9]*.json")):
         rows += json.loads(f.read_text())
-    (rd / "inbound.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
+    (rd / f"{pre}.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
     from harness.versions import version
-    (rd / "inbound_meta.json").write_text(json.dumps({"round": rnd, "brain": brain, "cases": len(rows),
+    (rd / f"{pre}_meta.json").write_text(json.dumps({"round": rnd, "brain": brain, "cases": len(rows), "set": which,
                                                       "finished": time.strftime("%Y-%m-%d %H:%M"),
                                                       "versions": {"voice_agent": version("voice_agent")}}, indent=1))
-    print(report(rnd))
+    print(report(rnd, which))
 
 
-def report(rnd: int) -> str:
+def report(rnd: int, which: str = "main") -> str:
     rd = ROOT / "data" / "cards_tests" / f"round{rnd}"
-    rows = [r for r in json.loads((rd / "inbound.json").read_text())]
+    rows = [r for r in json.loads((rd / f"{_prefix(which)}.json").read_text())]
+    if which == "heldout":
+        return report_totals(rows)
     ok_rows = [r for r in rows if not r.get("error")]
 
     def line(name, rs):
@@ -193,6 +240,17 @@ def report(rnd: int) -> str:
     return "\n".join(out)
 
 
+def report_totals(rows: list) -> str:
+    """Held-out: totals only, never which cases or cards were missed."""
+    ok = [r for r in rows if not r.get("error")]
+    n = len(ok) or 1
+    t1 = sum(r["card_t1"] == r["card"] for r in ok)
+    t2 = sum(r["card_t2"] == r["card"] for r in ok)
+    none = sum(r["card_t2"] in (None, "off_tree") for r in ok)
+    return (f"| Held-out (real, never tuned on) | {len(ok)} | {t1} ({100 * t1 / n:.0f}%) | **{t2} ({100 * t2 / n:.0f}%)** "
+            f"| wrong card {len(ok) - t2 - none}, no card {none} | errors {len(rows) - len(ok)} |")
+
+
 def confusion(rnd: int) -> str:
     """Every wrong or undecided case after turn 2, grouped by the pair of cards that got confused (either direction),
     with what the agent asked when it picked no card."""
@@ -216,23 +274,26 @@ def confusion(rnd: int) -> str:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["build", "run", "worker", "report", "confusion"])
+    ap.add_argument("cmd", choices=["build", "build-heldout", "run", "worker", "report", "confusion"])
     ap.add_argument("--round", type=int)
     ap.add_argument("--brain", default="claude-code:haiku")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--worker", type=int)
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--set", choices=["main", "heldout"], default="main")
     a = ap.parse_args()
     if a.cmd == "build":
         build(a.force)
+    elif a.cmd == "build-heldout":
+        build_heldout(a.force)
     elif a.cmd == "run":
-        run(a.round, a.brain, a.workers)
+        run(a.round, a.brain, a.workers, a.set)
     elif a.cmd == "worker":
-        worker(a.worker, a.workers, ROOT / "data" / "cards_tests" / f"round{a.round}", a.brain)
+        worker(a.worker, a.workers, ROOT / "data" / "cards_tests" / f"round{a.round}", a.brain, a.set)
     elif a.cmd == "confusion":
         print(confusion(a.round))
     else:
-        print(report(a.round))
+        print(report(a.round, a.set))
 
 
 if __name__ == "__main__":

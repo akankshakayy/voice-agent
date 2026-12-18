@@ -1,9 +1,17 @@
 {
- "_doc": "Hand-kept, for telling cards apart (app/cards/__init__.py merges it into each card as card['recognition']; it survives regenerating generated.json). 'says' = real CSP words from TRAIN-split calls only (instance ids in 'says_from'; the inbound recognition test uses TEST-split calls), verbatim snippets. 'not_when' = when the caller's words point to another card. 'splits' = one short question for cards that sound alike at first, with the answer that means each card. Chosen from the pooled confusion table of inbound rounds 3/5/6/8 (docs/CARDS_ROUNDS.md, 18 Dec 2026).",
+ "_doc": "Hand-kept, for telling cards apart (app/cards/__init__.py merges it into each card as card['recognition']; it survives regenerating generated.json). 'says' = real CSP words from TRAIN-split calls only (instance ids in 'says_from'; the inbound recognition test uses TEST-split calls), verbatim snippets. 'not_when' = when the caller's words point to another card. 'splits' = one short question for cards that sound alike at first, with the answer that means each card. Chosen from the pooled confusion table of inbound rounds 3/5/6/8 (docs/CARDS_ROUNDS.md, 18 Dec 2026). Splits are asked by voice: at most 2 options per question, a second question only for what is left (format: steps, each option -> a card id or the next step's id); asked only when the caller's words have not decided it; an open ticket in the app is offered first (18 Dec review).",
  "cards": {
   "withdrawal_not_received": {
-   "says": ["withdrawal request मारे थे, नहीं आया madam account में", "withdrawal मारे थे, दो बजे किया था", "अभी तक पैसा नहीं कटा"],
-   "says_from": ["973.0", "470.0", "942.0"],
+   "says": [
+    "withdrawal request मारे थे, नहीं आया madam account में",
+    "withdrawal मारे थे, दो बजे किया था",
+    "अभी तक पैसा नहीं कटा"
+   ],
+   "says_from": [
+    "973.0",
+    "470.0",
+    "942.0"
+   ],
    "not_when": "the CSP only wants a new limit set up (withdrawal_limit), or it is a customer's AePS money (aeps_debited_not_received). CSPs say 'limit कटी' or 'कटा' for a wallet withdrawal that was processed: limit कटी but money not in the bank = this card"
   },
   "withdrawal_limit": {
@@ -11,33 +19,71 @@
    "not_when": "the limit or withdrawal was already done ('limit कटी', 'कट गया') and the money has not reached the bank: that is withdrawal_not_received"
   },
   "aeps_debited_not_received": {
-   "says": ["चार कस्टमर का पेमेंट फेल यहां फेल दिखा रहा है उसके अकाउंट से डेबिट हो गया"],
-   "says_from": ["501.0"],
+   "says": [
+    "चार कस्टमर का पेमेंट फेल यहां फेल दिखा रहा है उसके अकाउंट से डेबिट हो गया"
+   ],
+   "says_from": [
+    "501.0"
+   ],
    "not_when": "the money is the CSP's own wallet going to their bank (withdrawal_not_received) or a wallet top-up (topup_not_credited)"
   },
   "wallet_debit_dispute": {
-   "says": ["रिपोर्ट में मेरा दस हजार का शॉर्ट है, अभी ग्रुप में डाला था", "कल का closing balance मेरा था"],
-   "says_from": ["519.0", "768.0"],
+   "says": [
+    "रिपोर्ट में मेरा दस हजार का शॉर्ट है, अभी ग्रुप में डाला था",
+    "कल का closing balance मेरा था"
+   ],
+   "says_from": [
+    "519.0",
+    "768.0"
+   ],
    "not_when": "a named withdrawal, top-up or customer AePS transaction is stuck: use that card"
   },
   "topup_not_credited": {
-   "says": ["88 हजार का request डाला, वही दस बजे का"],
-   "says_from": ["816.0"],
+   "says": [
+    "88 हजार का request डाला, वही दस बजे का"
+   ],
+   "says_from": [
+    "816.0"
+   ],
    "not_when": "money is going OUT of the wallet to the bank (withdrawal_not_received)"
   },
   "transactions_blocked": {
-   "says": ["service बंद कर दी है क्या?", "वही transaction खत्म कर दिया ma'am, उसको थोड़ा चालू करवा दीजिए", "transaction नहीं हो पा रहा"],
-   "says_from": ["999.0", "1018.0", "1018.0"],
+   "says": [
+    "service बंद कर दी है क्या?",
+    "वही transaction खत्म कर दिया ma'am, उसको थोड़ा चालू करवा दीजिए",
+    "transaction नहीं हो पा रहा"
+   ],
+   "says_from": [
+    "999.0",
+    "1018.0",
+    "1018.0"
+   ],
    "not_when": "a transaction went through and money is stuck (one of the money cards); this card is when the CSP cannot transact at all"
   },
   "pending_followup": {
-   "says": ["सुबह में लगाया है, मेरा नहीं लग रहा है, ठीक करवा दीजिए", "request लगाया अभी तक, ticket वाले का क्या हुआ", "अब ये क्या update है"],
-   "says_from": ["737.0", "714.0", "89.0"],
+   "says": [
+    "सुबह में लगाया है, मेरा नहीं लग रहा है, ठीक करवा दीजिए",
+    "request लगाया अभी तक, ticket वाले का क्या हुआ",
+    "अब ये क्या update है"
+   ],
+   "says_from": [
+    "737.0",
+    "714.0",
+    "89.0"
+   ],
    "not_when": "the CSP describes a new problem and has not raised it before; a follow-up is about a request, ticket or complaint already given to Eko or the RM"
   },
   "slab_reminder": {
-   "says": ["अब बस दो SBY एक APY रह गया", "नहीं अचीव हुआ है, चल रहा है बट हो नहीं रहा है", "क्या क्या हमको इसमें करना होगा Ma'am बताइए?"],
-   "says_from": ["434.0", "506.0", "997.1"],
+   "says": [
+    "अब बस दो SBY एक APY रह गया",
+    "नहीं अचीव हुआ है, चल रहा है बट हो नहीं रहा है",
+    "क्या क्या हमको इसमें करना होगा Ma'am बताइए?"
+   ],
+   "says_from": [
+    "434.0",
+    "506.0",
+    "997.1"
+   ],
    "not_when": "the CSP disputes the target or a deduction (csp_disputes_slab), or could not work because the shop was closed (slab_target_csp_inactive). Accounts not opening as the REASON the slab is behind = this card; an app error while opening a customer's account = account_enrolment_process_account_opening_failing"
   },
   "csp_disputes_slab": {
@@ -53,13 +99,21 @@
    "not_when": "the CSP is talking about the slab/scheme target and mentions accounts only as the reason it is behind (slab_reminder)"
   },
   "rm_support_availability_complaint": {
-   "says": ["मैंने पहले भी बताया कि सेटलमेंट टीम जो हमारी एक्चुअल टीम है वह अवेलेबल ही नहीं"],
-   "says_from": ["700.1"],
+   "says": [
+    "मैंने पहले भी बताया कि सेटलमेंट टीम जो हमारी एक्चुअल टीम है वह अवेलेबल ही नहीं"
+   ],
+   "says_from": [
+    "700.1"
+   ],
    "not_when": "the complaint is about how the RM treats or harasses the CSP (rm_support_csp_complaint_about_rm_treatment); this card is support not reachable, not answering, or a hold nobody told them about"
   },
   "rm_support_csp_complaint_about_rm_treatment": {
-   "says": ["मैं यहां पर सोशल सर्विस भी कर रहा हूं, यहां पर पेंशन लेने आते हैं"],
-   "says_from": ["435.1"],
+   "says": [
+    "मैं यहां पर सोशल सर्विस भी कर रहा हूं, यहां पर पेंशन लेने आते हैं"
+   ],
+   "says_from": [
+    "435.1"
+   ],
    "not_when": "nobody answers or support is unavailable (rm_support_availability_complaint)"
   },
   "low_activity_follow_up": {
@@ -67,45 +121,123 @@
    "not_when": "the CSP wants a service or ID closed, blocked or reopened (service_access_deactivation_reactivation); this card is little or no work done lately"
   },
   "service_access_deactivation_reactivation": {
-   "says": ["कुछ लिस्ट भेजी, उनका टर्मिनल बंद करना है"],
-   "says_from": ["698.0"],
+   "says": [
+    "कुछ लिस्ट भेजी, उनका टर्मिनल बंद करना है"
+   ],
+   "says_from": [
+    "698.0"
+   ],
    "not_when": "the CSP simply has not been working (low_activity_follow_up) or the service shows a permission error (transactions_blocked)"
   },
   "rm_support_guidance": {
-   "says": ["photo मांगू कि नहीं मांगू ये बता दो बस"],
-   "says_from": ["1032.1"],
+   "says": [
+    "photo मांगू कि नहीं मांगू ये बता दो बस"
+   ],
+   "says_from": [
+    "1032.1"
+   ],
    "not_when": "the CSP cannot log in at all (unable_to_log_in)"
   },
   "unable_to_log_in": {
-   "says": ["अब जो भी जोड़े है, लॉग इन नहीं हो रहा है"],
-   "says_from": ["772.0"],
+   "says": [
+    "अब जो भी जोड़े है, लॉग इन नहीं हो रहा है"
+   ],
+   "says_from": [
+    "772.0"
+   ],
    "not_when": "the CSP is logged in and stuck on a step or screen (rm_support_guidance)"
   }
  },
  "splits": [
   {
-   "cards": ["withdrawal_not_received", "aeps_debited_not_received", "topup_not_credited", "pending_followup"],
-   "ask_hi": "पैसा किसका अटका है: आपके wallet से bank वाला withdrawal, customer का AePS वाला, wallet top-up, या पहले से डाली request का update चाहिए?",
-   "ask_en": "Whose money is stuck: your wallet-to-bank withdrawal, a customer's AePS, a wallet top-up, or do you want an update on a request already raised?",
-   "answers": {
-    "withdrawal_not_received": "their own wallet to bank / withdrawal / settlement / limit कटी",
-    "aeps_debited_not_received": "a customer's account debited in AePS",
-    "topup_not_credited": "a top-up / load into the wallet",
-    "pending_followup": "they already raised it and want the status"
-   },
-   "when": "the caller says money is stuck, cut or not received and nothing yet says which: ask this BEFORE any transaction ID or amount"
+   "id": "money_stuck",
+   "when": "the caller says money is stuck, cut or not received and their words do not yet say whose or which",
+   "steps": {
+    "1": {
+     "ask_hi": "आपका पैसा अटका है या customer का?",
+     "ask_en": "Is it your money that is stuck, or a customer's?",
+     "options": {
+      "own": {
+       "means": "the CSP's own (wallet, withdrawal, top-up)",
+       "next": "2"
+      },
+      "customer": {
+       "means": "a customer's money (AePS debit)",
+       "card": "aeps_debited_not_received"
+      }
+     }
+    },
+    "2": {
+     "ask_hi": "wallet से bank में withdrawal का, या wallet में top-up का?",
+     "ask_en": "A withdrawal from the wallet to the bank, or a top-up into the wallet?",
+     "options": {
+      "withdrawal": {
+       "means": "wallet to bank / settlement / limit कटी",
+       "card": "withdrawal_not_received"
+      },
+      "topup": {
+       "means": "top-up / load into the wallet",
+       "card": "topup_not_credited"
+      }
+     }
+    }
+   }
   },
   {
-   "cards": ["withdrawal_limit", "withdrawal_not_received"],
-   "ask_hi": "limit अभी लगवानी है, या limit लग चुकी है और पैसा bank में नहीं पहुँचा?",
-   "ask_en": "Do you need a limit set now, or was it already done and the money has not reached the bank?",
-   "answers": {"withdrawal_limit": "a limit is still to be set", "withdrawal_not_received": "already done, money not in the bank"}
+   "id": "withdrawal_limit",
+   "when": "the caller mentions a limit and it is not clear if it is still to be set",
+   "steps": {
+    "1": {
+     "ask_hi": "limit अभी लगवानी है, या लग चुकी है और पैसा bank में नहीं पहुँचा?",
+     "ask_en": "Do you need a limit set now, or was it done and the money has not reached the bank?",
+     "options": {
+      "set": {
+       "means": "a limit is still to be set",
+       "card": "withdrawal_limit"
+      },
+      "done": {
+       "means": "already done, money not in the bank",
+       "card": "withdrawal_not_received"
+      }
+     }
+    }
+   }
   },
   {
-   "cards": ["slab_reminder", "csp_disputes_slab", "slab_target_csp_inactive"],
-   "ask_hi": "slab में आप बाकी target पूरा करने की बात कर रहे हैं, target या कटौती से असहमत हैं, या दुकान बंद रहने से काम नहीं हो पाया?",
-   "ask_en": "About the slab: are you asking about finishing what is left, do you disagree with the target or a deduction, or was the shop closed so no work happened?",
-   "answers": {"slab_reminder": "finishing what is left / how much is left", "csp_disputes_slab": "disagrees with the target or a deduction", "slab_target_csp_inactive": "shop was closed"}
+   "id": "slab",
+   "when": "the caller asks about the slab or scheme target and does not say what about it (a closed shop or emergency already decides slab_target_csp_inactive)",
+   "steps": {
+    "1": {
+     "ask_hi": "बाकी target पूरा करने की बात है, या target से कोई शिकायत है?",
+     "ask_en": "Is it about finishing the rest of the target, or a complaint about the target?",
+     "options": {
+      "finish": {
+       "means": "how much is left / finishing it",
+       "card": "slab_reminder"
+      },
+      "complaint": {
+       "means": "disagrees with the target or a deduction",
+       "card": "csp_disputes_slab"
+      }
+     }
+    }
+   }
   }
- ]
+ ],
+ "open_ticket_first": {
+  "cards": [
+   "withdrawal_not_received",
+   "aeps_debited_not_received",
+   "topup_not_credited",
+   "wallet_debit_dispute",
+   "withdrawal_limit",
+   "transactions_blocked",
+   "unable_to_log_in",
+   "account_opening_status_check"
+  ],
+  "ask_hi": "आपका {category} वाला ticket?",
+  "ask_en": "Is this about your {category} ticket?",
+  "yes": "pending_followup",
+  "no": "go on: the caller's words, then the split question"
+ }
 }
