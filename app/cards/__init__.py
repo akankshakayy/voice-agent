@@ -112,9 +112,12 @@ def for_purpose(purpose: str | None) -> str | None:
 
 
 def menu() -> str:
-    """Compact list for identifying the use case: id | title | typical CSP words."""
+    """Compact list for identifying the use case: id | title | typical CSP words. Cards marked not_for_agent (RM-only,
+    e.g. the bank reviewing the RM's own slab) are never a CSP's call, so they are left out."""
     rows = []
     for cid, c in sorted(load().items(), key=lambda x: (x[1].get("use_case") or "", x[0])):
+        if c.get("not_for_agent"):
+            continue
         says = " / ".join((c.get("csp_says") or [])[:2])
         rows.append(f"- {cid}: {c.get('title') or c.get('label')}" + (f" | e.g. \"{says}\"" if says else ""))
     return "\n".join(rows)

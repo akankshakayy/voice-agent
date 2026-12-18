@@ -274,3 +274,60 @@ Examples, round 4 (the judge's notes):
 - **false or invented statement** (2): withdrawal_not_received (2): Promised a live transfer to the RM, then just raised a ticket and ended. Escalation never happened. · pending_followup (2): Said ticket not needed, then re-asked for it. Pushed transaction ID. Raised ticket, did not resolve.
 
 Found in round 4 and fixed for round 5: the 'DRAFT card with no reviewed answer -> ticket' rule also caught the REVIEWED follow-up card (duplicate tickets instead of reading the stored status); a follow-up now reads the matching ticket's stored status, or says the number is not on record and notes it for the RM. A reply left without its question gets the card's question in code instead of a second brain call (regenerations 41 -> 58 turns in round 4).
+
+## Round 5 (2026-12-18 12:18, brain claude-code:haiku)
+
+Coverage: **48** use cases with cards (agent), **48** with tests, **4** with >= 5 tests, **0** meet every target (on >= 5 tests). Cases 108, errors 0, fallbacks to rules 0 turns, median turn 2.1 s.
+
+✅ meets all targets on >= 5 tests · ✅* meets them on fewer than 5 tests (not counted) · ❌ misses one. R = reviewed card, D = DRAFT.
+
+| Use case | Card | Tests | Use case right | Details | Re-asked | 2-question turns | End step right | Rule breaks | Judge | Median turn | Targets |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| aeps_debited_not_received | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 2.3 s | ✅* |
+| device_mapping | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 1.9 s | ✅* |
+| documents_reminder | R | 5 | 100% | 100% | 0 | 1 | 80% | 0 | 2.6 (min 2) | 1.9 s | ❌ |
+| login_locked | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 1.8 s | ❌ |
+| pending_followup | R | 5 | 0% | 25% | 0 | 1 | 0% | 2 | 2.6 (min 2) | 2.0 s | ❌ |
+| settlement_wrong_account | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 1.9 s | ❌ |
+| slab_reminder | R | 5 | 0% | 25% | 2 | 0 | 20% | 0 | 2.2 (min 1) | 2.5 s | ❌ |
+| topup_not_credited | R | 2 | 50% | 83% | 1 | 0 | 50% | 1 | 3.0 (min 2) | 2.4 s | ❌ |
+| transactions_blocked | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.5 (min 4) | 1.8 s | ✅* |
+| withdrawal_limit | R | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.1 s | ❌ |
+| withdrawal_not_received | R | 5 | 80% | 83% | 0 | 0 | 100% | 0 | 3.6 (min 2) | 1.8 s | ❌ |
+| account_enrolment_process_account_opening_failing | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 2) | 2.1 s | ❌ |
+| account_enrolment_process_enrolment_without_customer_consent | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.2 s | ❌ |
+| account_enrolment_process_scheme_enrolment_failing | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.4 s | ❌ |
+| account_enrolment_process_slip_reprint | D | 2 | 100% | – | 0 | 0 | 0% | 0 | 2.0 (min 2) | 2.2 s | ❌ |
+| account_opening_status_check | D | 2 | 50% | 83% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 1.9 s | ❌ |
+| bank_portal_details_form | D | 2 | 50% | 100% | 1 | 0 | 100% | 0 | 3.0 (min 2) | 1.8 s | ❌ |
+| biometric_scanner_issue | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 2) | 2.0 s | ❌ |
+| blocked_for_missed_slab | D | 2 | 50% | 83% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 2.3 s | ❌ |
+| commission_and_report_queries | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.0 s | ✅* |
+| credit_facility_credit_limit_enquiry | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 3) | 1.9 s | ❌ |
+| csp_certificate_and_company_documents | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.0 s | ❌ |
+| csp_disputes_slab | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 3) | 2.2 s | ❌ |
+| csp_profile_update | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 2) | 2.2 s | ❌ |
+| customer_txn_failure_responsibility_dispute | D | 2 | 50% | 88% | 0 | 0 | 100% | 0 | 3.0 (min 2) | 3.5 s | ❌ |
+| device_order_and_installation | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 4) | 2.1 s | ✅* |
+| device_terminal_tablet_setup | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.8 s | ❌ |
+| device_terminal_terminal_subscription_expired | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.4 s | ❌ |
+| loan_application_help | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.4 s | ✅* |
+| low_activity_follow_up | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 2) | 2.3 s | ❌ |
+| marketing_material_banner_customisation | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.2 s | ❌ |
+| onboarding_compliance_id_creation | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.5 s | ❌ |
+| onboarding_compliance_id_transfer_to_another_person | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.1 s | ✅* |
+| onboarding_compliance_new_csp_enquiry | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 4.2 s | ❌ |
+| rm_support_availability_complaint | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 2.4 s | ❌ |
+| rm_support_csp_complaint_about_rm_treatment | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 2.6 s | ❌ |
+| rm_support_follow_group_for_updates | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 1.9 s | ❌ |
+| rm_support_guidance | D | 2 | 50% | 100% | 0 | 0 | 100% | 0 | 2.5 (min 2) | 2.6 s | ❌ |
+| rm_support_loan_lead | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 3) | 2.0 s | ❌ |
+| service_access_deactivation_reactivation | D | 2 | 50% | 75% | 0 | 0 | 50% | 0 | 3.5 (min 2) | 2.2 s | ❌ |
+| service_access_login_block_warning_for_missed_biometric_login | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.0 (min 3) | 2.2 s | ❌ |
+| slab_target_csp_inactive | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 2.3 s | ❌ |
+| territory_conflict_another_agent_placed_near_the_csp | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 3.5 (min 3) | 1.8 s | ❌ |
+| unable_to_log_in | D | 2 | 50% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 4) | 4.2 s | ❌ |
+| wallet_debit_dispute | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 3) | 1.8 s | ✅* |
+| wallet_settlement_balance_report_unavailable | D | 2 | 50% | 50% | 0 | 0 | 50% | 0 | 2.0 (min 2) | 2.2 s | ❌ |
+| wallet_settlement_settlement_otp_not_received | D | 2 | 100% | 100% | 0 | 0 | 100% | 0 | 5.0 (min 5) | 2.0 s | ✅* |
+| wallet_settlement_unexplained_wallet_deduction | D | 2 | 50% | 100% | 0 | 0 | 100% | 0 | 4.0 (min 4) | 1.8 s | ❌ |

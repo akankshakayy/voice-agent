@@ -110,11 +110,59 @@ _STOP = {"आपके", "आपका", "आपकी", "आप", "क्या
 
 _PLACEHOLDER = re.compile(r"^\s*(?:not\s+(?:known|given|provided|mentioned|asked|applicable)|unknown|n/?a|none|nil|-+|"
                           r"पता\s*नहीं|नहीं\s*पता|pata\s*nahi|\?+)\s*$", re.I)
+# A value that only describes a gap ("registered number on file", "shop name to be added (name pending)")
+_GAP = re.compile(r"\b(?:pending\)|name pending|to be (?:added|shared|given|confirmed|provided|asked)|not (?:yet )?(?:said|"
+                  r"shared|given|stated|provided|mentioned)|on file|tbd|to confirm)\b", re.I)
 
 
 def placeholder(v) -> bool:
-    """A slot value that says nothing ("not known", "unknown", "N/A")."""
-    return bool(_PLACEHOLDER.match(str(v or ""))) or str(v or "").lower().endswith(" not known")
+    """A slot value that says nothing ("not known", "unknown", "N/A", "to be shared", "on file")."""
+    v = str(v or "")
+    return bool(_PLACEHOLDER.match(v)) or v.lower().endswith(" not known") or bool(_GAP.search(v))
+
+
+# The brain sometimes files a detail under its own name instead of the card's key ("service" for product,
+# "since_when" for txn_date, "blocker" for reason): round 3 re-asked such details 9 times. Only a card key that is
+# still missing is filled, from the first synonym that has a value.
+SYNONYMS = {
+    "product": ("service", "scheme", "id_type", "product_name"),
+    "txn_date": ("since_when", "date", "request_date", "request_time", "when"),
+    "request_time": ("since_when", "txn_date", "date", "request_date", "when"),
+    "reason": ("blocker", "problem", "cause"),
+    "txn_status": ("status",),
+    "device_or_screen": ("device_type", "screen", "platform", "channel"),
+    "ticket_id": ("ticket_ref", "ticket_no", "ticket_number"),
+    "utr_or_ref": ("txn_id", "rrn", "reference"),
+    "txn_id": ("utr_or_ref", "rrn", "reference"),
+    "terminal_id": ("device_serial", "serial_no"),
+    "device_serial": ("serial_no", "terminal_id"),
+    "error_message": ("message", "error"),
+    "commit_by": ("return_date", "by_when", "deadline"),
+}
+
+
+def remap(slots: dict, card: dict | None) -> dict:
+    """Card keys filled from the brain's own names for them (see SYNONYMS); other keys are kept as they are."""
+    if not card:
+        return slots
+    out = dict(slots)
+    for d in cards.details(card):
+        k = d["key"]
+        if str(out.get(k) or "").strip():
+            continue
+        for alt in SYNONYMS.get(k, ()):
+            v = str(out.get(alt) or "").strip()
+            if v and not placeholder(v):
+                out[k] = v
+                break
+    return out
+
+
+# Details the app can confirm instead of asking from scratch when it knows who is calling
+CONFIRM_ON_FILE = {
+    "whatsapp_number": ("क्या आपका WhatsApp इसी नंबर पर है जिससे आप call कर रहे हैं?",
+                        "Is your WhatsApp on the number you are calling from?"),
+}
 
 
 def plan(card: dict | None, slots: dict, control: dict) -> dict:
@@ -124,7 +172,17 @@ def plan(card: dict | None, slots: dict, control: dict) -> dict:
     if card.get("not_for_agent"):
         return {"end": "escalate", "why": f"Not handled by the agent: {card['not_for_agent']}"}
     nxt = cards.next_detail(card, slots, set(control.get("skipped") or []))
-    return {"ask": nxt} if nxt else {"end": card.get("end_step") or "create_ticket"}
+    if nxt and nxt["key"] in CONFIRM_ON_FILE and control.get("identified"):
+        hi, en = CONFIRM_ON_FILE[nxt["key"]]
+        nxt = {**nxt, "ask_hi": hi, "ask_en": en}
+    if nxt:
+        return {"ask": nxt}
+    end = card.get("end_step") or "create_ticket"
+    if end == "resolved_by_agent" and card.get("status") != "REVIEWED" and not cards.guidance(card):
+        # A DRAFT card has no reviewed facts to resolve with: the RM team answers (round 3: calls ended on an
+        # acknowledgement with nothing resolved)
+        return {"end": "create_ticket", "why_ticket": "no reviewed answer on this card"}
+    return {"end": end}
 
 
 def note_asked(control: dict, slots: dict, card: dict | None, asked_key: str | None) -> dict:
@@ -157,8 +215,9 @@ def allowed_numbers(*texts) -> set[str]:
 
 
 def _missing(card: dict | None, slots: dict, skipped=()) -> list[dict]:
-    """The card's details still unknown (required or not: a question about an optional one is fine too)."""
-    return [d for d in (cards.details(card) if card else []) if d["key"] not in skipped
+    """The card's REQUIRED details still unknown (round 3: questions about optional ones read as off-script to the
+    judge and made calls longer)."""
+    return [d for d in (cards.details(card) if card else []) if d["key"] not in skipped and d.get("required")
             and not str(slots.get(d["key"]) or "").strip()]
 
 
@@ -182,8 +241,6 @@ def repair(reply: str, step: dict, card: dict | None, slots: dict, allowed: set[
         if is_q:
             ok = ("ask" in step and not asked and count_questions(sent, card) == 1 and not reasks(sent, card, known)
                   and (any(asks_about(sent, d) for d in missing) or not card))
-            if "end" in step and step["end"] == "end_call":
-                ok = not asked
             if not ok:
                 dropped.append(("question", sent))
                 continue
@@ -197,7 +254,7 @@ def problems(reply: str, step: dict, card: dict | None, slots: dict, allowed: se
     out = []
     qs = questions(reply)
     if "end" in step:
-        if qs and step["end"] != "end_call":
+        if qs:
             out.append(f"the end step is due ({step['end']}): close politely, ask nothing")
     elif "ask" in step:
         nq = count_questions(reply, card)
@@ -244,6 +301,9 @@ def instructions(card: dict | None, slots: dict, control: dict, step: dict, lang
         det.append(f"  - {d['key']} ({d['label']}){' [required]' if d.get('required') else ''}: "
                    + (f"KNOWN = {v}" if v else "missing"))
     lines.append("DETAILS (in asking order; never ask a KNOWN one again):\n" + "\n".join(det))
+    lines.append("SLOTS: record each detail under the key shown above (e.g. "
+                 + ", ".join(d["key"] for d in cards.details(card)) + "), with the value the caller said. Never "
+                 "store a description of a gap (\"to be shared\", \"pending\") as a value: leave it out.")
     if "ask" in step:
         d = step["ask"]
         again = (control.get("asked") or {}).get(d["key"], 0) >= 1
@@ -252,9 +312,14 @@ def instructions(card: dict | None, slots: dict, control: dict, step: dict, lang
                      f"\"{d.get('ask_en' if lang == 'en' else 'ask_hi') or d['label']}\". One question, nothing else. "
                      f"If their last message gives it, record it in slots and ask the next missing one instead.")
     else:
-        lines.append(f"ALL REQUIRED DETAILS ARE IN. End step: {step['end']}. {card.get('end_note') or ''} "
-                     f"Set action={step['end']}; reply = one short acknowledgement sentence, no question. Do not mention a "
-                     f"ticket or its number and do not say when anything will happen: the system reads that out.")
+        note = card.get("end_note") or ""
+        if step.get("why_ticket"):
+            note = "The RM team will send the answer or steps; say so."
+        lines.append(f"ALL REQUIRED DETAILS ARE IN. End step: {step['end']}. {note} "
+                     f"Set action={step['end']}; reply = one or two short sentences, no question: briefly confirm what "
+                     f"you noted in the caller's own terms; if the caller asked something you cannot answer (a time, "
+                     f"a process, availability), say the RM team will answer that. Do not mention a ticket or its "
+                     f"number and do not say when anything will happen: the system reads that out.")
     if card.get("outbound_purpose"):
         lines.append("WE CALLED THEM: if the CSP is busy or asks to talk later, note it, thank them and set "
                      "action=end_call with an open item for the RM to call back; do not push.")
