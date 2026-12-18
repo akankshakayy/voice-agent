@@ -1720,5 +1720,10 @@
             }, 4000);
         }
     </script>
+<script>  // links from the Sahayak assistant: admin?tab=voice-samples
+window.addEventListener("load", () => { const t = new URLSearchParams(location.search).get("tab");
+  const el = t && document.querySelector(`.nav-item[data-page="${CSS.escape(t)}"]`); if (el) setTimeout(() => el.click(), 200); });
+</script>
+<script src="static/assistant.js"></script>
 </body>
 </html>

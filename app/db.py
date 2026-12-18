@@ -129,6 +129,31 @@ CREATE TABLE IF NOT EXISTS auth_tokens (      -- one-time links sent by email: p
     purpose TEXT,              -- reset | verify
     token_hash TEXT UNIQUE, email TEXT, created_at REAL, expires_at REAL, used_at REAL
 );
+CREATE TABLE IF NOT EXISTS feedback (          -- thumbs up/down + what was wrong, on any agent's output (one table)
+    id INTEGER PRIMARY KEY, ts REAL NOT NULL, user_id INTEGER, user_name TEXT, role TEXT,
+    item_type TEXT NOT NULL,      -- agent_reply | call_notes | ticket | recording_summary | recording_report | use_case_label | assistant_answer
+    item_ref TEXT NOT NULL,       -- call:812:turn:3 | call:812 | ticket:42 | recording:1013 | assistant:77
+    call_id INTEGER, recording_id INTEGER, ticket_id INTEGER,
+    agent_id TEXT NOT NULL,       -- voice_agent | recording_analyst | assistant (harness/agents.json)
+    agent_version TEXT, model TEXT,
+    rating INTEGER,               -- 1 up, -1 down, NULL = comment only
+    reasons TEXT, comment TEXT, correct_value TEXT,
+    source TEXT NOT NULL,         -- button | assistant_chat
+    status TEXT NOT NULL DEFAULT 'new',   -- new | used_in_proposal | dismissed
+    proposal_id INTEGER, updated_at REAL,
+    UNIQUE(user_id, item_ref)
+);
+CREATE TABLE IF NOT EXISTS assistant_actions (  -- every step of every Sahayak assistant action (the audit log)
+    id INTEGER PRIMARY KEY, ts REAL, user_id INTEGER, user_name TEXT, role TEXT, page TEXT, conversation TEXT,
+    tool TEXT, kind TEXT, method TEXT, path TEXT, args_json TEXT, args_hash TEXT, summary TEXT,
+    status TEXT,                  -- proposed | cancelled | refused | awaiting_approval | denied | executed | failed | expired
+    confirmed_at REAL, approver_id INTEGER, approver_name TEXT, decided_at REAL,
+    result_status INTEGER, result_note TEXT, model TEXT, version TEXT, events_json TEXT
+);
+CREATE TABLE IF NOT EXISTS assistant_messages ( -- the assistant's conversations (answers can get feedback)
+    id INTEGER PRIMARY KEY, ts REAL, conversation TEXT, user_id INTEGER, role TEXT, page TEXT,
+    who TEXT, text TEXT, citations_json TEXT, tools_json TEXT, model TEXT, version TEXT, ms INTEGER
+);
 CREATE TABLE IF NOT EXISTS auth_events (      -- sign-ins, failures, resets, role changes (also drives the lockout)
     id INTEGER PRIMARY KEY, ts REAL, user_id INTEGER, email TEXT, event TEXT, ip TEXT, detail TEXT
 );
