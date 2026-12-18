@@ -190,7 +190,7 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
     const me = await loadMe();
     STAFF = me.role === "admin" || me.role === "ops";
     RMS = await api("api/rms");
-    EMPLOYEES = await api("api/employees");
+    EMPLOYEES = me.role === "admin" ? await api("api/employees") : [];   // admin-only route: ops/RM got "Error loading page"
     $("nav").innerHTML = navHtml("recordings") + `<div class="right"><span class="small muted" id="updated"></span></div>`;
     $("fCat").innerHTML += Object.entries(CONFIG.categories).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("")
       + `<option value="unknown">No issue / unknown</option>`;
@@ -362,6 +362,7 @@ function render() {
 }
 
 async function openRec(id) {
+  window.SAHAYAK_ITEM = { type: "recording", id };
   let r;
   try { r = await api(`api/recordings/${id}`); } catch (e) { return; }
   OPEN = r; EDITING = false;
@@ -400,7 +401,7 @@ async function openRec(id) {
       <a href="api/recordings/${r.id}/download/report.docx" download>⬇ Word document (summary + transcript)</a>
       <a href="api/recordings/${r.id}/download/transcript.txt" download>⬇ Transcript (.txt)</a>
       ${r.report_md ? `<a href="api/recordings/${r.id}/download/summary.md" download>⬇ Summary (.md)</a>` : ""}</div>` : ""}
-    <div id="summaryBox">${r.report_md ? `<div class="sec-head"><h3>Detailed summary</h3>
+    <div id="summaryBox">${r.report_md ? `<div class="sec-head"><h3>Detailed summary ${fbHtml("recording_report", r.id)}</h3>
         ${canEdit ? `<button class="secondary" onclick="editSummary()">✎ Correct summary</button>` : ""}</div>
       <p class="report-meta">Written from the whole transcript${r.report_s != null ? ` in ${secs(r.report_s)}` : ""}${r.report_model ? ` · ${esc(r.report_model)}` : ""}. Times in [brackets] point to the transcript below.</p>
       ${sumFixed ? fixedNote(r) : ""}
@@ -409,10 +410,10 @@ async function openRec(id) {
       <div class="report" id="report">${mdHtml(r.report_md)}</div>`
       : r.report_error ? `<div class="note bad">The summary couldn't be written: ${esc(r.report_error)}</div>`
       : r.status === "done" && r.transcript?.length ? `<div class="note">Writing the detailed summary… This page updates by itself.</div>`
-      : r.summary ? `<div class="sec-head"><h3>Summary</h3>${canEdit ? `<button class="secondary" onclick="editSummary()">✎ Correct summary</button>` : ""}</div>
+      : r.summary ? `<div class="sec-head"><h3>Summary ${fbHtml("recording_summary", r.id)}</h3>${canEdit ? `<button class="secondary" onclick="editSummary()">✎ Correct summary</button>` : ""}</div>
         ${sumFixed ? fixedNote(r) : ""}<p>${esc(r.summary)}</p>` : ""}</div>
     ${r.rm_handling ? `<h3>How the RM handled it</h3><p>${esc(r.rm_handling)}</p>` : ""}
-    ${canEdit && r.is_csp_call !== 0 ? `<div id="issueBox"><div class="sec-head"><h3>Issue and details</h3><span style="display:flex;gap:6px">
+    ${canEdit && r.is_csp_call !== 0 ? `<div id="issueBox"><div class="sec-head"><h3>Issue and details ${fbHtml("use_case_label", r.id)}</h3><span style="display:flex;gap:6px">
         ${!r.issue_checked_at ? `<button class="secondary" onclick="markChecked('issue')">✓ Issue is right</button>` : ""}
         <button class="secondary" onclick="editIssue()">✎ Correct issue</button></span></div>${issueNote(r)}</div>` : ""}
     <dl class="kv">

@@ -70,11 +70,11 @@ The call number and token usage as a % of a 200k limit.
 2. Click **Show Approval Modal**, read the proposed decision, click **Approve** or **Deny**.
 
 ## Filters and links
-- The page reads no URL parameters; the call is picked in **Call ID**.
+- The call is picked in **Call ID**. `harness?tab=approvals|log|feedback` opens the Review panel on that tab.
 
 ## Good to know
 - Calls made before tracing started have no traces, so the panes stay empty.
-- Known problem: the Debug Assistant needs an Anthropic API key on the server that is not set, so asking returns an
-  error. The new Sahayak Assistant will take over this job.
+- The Debug Assistant ("Ask about this call") is answered by the Sahayak assistant, which reads the call and its
+  traces with your own permissions (it used to need an Anthropic API key the server does not have).
 - The "📊 Drift Detection" button is hidden and never shown by the page.
 - Approve and Deny record the reviewer as "harness-ops", not your own name.

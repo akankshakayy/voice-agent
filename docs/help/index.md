@@ -43,3 +43,6 @@ recordings only), **pending** (no access yet: only the account page).
 - Real CSPs are never called while the server setting REAL_CSP_CALLS is off; it cannot be changed from the app.
 - The menu at the top hides pages your role cannot open. The Harness (/harness) and Monitor (/monitor) pages are not
   in the menu; open them by address.
+
+- [Sahayak assistant, feedback buttons and Review](assistant.md)
+- [Issue types](issue-types.md)

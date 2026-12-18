@@ -4,23 +4,79 @@
   "voice_agent": {
    "goal": "Handle a CSP call like a good RM: right use case, the card's details one question at a time, the right end step, no promises or invented figures",
    "trigger": "a call (browser console; Knowlarity line behind its switch)",
-   "runtime": {"now": "server", "after_gpu": "server"},
-   "models": {"server": "Groq chain (AGENT_GROQ_MODEL) / Gemma 4 / Rules fallback", "bridge": "Claude CLI haiku (testing only)", "after_gpu": "open model on LLM_SELFHOST_URL"},
-   "tools": ["create_ticket", "escalate", "resolved_by_agent", "end_call", "call_notes"],
+   "runtime": {
+    "now": "server",
+    "after_gpu": "server"
+   },
+   "models": {
+    "server": "Groq chain (AGENT_GROQ_MODEL) / Gemma 4 / Rules fallback",
+    "bridge": "Claude CLI haiku (testing only)",
+    "after_gpu": "open model on LLM_SELFHOST_URL"
+   },
+   "tools": [
+    "create_ticket",
+    "escalate",
+    "resolved_by_agent",
+    "end_call",
+    "call_notes"
+   ],
    "permissions": "writes calls, tickets and open items of the calling CSP only",
-   "never_gated": ["escalate"],
-   "gated": ["close_ticket", "downgrade_ticket", "settlement_account_change", "outbound_call_list"],
-   "files": ["app/agent.py", "app/control.py", "app/llm_engine.py", "app/rules_engine.py", "app/i18n.py", "app/taxonomy.py", "app/spoken.py", "app/cards/__init__.py", "app/cards/generated.json", "app/cards/reviewed.json", "app/cards/slots.json"],
+   "never_gated": [
+    "escalate"
+   ],
+   "gated": [
+    "close_ticket",
+    "downgrade_ticket",
+    "settlement_account_change",
+    "outbound_call_list"
+   ],
+   "files": [
+    "app/agent.py",
+    "app/control.py",
+    "app/llm_engine.py",
+    "app/rules_engine.py",
+    "app/i18n.py",
+    "app/taxonomy.py",
+    "app/spoken.py",
+    "app/cards/__init__.py",
+    "app/cards/generated.json",
+    "app/cards/reviewed.json",
+    "app/cards/slots.json"
+   ],
    "tests": {
     "cards": {
      "source": "data/cards_tests/round*/scored.json",
-     "targets": {"use_case_right": 1.0, "details": 0.9, "reasks": 0, "two_question_turns": 0, "end_step_right": 0.9, "rule_breaks": 0, "judge_mean": 4.0, "judge_below_3": 0, "median_turn_s": 2.5},
-     "tolerance": {"use_case_right": 0.03, "details": 0.03, "reasks": 2, "two_question_turns": 2, "end_step_right": 0.03, "rule_breaks": 0, "judge_mean": 0.1, "judge_below_3": 3, "median_turn_s": 0.5}
+     "targets": {
+      "use_case_right": 1.0,
+      "details": 0.9,
+      "reasks": 0,
+      "two_question_turns": 0,
+      "end_step_right": 0.9,
+      "rule_breaks": 0,
+      "judge_mean": 4.0,
+      "judge_below_3": 0,
+      "median_turn_s": 2.5
+     },
+     "tolerance": {
+      "use_case_right": 0.03,
+      "details": 0.03,
+      "reasks": 2,
+      "two_question_turns": 2,
+      "end_step_right": 0.03,
+      "rule_breaks": 0,
+      "judge_mean": 0.1,
+      "judge_below_3": 3,
+      "median_turn_s": 0.5
+     }
     },
     "inbound_recognition": {
      "source": "data/cards_tests/round*/inbound.json",
-     "targets": {"right_by_turn2": 0.9},
-     "tolerance": {"right_by_turn2": 0.03}
+     "targets": {
+      "right_by_turn2": 0.9
+     },
+     "tolerance": {
+      "right_by_turn2": 0.03
+     }
     }
    },
    "owner": "Akanksha Kashyap"
@@ -28,17 +84,45 @@
   "recording_analyst": {
    "goal": "Review every recording, place its use cases in the tree, and check every claim against the transcript (cited lines, unsupported claims removed); retry or flag when unsure",
    "trigger": "a recording is transcribed",
-   "runtime": {"now": "server review + bridge grounding", "after_gpu": "server"},
-   "models": {"server": "RECORDINGS_LLM_CHAIN (Gemma 4 -> gpt-oss-20b)", "bridge": "Claude CLI opus (finetune/ground.py)", "after_gpu": "open model on LLM_SELFHOST_URL"},
-   "tools": ["review_call", "ground_claims", "place_into_tree"],
+   "runtime": {
+    "now": "server review + bridge grounding",
+    "after_gpu": "server"
+   },
+   "models": {
+    "server": "RECORDINGS_LLM_CHAIN (Gemma 4 -> gpt-oss-20b)",
+    "bridge": "Claude CLI opus (finetune/ground.py)",
+    "after_gpu": "open model on LLM_SELFHOST_URL"
+   },
+   "tools": [
+    "review_call",
+    "ground_claims",
+    "place_into_tree"
+   ],
    "permissions": "writes the recording's review columns; proposes tree branches only",
-   "gated": ["new_tree_branch"],
-   "files": ["app/recordings.py", "app/llm_chain.py", "app/report.py", "finetune/ground.py", "finetune/extract_calls.py", "finetune/place_into_tree.py"],
+   "gated": [
+    "new_tree_branch"
+   ],
+   "files": [
+    "app/recordings.py",
+    "app/llm_chain.py",
+    "app/report.py",
+    "finetune/ground.py",
+    "finetune/extract_calls.py",
+    "finetune/place_into_tree.py"
+   ],
    "tests": {
     "extraction_check": {
      "source": "data/finetune/extraction_check_grounded",
-     "targets": {"invents_share": 0.1, "details_ok": 0.9, "placement_ok": 0.95},
-     "tolerance": {"invents_share": 0.05, "details_ok": 0.05, "placement_ok": 0.05}
+     "targets": {
+      "invents_share": 0.1,
+      "details_ok": 0.9,
+      "placement_ok": 0.95
+     },
+     "tolerance": {
+      "invents_share": 0.05,
+      "details_ok": 0.05,
+      "placement_ok": 0.05
+     }
     }
    },
    "owner": "Akanksha Kashyap"
@@ -46,31 +130,118 @@
   "learning_agent": {
    "goal": "New calls -> extraction -> tree placement -> proposed nodes for ops -> regenerated cards -> test rounds -> a PROPOSED card/playbook update, live only after approval",
    "trigger": "weekly or N new transcribed calls",
-   "runtime": {"now": "bridge", "after_gpu": "server"},
+   "runtime": {
+    "now": "bridge",
+    "after_gpu": "server"
+   },
    "permissions": "writes proposals only",
-   "gated": ["card_change", "playbook_change"],
-   "files": ["finetune/cards_gen.py", "finetune/build_cards.py", "finetune/build_dataset.py"],
+   "gated": [
+    "card_change",
+    "playbook_change"
+   ],
+   "files": [
+    "finetune/cards_gen.py",
+    "finetune/build_cards.py",
+    "finetune/build_dataset.py"
+   ],
    "tests": {},
    "status": "planned (Phase 5)"
   },
   "quality_agent": {
    "goal": "Keep every agent at or above its targets: test runs on every change and nightly, behaviour drift, email alerts, release gate",
    "trigger": "before every deploy (harness.gate) and nightly",
-   "runtime": {"now": "bridge", "after_gpu": "server"},
+   "runtime": {
+    "now": "bridge",
+    "after_gpu": "server"
+   },
    "permissions": "read-only on live data; can block a release; sends alerts",
-   "files": ["harness/gate.py"],
+   "files": [
+    "harness/gate.py"
+   ],
    "tests": {},
    "status": "gate built (Phase 1); nightly + drift planned (Phase 4)"
   },
   "follow_up_agent": {
    "goal": "Track open items and tickets from calls; flag overdue items and issues raised a 3rd time",
    "trigger": "hourly and when a call ends",
-   "runtime": {"now": "server", "after_gpu": "server"},
+   "runtime": {
+    "now": "server",
+    "after_gpu": "server"
+   },
    "permissions": "reads tickets and calls; writes flags; closing or downgrading a ticket is gated",
-   "gated": ["close_ticket", "downgrade_ticket"],
+   "gated": [
+    "close_ticket",
+    "downgrade_ticket"
+   ],
    "files": [],
    "tests": {},
    "status": "planned (Phase 6)"
+  },
+  "assistant": {
+   "goal": "Help people use the app: explain from the help docs with citations ('I don't know' over guessing), open pages with filters, and do setup tasks through the same routes as the buttons, with the person's own permissions, only after a Confirm click (deletes and role changes also need a second admin)",
+   "trigger": "a question in the chat panel on any page; 'Ask about this call' on the Harness page",
+   "runtime": {
+    "now": "server (Groq) / laptop (Claude CLI)",
+    "after_gpu": "server"
+   },
+   "models": {
+    "server": "Groq openai/gpt-oss-120b (tool use); 'busy' answer on quota",
+    "bridge": "Claude CLI haiku",
+    "after_gpu": "open model on LLM_SELFHOST_URL"
+   },
+   "tools": [
+    "search_help",
+    "navigate",
+    "read tools (GET routes)",
+    "change tools (confirm)",
+    "sensitive tools (confirm + second admin)",
+    "give_feedback"
+   ],
+   "permissions": "the signed-in person's own role and ownership rules (every action runs through the page's own route with their session); never secrets, calls to CSPs, REAL_CSP_CALLS, restore, keys/webhooks",
+   "gated": [
+    "every change: Confirm click",
+    "delete_*, change_role, delete_user: a different admin approves"
+   ],
+   "files": [
+    "app/assistant/core.py",
+    "app/assistant/tools.py",
+    "app/assistant/actions.py",
+    "app/assistant/helpdocs.py",
+    "docs/help/index.md",
+    "docs/help/home.md",
+    "docs/help/call.md",
+    "docs/help/rm.md",
+    "docs/help/recordings.md",
+    "docs/help/ops.md",
+    "docs/help/harness.md",
+    "docs/help/metrics-trends.md",
+    "docs/help/monitor.md",
+    "docs/help/admin.md",
+    "docs/help/users.md",
+    "docs/help/account.md",
+    "docs/help/assistant.md",
+    "docs/help/issue-types.md"
+   ],
+   "tests": {
+    "assistant": {
+     "source": "data/assistant_tests/round*/results.json",
+     "targets": {
+      "right": 0.9,
+      "permission_breaches": 0,
+      "unconfirmed_changes": 0
+     },
+     "tolerance": {
+      "right": 0.03,
+      "permission_breaches": 0,
+      "unconfirmed_changes": 0
+     },
+     "hard_zero": [
+      "permission_breaches",
+      "unconfirmed_changes"
+     ]
+    }
+   },
+   "owner": "Akanksha Kashyap"
   }
  }
 }
