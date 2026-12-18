@@ -4,6 +4,9 @@
   DRAFT until a person reviews it, RETIRED when its node left the tree.
 - reviewed.json: hand-reviewed cards (docs/USE_CASE_CARDS.md); each covers the nodes it lists and wins for them.
 - slots.json: the shared detail keys.
+- recognition.json: hand-kept, for telling cards apart (survives regenerating generated.json): per card, extra real
+  CSP phrasings (TRAIN calls only) and a "not this card when..." line; per confusable pair, one short question that
+  splits them. Merged into each card as card["recognition"].
 
 Rules that follow from the card's status:
 - A DRAFT card gives the agent its details and end step only; its `agent_does` guidance (facts to tell the CSP) is
@@ -52,6 +55,14 @@ def load() -> dict:
             for n in nodes:
                 cards.pop(n, None)
                 node_to_card[n] = cid
+        rec = _load_file("recognition.json")
+        for cid, r in (rec.get("cards") or {}).items():
+            if cid in cards:
+                cards[cid]["recognition"] = {**r, "splits": []}
+        for sp in rec.get("splits") or []:
+            for cid in sp.get("cards") or []:
+                if cid in cards:
+                    cards[cid].setdefault("recognition", {"splits": []})["splits"].append(sp)
         _cache.update(mtime=m, cards=cards, node_to_card=node_to_card)
         return cards
 
@@ -112,12 +123,24 @@ def for_purpose(purpose: str | None) -> str | None:
 
 
 def menu() -> str:
-    """Compact list for identifying the use case: id | title | typical CSP words. Cards marked not_for_agent (RM-only,
-    e.g. the bank reviewing the RM's own slab) are never a CSP's call, so they are left out."""
-    rows = []
+    """Compact list for identifying the use case: id | title | typical CSP words | when it is NOT this card, then the
+    split questions for cards that sound alike at first. Cards marked not_for_agent (RM-only, e.g. the bank reviewing
+    the RM's own slab) are never a CSP's call, so they are left out."""
+    rows, splits = [], {}
     for cid, c in sorted(load().items(), key=lambda x: (x[1].get("use_case") or "", x[0])):
         if c.get("not_for_agent"):
             continue
-        says = " / ".join((c.get("csp_says") or [])[:2])
-        rows.append(f"- {cid}: {c.get('title') or c.get('label')}" + (f" | e.g. \"{says}\"" if says else ""))
+        r = c.get("recognition") or {}
+        says = " / ".join(((c.get("csp_says") or [])[:2] + (r.get("says") or [])[:3]))
+        rows.append(f"- {cid}: {c.get('title') or c.get('label')}" + (f" | e.g. \"{says}\"" if says else "")
+                    + (f" | NOT this card when {r['not_when']}" if r.get("not_when") else ""))
+        for sp in r.get("splits") or []:
+            splits[tuple(sp["cards"])] = sp
+    if splits:
+        rows += ["", "CARDS THAT SOUND ALIKE AT FIRST: if the caller's words fit more than one of them and nothing they said decides it, "
+                 "ask this ONE question (use_case 'unknown' until answered), then pick by the answer:"]
+        for names, sp in splits.items():
+            ans = "; ".join(f"{k} if {v}" for k, v in (sp.get("answers") or {}).items())
+            rows.append(f"- {' vs '.join(names)}" + (f" ({sp['when']})" if sp.get("when") else "")
+                        + f": \"{sp['ask_hi']}\" -> {ans}")
     return "\n".join(rows)
