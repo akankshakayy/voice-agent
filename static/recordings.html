@@ -190,7 +190,7 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
     const me = await loadMe();
     STAFF = me.role === "admin" || me.role === "ops";
     RMS = await api("api/rms");
-    EMPLOYEES = await api("api/employees");
+    EMPLOYEES = me.role === "admin" ? await api("api/employees") : [];   // admin-only route: ops/RM got "Error loading page"
     $("nav").innerHTML = navHtml("recordings") + `<div class="right"><span class="small muted" id="updated"></span></div>`;
     $("fCat").innerHTML += Object.entries(CONFIG.categories).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("")
       + `<option value="unknown">No issue / unknown</option>`;
