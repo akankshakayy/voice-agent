@@ -91,6 +91,10 @@ PHRASES = {
         "hi": "आपके नाम पर अभी कोई complaint दर्ज नहीं है। अगर कोई नई समस्या है तो बताइए।",
         "en": "There is no complaint registered in your name right now. Please tell me if you have a new problem.",
     },
+    "ticket_not_found": {
+        "hi": "यह number मुझे आपके records में नहीं मिला। मैंने इसे RM के लिए follow-up में नोट कर दिया है। धन्यवाद!",
+        "en": "I could not find this number in your records. I have noted it for the RM to follow up. Thank you!",
+    },
     "ticket_status": {
         "hi": "आपका {cat} वाला ticket, number {no}, {st}। धन्यवाद!",
         "en": "Your {cat} ticket, number {no}, {st}. Thank you!",

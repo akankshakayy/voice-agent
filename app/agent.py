@@ -257,9 +257,15 @@ def _control_turn(call, d, state, eng, heard, text, lang):
     if card and call.get("csp_id"):
         # The caller is identified: who they are comes from the CSP's record, never asked
         csp = state.get("csp") or {}
-        for k, v in (("retailer_id", csp.get("csp_code")), ("whatsapp_number", "registered number on file")):
-            if v and any(x["key"] == k for x in cards.details(card)) and not str(slots.get(k) or "").strip():
-                slots[k] = v
+        k, v = "retailer_id", csp.get("csp_code")
+        if v and any(x["key"] == k for x in cards.details(card)) and not str(slots.get(k) or "").strip():
+            slots[k] = v
+        ctl["identified"] = True                     # a WhatsApp number is confirmed, not asked from scratch
+    slots = control.remap(slots, card)
+    for k, v in list(slots.items()):                 # "to be shared" / "on file" is a gap, not the caller's answer
+        if card and control.placeholder(v) and not asked.get(k) and any(x["key"] == k for x in cards.details(card)) \
+                and not control._PLACEHOLDER.match(str(v)):
+            slots.pop(k)
     ctl = control.note_asked(ctl, slots, card, None)
     step = control.plan(card, slots, ctl)
     if d.get("action") == "escalate" and (d.get("sentiment") == "angry" or _has(text, HUMAN_REQUEST + ANGER + FRAUD)
@@ -278,6 +284,10 @@ def _control_turn(call, d, state, eng, heard, text, lang):
         if dropped:
             d["control"]["dropped"] = [f"{kind}: {sent[:80]}" for kind, sent in dropped]
             d["reply"] = fixed or (i18n.t("noted_close", lang) if "end" in step else "")
+    if card and "ask" in step and not control.questions(d.get("reply", "")):
+        # the brain's question was dropped (or it asked none): the card's own question, no second brain call
+        d["reply"] = control.fallback(step, lang, d.get("reply") or i18n.t("ack_ok", lang))
+        d["control"]["question_added"] = True
     probs = control.problems(d.get("reply", ""), step, card, slots, allowed) if card or "ask" in step else []
     d["control"]["problems"] = probs
     if probs and card:
@@ -385,6 +395,7 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
     use_cards = llm_engine.cards_on()
     if use_cards:
         card0, control0 = cards.get(call.get("card_id")), json.loads(call.get("control_json") or "{}")
+        control0.setdefault("identified", bool(call.get("csp_id")))
         step0 = control.plan(card0, call["slots"] or {}, control0)
         state["control_text"] = control.instructions(card0, call["slots"] or {}, control0, step0, lang)
         state["examples_text"] = _examples_text(card0)
@@ -529,7 +540,12 @@ def _finish(call, ts, action, reply, d, outcome=None):
             reply = f"{reply} {i18n.t('reference', lang, no=_speak(ticket['ticket_no']))}"
         outcome = outcome or "escalated"
     elif action == "resolved_by_agent":
-        if not reply:
+        card = cards.get(call.get("card_id")) if call.get("card_id") else None
+        if card and any(x["key"] == "ticket_ref" for x in cards.details(card)):
+            # a follow-up: the stored status, read by the system (the brain never states a status)
+            first = control.questions(reply) and "" or (reply.split("।")[0] + "।" if "।" in reply else "")
+            reply = f"{first} {_ticket_status_reply(call, (call.get('slots') or {}).get('ticket_ref'))}".strip()
+        elif not reply:
             reply = _ticket_status_reply(call)
         outcome = "resolved_by_agent"
     else:
@@ -562,10 +578,22 @@ def _speak(ticket_no):
     return " ".join(ticket_no.split("-")[-1])
 
 
-def _ticket_status_reply(call):
+def _ticket_status_reply(call, ref=None):
+    """The stored status of the ticket the caller asks about (by the number they gave, else their latest); a number
+    that matches none of their tickets is noted for the RM, never answered with a new ticket."""
     lang = call.get("lang")
-    t = db.q("SELECT * FROM tickets WHERE csp_id=? ORDER BY id DESC LIMIT 1", (call["csp_id"],), one=True) \
-        if call["csp_id"] else None
+    digits = re.sub(r"\D", "", str(ref or ""))
+    rows = db.q("SELECT * FROM tickets WHERE csp_id=? ORDER BY id DESC", (call["csp_id"],)) if call["csp_id"] else []
+    if digits and len(digits) >= 3:
+        t = next((r for r in rows if digits in re.sub(r"\D", "", r["ticket_no"] or "")), None)
+        if not t:
+            items = list(_call(call["id"]).get("open_items") or [])
+            items.append({"item": f"CSP asked about request/ticket {ref}: not found in records, follow up", "owner": "RM",
+                          "due": ""})
+            db.update("calls", call["id"], open_items_json=items)
+            return i18n.t("ticket_not_found", lang)
+    else:
+        t = rows[0] if rows else None
     if not t:
         return i18n.t("no_tickets", lang)
     st = i18n.t(f"st_{t['status']}", lang) if f"st_{t['status']}" in i18n.PHRASES else t["status"]

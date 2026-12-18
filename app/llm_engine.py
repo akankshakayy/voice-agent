@@ -315,7 +315,7 @@ CATEGORIES
 {cats}
 
 {_cards_menu() if use_cards else (playbook("outbound" if outbound else "inbound") if with_playbook else "")}
-DETAIL (SLOT) KEYS: {slot_keys}
+DETAIL (SLOT) KEYS: {slot_keys}{chr(10) + "When CALL STATE shows a use-case card, use the CARD's detail keys instead (its SLOTS line)." if use_cards else ""}
 Record in `slots` EVERY detail the caller has stated anywhere in the call, starting with their very first
 message - e.g. "I deposited 10000 by NEFT, UTR 412398765432" -> amount=10000, payment_mode=NEFT,
 utr_or_ref=412398765432. Use exactly these keys with just the value. Never ask for a detail already given.
