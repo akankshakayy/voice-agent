@@ -422,7 +422,8 @@ async function agentSays(res, timing = null) {
   if (tu && bubble) {
     const who = tu.fallback ? `<span class="badge b-warn" title="${esc(tu.error || "")}">fell back to Rules</span>`
       : `${esc(BRAIN[tu.engine] || tu.engine)}${tu.model && tu.model !== "rules-v1" && tu.model !== tu.engine ? " " + esc(tu.model) : ""}`;
-    bubble.insertAdjacentHTML("beforeend", `<div class="meta">${who}</div>`);
+    const turnNo = document.querySelectorAll(".bubble.agent").length - 1;   // the greeting is 0
+    bubble.insertAdjacentHTML("beforeend", `<div class="meta">${who}${callId ? fbHtml("agent_reply", `${callId}:${turnNo}`) : ""}</div>`);
   }
   renderState(res.call);
   if (res.ended) endUi(res.call);
@@ -462,7 +463,7 @@ async function showNotes(id, tries = 0) {
 function notesHtml(c) {
   const n = c.notes, li = rows => rows?.length ? `<ul>${rows.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : `<span class="muted small">None</span>`;
   const who = r => [r.owner, r.due || r.when].filter(Boolean).map(esc).join(" · ");
-  return `<h3>Call notes</h3><div class="small">${esc(n.summary || "")}</div>
+  return `<h3>Call notes ${fbHtml("call_notes", c.id)}</h3><div class="small">${esc(n.summary || "")}</div>
     <h4>Discussed</h4>${li(n.discussed)}<h4>Decided</h4>${li(n.decided)}
     <h4>Open items</h4>${n.open_items?.length ? `<ul>${n.open_items.map(o => `<li>${esc(o.item)} <span class="muted">(${who(o)})</span></li>`).join("")}</ul>` : `<span class="muted small">None</span>`}
     <h4>Next steps</h4>${n.next_steps?.length ? `<ul>${n.next_steps.map(o => `<li>${esc(o.step)} <span class="muted">(${who(o)})</span></li>`).join("")}</ul>` : `<span class="muted small">None</span>`}

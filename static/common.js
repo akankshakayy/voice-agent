@@ -121,3 +121,43 @@ function fade(color, horizontal = false) {
     return g;
   };
 }
+
+// ---- Feedback buttons (docs/ASSISTANT_FEEDBACK_LEARNING.md §2): fbHtml(type, id) anywhere an agent's output is shown.
+const FB_REASONS = {
+  agent_reply: ["wrong_use_case", "wrong_fact", "missing_detail", "wrong_ending", "language_tone", "too_long", "other"],
+  call_notes: ["wrong_fact", "missing_detail", "wrong_ending", "too_long", "other"],
+  ticket: ["wrong_use_case", "wrong_fact", "missing_detail", "other"],
+  recording_summary: ["wrong_fact", "missing_detail", "wrong_use_case", "too_long", "other"],
+  recording_report: ["wrong_fact", "missing_detail", "too_long", "other"],
+  use_case_label: ["wrong_use_case", "other"],
+};
+const FB_LABEL = { wrong_use_case: "Wrong use case", wrong_fact: "Says something that didn't happen", missing_detail: "Missed a detail",
+  wrong_ending: "Wrong next step / ending", language_tone: "Language or tone", too_long: "Too long", other: "Other" };
+function fbHtml(type, id) {
+  return `<span class="fb-bar" data-fb-type="${esc(type)}" data-fb-id="${esc(id)}" style="font-size:12px;color:var(--muted);margin-left:6px;white-space:nowrap">`
+    + `<button type="button" class="fb-b" data-r="1" title="Right" style="border:0;background:none;cursor:pointer;padding:0 3px">👍</button>`
+    + `<button type="button" class="fb-b" data-r="-1" title="Something was wrong" style="border:0;background:none;cursor:pointer;padding:0 3px">👎</button></span>`;
+}
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest(".fb-b, .fb-go, .fb-k");
+  if (!b) return;
+  const bar = b.closest(".fb-bar"), type = bar.dataset.fbType, id = bar.dataset.fbId;
+  const save = async (rating, reasons = [], comment = "", correct = "") => {
+    try {
+      await api("api/feedback", { method: "POST", body: { item_type: type, item_id: id, rating, reasons, comment, correct_value: correct } });
+      bar.innerHTML = rating === 1 ? "👍 thanks" : "Saved: thanks, this goes to the team's review.";
+    } catch (e) { bar.insertAdjacentHTML("beforeend", ` <span class="muted">couldn't save: ${esc(e.message)}</span>`); }
+  };
+  if (b.classList.contains("fb-b")) {
+    if (b.dataset.r === "1") return save(1);
+    bar.style.whiteSpace = "normal";
+    bar.innerHTML = `<div style="margin-top:4px">What was wrong? ${(FB_REASONS[type] || ["other"]).map(k => `<button type="button" class="fb-k secondary" data-k="${k}" style="font-size:12px;padding:2px 7px;margin:2px">${FB_LABEL[k]}</button>`).join("")}
+      ${type === "use_case_label" || type === "ticket" ? `<input class="fb-correct" placeholder="The right use case (optional)" style="margin:2px;font-size:12px">` : ""}
+      <input class="fb-comment" placeholder="A few words (optional)" style="margin:2px;font-size:12px;min-width:220px">
+      <button type="button" class="fb-go" style="font-size:12px;padding:2px 9px">Send</button></div>`;
+    return;
+  }
+  if (b.classList.contains("fb-k")) { b.classList.toggle("on"); b.style.fontWeight = b.classList.contains("on") ? "700" : ""; return; }
+  const reasons = [...bar.querySelectorAll(".fb-k.on")].map(x => x.dataset.k);
+  save(-1, reasons, bar.querySelector(".fb-comment")?.value || "", bar.querySelector(".fb-correct")?.value || "");
+});

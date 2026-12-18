@@ -190,7 +190,7 @@ function callNotesHtml(c) {
   const items = (c.open_items || []).length ? `<h3 style="margin-top:18px">Open items (live)</h3>${list(c.open_items, o => `<li>${esc(o.item)} <span class="muted">(${who(o)})</span></li>`)}` : "";
   const rec = c.has_recording ? `<h3 style="margin-top:18px">Recording (both sides)</h3><audio controls preload="none" style="width:100%" src="api/calls/${c.id}/recording"></audio>` : "";
   if (!n) return items + rec + (c.status === "ended" ? `<div class="small muted" style="margin-top:12px">No call notes yet.</div>` : "");
-  return `<h3 style="margin-top:18px">Call notes</h3><div class="small">${esc(n.summary || "")}</div>
+  return `<h3 style="margin-top:18px">Call notes ${fbHtml("call_notes", c.id)}</h3><div class="small">${esc(n.summary || "")}</div>
     <div class="small" style="margin-top:6px"><b>Discussed</b>${list(n.discussed, x => `<li>${esc(x)}</li>`)}</div>
     <div class="small" style="margin-top:6px"><b>Decided</b>${list(n.decided, x => `<li>${esc(x)}</li>`)}</div>
     <div class="small" style="margin-top:6px"><b>Open items</b>${list(n.open_items, o => `<li>${esc(o.item)} <span class="muted">(${who(o)})</span></li>`)}</div>
@@ -213,6 +213,7 @@ async function emailCallNotes(id) {
 // A link from the RM's email: ops?call=ID opens that call
 { const id = new URLSearchParams(location.search).get("call"); if (id) setTimeout(() => openCall(+id), 300); }
 async function openCall(id) {
+  window.SAHAYAK_ITEM = { type: "call", id };
   const [c, tr] = await Promise.all([api(`api/calls/${id}`), api(`api/calls/${id}/traces`).catch(() => [])]);
   $("drawer").innerHTML = `<div class="drawer-head"><div><h2>Call #${c.id}</h2><div class="sub">${esc(c.csp_name || "Unknown caller")} · ${fmtTime(c.started_at)}</div></div><button class="secondary" onclick="closeDrawer()">Close</button></div>
     <dl class="kv">
@@ -226,7 +227,7 @@ async function openCall(id) {
     </dl>
     ${callNotesHtml(c)}
     <h3 style="margin-top:18px">Transcript & per-turn model data</h3>
-    ${c.turns.map(t => `<div class="bubble ${t.role}">${t.role === "csp" && t.stt_confidence != null && t.stt_confidence < .75 ? `<span class="unsure" title="Speech was unclear here">${esc(t.text)}</span>` : esc(t.text)}<div class="meta">${[
+    ${c.turns.map((t, ti) => `<div class="bubble ${t.role}">${t.role === "agent" ? fbHtml("agent_reply", `${c.id}:${c.turns.slice(0, ti).filter(x => x.role === "agent").length}`) : ""}${t.role === "csp" && t.stt_confidence != null && t.stt_confidence < .75 ? `<span class="unsure" title="Speech was unclear here">${esc(t.text)}</span>` : esc(t.text)}<div class="meta">${[
       t.stt_confidence != null ? `STT ${Math.round(t.stt_confidence * 100)}%` : "",
       t.intent ? `intent ${esc(t.intent)} ${t.intent_confidence != null ? Math.round(t.intent_confidence * 100) + "%" : ""}` : "",
       t.latency_ms != null ? `${num(t.latency_ms, 1)} ms` : "", t.engine && t.role === "csp" ? esc(BRAIN_NAME[t.engine] || t.engine) + (t.model && t.model !== "rules-v1" ? " " + esc(t.model) : "") : "",
