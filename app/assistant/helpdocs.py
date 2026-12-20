@@ -47,13 +47,22 @@ def sections() -> list[dict]:
     return out
 
 
-def _words(t: str) -> set:
-    return {w for w in re.findall(r"[a-z0-9]+", t.lower()) if w not in STOP and len(w) > 1}
+# Hinglish question words -> the English the help docs use (round 1: "password bhool gaya" never found "Forgot
+# password"); only for the question, never the docs
+HINGLISH = {"bhool": "forgot", "bhul": "forgot", "bhula": "forgot", "kyun": "why", "kyon": "why", "kaise": "how",
+            "dikhao": "show", "kholo": "open", "badlo": "change", "badalna": "change", "hatao": "delete",
+            "jodo": "add", "galat": "wrong", "kab": "when", "kaha": "where", "kahan": "where", "naya": "new",
+            "bhejo": "send", "milega": "get", "nahi": "not"}
+
+
+def _words(t: str, hinglish: bool = False) -> set:
+    w = {x for x in re.findall(r"[a-z0-9]+", t.lower()) if x not in STOP and len(x) > 1}
+    return w | {HINGLISH[x] for x in w if x in HINGLISH} if hinglish else w
 
 
 def search(query: str, page_path: str = "", k: int = 5, budget: int = 7000) -> list[dict]:
     """Top sections for the question; the current page's doc gets a small boost. budget is characters."""
-    q = _words(query)
+    q = _words(query, hinglish=True)
     here = PAGE_DOC.get(page_path)
     scored = []
     for s in sections():
