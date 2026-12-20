@@ -68,6 +68,32 @@ proposals) and test results; it cannot change live data, tickets, cards or setti
 - **Approval:** every card or playbook change (diff + test results side by side on /harness).
 - **Test set + targets:** a proposal must not lower any card test target or recognition (release gate).
 
+### Self-improvement in tiers (approved 20 Dec; built with the learning agent)
+A **weekly learning cycle** (the learning agent, Monday) reads the week's feedback (thumbs and corrections), new
+calls and test failures. It proposes changes, each with its evidence and test results side by side on /harness.
+
+| Tier | What it may change | Who approves | How it goes live |
+|---|---|---|---|
+| Low | misheard-word hints (`app/misheard.py`), recognition phrasings (`app/cards/recognition.json`, TRAIN-split evidence only) | nobody, **if every gated test passes** | applied automatically; the admins get a notification; one-click rollback on /harness (the previous file version is kept) |
+| Medium | card wording, a new use case or card, prompts, an agent's skill file (`harness/skills/<agent>.md`) | the product owner | after approval, a commit that passes the release gate |
+| High | escalation rules, anything about money, outbound calls, permissions or roles | **two** approvals (the product owner + a second admin) | after both approvals, a commit that passes the release gate |
+
+Rules:
+- The tier comes from the files and fields a change touches, decided in code, not by the agent. A change that
+  touches several tiers takes the highest.
+- A low-tier change is applied only when the card tests and the recognition test (including the held-out totals)
+  are not worse than the baseline. Otherwise it waits as a medium-tier proposal.
+- The low tier starts in "propose only" mode. It auto-applies only after 2 clean weekly cycles in which the
+  owner would have accepted every low-tier proposal.
+- Every applied change is logged with who or what approved it, the test results and the rollback point.
+- Nothing in any tier can turn on REAL_CSP_CALLS, place a call, or change a secret.
+
+### Skills (one file per agent)
+Each agent's standing instructions are in `harness/skills/<agent>.md`: job, tools, permissions, approvals, tests and
+targets, and its version. Agents load them at start: the new agents from the start, the voice agent and the
+assistant at their next release. The learning agent proposes edits to them (medium tier). The project-wide rules
+for the developer and agents are in `.claude/skills/sahayak-rules/SKILL.md`.
+
 ### 4. Quality agent
 - **Goal:** keep every agent at or above its targets.
 - **Trigger:** every change (before every deploy: the release gate) and nightly.

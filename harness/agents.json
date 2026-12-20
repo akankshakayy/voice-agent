@@ -79,7 +79,8 @@
      }
     }
    },
-   "owner": "Akanksha Kashyap"
+   "owner": "Akanksha Kashyap",
+   "skill": "harness/skills/voice_agent.md"
   },
   "recording_analyst": {
    "goal": "Review every recording, place its use cases in the tree, and check every claim against the transcript (cited lines, unsupported claims removed); retry or flag when unsure",
@@ -125,7 +126,8 @@
      }
     }
    },
-   "owner": "Akanksha Kashyap"
+   "owner": "Akanksha Kashyap",
+   "skill": "harness/skills/recording_analyst.md"
   },
   "learning_agent": {
    "goal": "New calls -> extraction -> tree placement -> proposed nodes for ops -> regenerated cards -> test rounds -> a PROPOSED card/playbook update, live only after approval",
@@ -145,7 +147,8 @@
     "finetune/build_dataset.py"
    ],
    "tests": {},
-   "status": "planned (Phase 5, 13 Jan)"
+   "status": "planned (Phase 5, 13 Jan)",
+   "skill": "harness/skills/learning_agent.md"
   },
   "quality_agent": {
    "goal": "Keep every agent at or above its targets: test runs on every change and nightly, behaviour drift, email alerts, release gate",
@@ -159,7 +162,8 @@
     "harness/gate.py"
    ],
    "tests": {},
-   "status": "gate built (Phase 1); nightly + drift planned (Phase 4)"
+   "status": "gate built (Phase 1); nightly + drift planned (Phase 4)",
+   "skill": "harness/skills/quality_agent.md"
   },
   "follow_up_agent": {
    "goal": "Track open items and tickets from calls; flag overdue items and issues raised a 3rd time",
@@ -175,7 +179,8 @@
    ],
    "files": [],
    "tests": {},
-   "status": "planned (Phase 6, 20 Jan)"
+   "status": "planned (Phase 6, 20 Jan)",
+   "skill": "harness/skills/follow_up_agent.md"
   },
   "pipeline_guardian": {
    "goal": "Keep recordings flowing: spot upload gaps, a growing review backlog, failed transcriptions, a provider out of quota or with a bad key, and phones with many cut-short recordings; retry, alert, name the likely cause",
@@ -210,7 +215,8 @@
     },
     "set": "replayed incidents: stuck backlog, bad key 401, quota 429, phone with >30% cut-short, upload gap; normal-day replay for false alarms"
    },
-   "tests": {}
+   "tests": {},
+   "skill": "harness/skills/pipeline_guardian.md"
   },
   "taxonomy_curator": {
    "goal": "Prepare the ops review of the use-case tree (new branches, merge suggestions with evidence) and, after ops decides, apply the decisions to the tree and cards",
@@ -244,7 +250,8 @@
      "changes_without_approval": 0
     }
    },
-   "tests": {}
+   "tests": {},
+   "skill": "harness/skills/taxonomy_curator.md"
   },
   "insights_agent": {
    "goal": "Weekly report for the product owner and their manager: calls, tickets, top issues, agent quality trends, pipeline health, what changed and its effect",
@@ -270,7 +277,8 @@
      "personal_data_items": 0
     }
    },
-   "tests": {}
+   "tests": {},
+   "skill": "harness/skills/insights_agent.md"
   },
   "outbound_planner": {
    "goal": "Draft call lists (who, why, which card) for RM approval; never dials",
@@ -296,7 +304,8 @@
      "sheet_writes": 0
     }
    },
-   "tests": {}
+   "tests": {},
+   "skill": "harness/skills/outbound_planner.md"
   }
  }
 }
