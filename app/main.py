@@ -1504,8 +1504,16 @@ def create_dc(body: DCBody, actor=Depends(allow("admin"))):
         raise HTTPException(400, f"Phone or email already exists: {e}")
 
 
+class DCPatch(BaseModel):   # partial update: only the fields sent change (DCBody needs a name, and its active=1
+    name: str | None = None   # default re-activated a DC on every edit)
+    phone: str | None = None
+    email: str | None = None
+    region: str | None = None
+    active: int | None = None
+
+
 @app.patch("/api/dcs/{dc_id}", dependencies=[Depends(allow("admin"))])
-def update_dc(dc_id: int, body: DCBody):
+def update_dc(dc_id: int, body: DCPatch):
     """Update a District Coordinator."""
     fields = {k: v for k, v in body.dict().items() if v is not None}
     if not fields:
@@ -1618,8 +1626,15 @@ def create_employee(body: EmployeeBody, actor=Depends(allow("admin"))):
         raise HTTPException(400, f"Phone or email already exists: {e}")
 
 
+class EmployeePatch(BaseModel):   # partial update: only the fields sent change
+    name: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    department: str | None = None
+
+
 @app.patch("/api/employees/{employee_id}", dependencies=[Depends(allow("admin"))])
-def update_employee(employee_id: int, body: EmployeeBody):
+def update_employee(employee_id: int, body: EmployeePatch):
     """Update an Employee."""
     fields = {k: v for k, v in body.dict().items() if v is not None}
     if not fields:
