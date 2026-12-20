@@ -2,7 +2,8 @@
 
 A release is blocked when:
 1. a unit test fails that is not a known, pre-existing failure (harness/known_failures.txt);
-2. an agent's code changed and there are no test results for its new version (run its tests first);
+2. an agent's code changed since the deployed release (harness/deployed.json) and there are no test results for
+   its new version (run its tests first); an agent whose version is the deployed one is reported, not blocked;
 3. a measure is worse than the accepted baseline by more than its tolerance (harness/agents.json).
 Measures below their TARGET but not worse than the baseline are reported, not blocking: no agent meets every target
 yet, and the gate's job is to stop a release that makes things worse.
@@ -29,6 +30,7 @@ from .versions import all_versions
 
 BASELINE = ROOT / "harness" / "baseline.json"
 RELEASES = ROOT / "harness" / "releases.jsonl"
+DEPLOYED = ROOT / "harness" / "deployed.json"     # the agent versions now live: python -m harness.gate --mark-deployed
 KNOWN = ROOT / "harness" / "known_failures.txt"
 ALERTS = ROOT / "data" / "harness" / "alerts.jsonl"
 LOWER_IS_BETTER = {"permission_breaches", "unconfirmed_changes", "reasks", "two_question_turns", "rule_breaks", "judge_below_3", "median_turn_s", "invents_share"}
@@ -181,11 +183,16 @@ def gate(skip_unit: bool = False) -> bool:
     versions = all_versions()
     base = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
     res = current_results(versions)
+    dep = json.loads(DEPLOYED.read_text()) if DEPLOYED.exists() else {}
     blocks, notes, measures = [], [], {}
     for agent, tests in res.items():
         for test, r in tests.items():
             if "missing" in r:
-                blocks.append(r["missing"])
+                if (dep.get("versions") or {}).get(agent) == versions.get(agent):
+                    # unchanged since the live release: nothing new to test (the documented rule: block a CHANGED agent)
+                    notes.append(f"{agent}: unchanged since {dep.get('release')} (no {test} results for that version)")
+                else:
+                    blocks.append(r["missing"])
                 continue
             b = (base.get(agent) or {}).get(test, {})
             bl, nt = compare(agent, test, r["measures"], b.get("measures"))
@@ -251,6 +258,13 @@ def dry_run(base_round: int, cand_round: int):
     return not blocks
 
 
+def mark_deployed(release: str):
+    """After a deploy: the agent versions now live (the gate then blocks only agents changed since)."""
+    DEPLOYED.write_text(json.dumps({"release": release, "commit": _commit(), "ts": time.strftime("%Y-%m-%d %H:%M"),
+                                    "versions": all_versions()}, indent=1) + "\n")
+    print(f"deployed versions recorded for {release}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--accept", action="store_true")
@@ -259,9 +273,12 @@ def main():
     ap.add_argument("--baseline-round", type=int)
     ap.add_argument("--candidate-round", type=int)
     ap.add_argument("--known-failures", action="store_true")
+    ap.add_argument("--mark-deployed", metavar="RELEASE")
     ap.add_argument("--skip-unit", action="store_true", help="only for a quick look; a release always runs them")
     a = ap.parse_args()
-    if a.known_failures:
+    if a.mark_deployed:
+        mark_deployed(a.mark_deployed)
+    elif a.known_failures:
         new, known = unit_tests()
         KNOWN.write_text("\n".join(sorted(set(new + known))) + "\n")
         print(f"{len(set(new + known))} known failures recorded in {KNOWN.relative_to(ROOT)}")
