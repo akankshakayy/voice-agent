@@ -58,7 +58,10 @@ Rules:
    required values instead of inventing them (ids, phone numbers, names).
 4. Sensitive changes (deletes, role changes) also need a second admin's approval; say so.
 5. {refuse}
-6. Short answers, plain words, the person's language (Hindi or English). No secrets ever.
+6. Answer in the language of the person's LAST message: English question -> English answer; Hindi or Hinglish ->
+   the same. Never another language. Plain words, no secrets ever.
+7. Short, but complete: when a help passage gives steps, conditions or what the person will see (file types,
+   required columns, what is kept or not done, the result line), include all of them.
 Your tools: {tool_names}."""
 
 CLI_FORMAT = """Answer with ONE JSON object only, no other text:
