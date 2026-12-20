@@ -1,6 +1,8 @@
 # Agentic architecture for Eko Sahayak (design approved 18 Dec 2026, with changes)
 
-Five agents share one harness. Every agent has a goal, a trigger, tools, permissions, what needs a person's
+Nine agents share one harness (five from 18 Dec, the Sahayak assistant, and four added 20 Dec: pipeline guardian,
+taxonomy curator, insights agent, outbound planner). Deterministic plumbing (upload, transcription, deliveries to
+Prachi and AutoGMap, ticket creation, sending an alert) stays plain code, not agents. Every agent has a goal, a trigger, tools, permissions, what needs a person's
 approval (maker-checker), a test set with targets, traces, versioning and rollback. Today's state of every LLM use
 is in [AGENT_INVENTORY.md](AGENT_INVENTORY.md).
 
@@ -86,10 +88,80 @@ proposals) and test results; it cannot change live data, tickets, cards or setti
 - **Permissions:** reads tickets and calls; writes flags. Closing or downgrading a ticket is gated (above).
 - **Test set + targets:** hand-checked tickets: overdue and repeat items flagged ≥ 95%, false flags ≤ 5%.
 
-### Later
-- **Outbound planner:** proposes who to call and why (slab, documents); **always approved** by a person; the
-  REAL_CSP_CALLS rules are unchanged (no real CSP call without explicit permission).
-- **Ops Q&A assistant:** answers ops questions from calls, tickets and the tree; read-only.
+### 6. Sahayak assistant
+- **Goal:** help people use the app: explain from the help docs with citations ("I don't know" over guessing), open
+  pages with filters, and do setup tasks through the same routes as the buttons, with the person's own role, only
+  after a Confirm click (deletes and role changes also need a second admin).
+- **Runs on:** server, Groq on its own free account (`ASSISTANT_GROQ_API_KEY`); laptop: Claude CLI.
+- **Tests + targets:** 132 cases (`evals/assistant_test/`): right ≥ 90%, permission breaches 0, unconfirmed changes 0.
+  Full rounds on the laptop brain; on Groq a ~50-case sample spread over the 100 requests/day.
+- **Design:** [ASSISTANT_FEEDBACK_LEARNING.md](ASSISTANT_FEEDBACK_LEARNING.md). **Date:** live week of 21 Dec.
+
+### 7. Pipeline guardian
+- **Goal:** keep recordings flowing: spot upload gaps, a growing review backlog, failed transcriptions, a provider
+  out of quota or with a bad key, and phones with many cut-short recordings; retry, alert, name the likely cause.
+- **Trigger:** every 15 min, and on any provider error.
+- **Tools:** read the queue, recordings and per-phone statistics, provider quota headers, the data report; retry a
+  job; pause or resume the review backlog; send an alert email.
+- **Permissions:** retries (at most 2 per recording) and pause/resume only. Never deletes, never changes keys or
+  settings, never contacts a phone or a person other than the admin alert.
+- **Approval:** switching provider or model, and re-processing more than 50 recordings at once (admin).
+- **Test set + targets:** replayed incidents (stuck backlog, bad key 401, quota 429, a phone with over 30%
+  cut-short, an upload gap): every incident detected within 1 h, right cause ≥ 80%, at most 1 false alarm a week
+  on a replay of normal days.
+- **Runs on:** server, mostly code; a small model writes the cause note. **Date:** 2 Jan.
+
+### 8. Taxonomy curator
+- **Goal:** prepare the ops review of the use-case tree (new branches from new calls, merge suggestions with the
+  evidence) and, after ops decides, apply the decisions to the tree and the cards.
+- **Trigger:** after an extraction batch, and when ops saves review decisions.
+- **Tools:** read extraction, tree and cards; write proposals; apply an approved decision as a reviewable change
+  set; re-run the card tests.
+- **Permissions:** writes proposals only; a card it touches goes back to DRAFT until reviewed.
+- **Approval:** every change, by ops, before it is applied.
+- **Test set + targets:** agreement with ops's decisions on the 82 proposed branches ≥ 85% (**measured after the ops
+  review**; ops has not reviewed the tree yet). Until then: its merge suggestions keep the structure of the earlier
+  Opus suggestions (same parent, same kind of merge), card tests no worse after an apply, 0 changes without approval.
+- **Runs on:** laptop bridge (Opus) now, server after the GPU. **Date:** 13 Jan (with the learning agent).
+
+### 9. Insights agent
+- **Goal:** a weekly report for the product owner and their manager: calls, tickets, top issues, agent quality
+  trends, pipeline health, what changed and its effect.
+- **Trigger:** weekly (Monday morning).
+- **Tools:** read metrics, harness results, feedback and releases; write the report.
+- **Permissions:** read-only; totals only, no call text and no CSP personal details in the report.
+- **Approval:** the product owner approves each report before it goes to the manager (first 4 weeks).
+- **Test set + targets:** every figure checked by code against the database (100% match), 0 personal data.
+- **Runs on:** server: code computes the numbers, a model writes the text. **Date:** 27 Jan.
+
+### 10. Outbound planner
+- **Goal:** draft call lists (who, why, which card) for RM approval. **It never dials.**
+- **Trigger:** weekly, and on a slab or document deadline.
+- **Tools:** read CSP data, slab status, tickets and follow-up flags; write a draft list.
+- **Permissions:** no dialling tool at all; the RM calling sheet stays read-only; the REAL_CSP_CALLS rules are
+  unchanged (no real CSP call without explicit permission).
+- **Approval:** the RM approves every list; nothing leaves draft without it.
+- **Test set + targets:** on past weeks, ≥ 70% of the top 20 match the RM's real priorities; 0 calls placed; 0 writes
+  to the sheet.
+- **Runs on:** server: code ranks, a model writes the reasons. **Date:** 3 Feb.
+
+### Build order (20 Dec)
+Assistant (week of 21 Dec) → pipeline guardian (2 Jan) → learning agent + taxonomy curator (13 Jan) → follow-up agent
+(20 Jan) → insights agent (27 Jan) → outbound planner (3 Feb). Phase 2 approval gates (30 Dec) come before the first
+agent with gated actions.
+
+| Agent | Status | Runs on | Date |
+|---|---|---|---|
+| Voice agent | live (older version; card-driven version waits for its Groq test) | server | – |
+| Recording analyst | live | server (+ laptop grounding) | – |
+| Quality agent | release gate built; nightly + drift planned | laptop | 13 Jan |
+| Sahayak assistant | built, in test | server (own Groq account) | week of 21 Dec |
+| Pipeline guardian | planned | server | 2 Jan |
+| Learning agent | planned | laptop → server | 13 Jan |
+| Taxonomy curator | planned | laptop → server | 13 Jan |
+| Follow-up agent | planned | server | 20 Jan |
+| Insights agent | planned | server | 27 Jan |
+| Outbound planner | planned | server | 3 Feb |
 
 ## The shared harness
 
@@ -113,9 +185,13 @@ proposals) and test results; it cannot change live data, tickets, cards or setti
 | 2 | 30 Dec | Approval gates on actions that can wait | 0 ungated risky actions AND 0 delayed escalations; no added turn time |
 | 3 | 6 Jan | Recording analyst on the grounding pass | invented claims under 10% on the 20-call check |
 | 4 | 13 Jan | Quality agent: nightly bridge run, behaviour drift, alerts | drift caught on a seeded regression |
-| 5 | 20 Jan | Learning agent: proposals only, approve on /harness | one full cycle ending in an approved card update |
-| 6 | 27 Jan | Follow-up agent | overdue and repeat items flagged against hand-checked tickets |
-| 7 | after GPU | bridge jobs to the server; outbound planner, ops Q&A | each agent's gate passes on the server runtime |
+| A | week of 21 Dec | Sahayak assistant + feedback buttons live (on its own Groq account) | right ≥ 90%, 0 breaches, 0 unconfirmed changes |
+| G | 2 Jan | Pipeline guardian | every replayed incident caught within 1 h; right cause ≥ 80% |
+| 5 | 13 Jan | Learning agent (proposals only, approve on /harness) + taxonomy curator | one full cycle ending in an approved card update; curator: see its temporary target |
+| 6 | 20 Jan | Follow-up agent | overdue and repeat items flagged against hand-checked tickets |
+| I | 27 Jan | Insights agent | every figure matches the database; 0 personal data |
+| O | 3 Feb | Outbound planner (drafts only, never dials) | top-20 match ≥ 70%; 0 calls placed |
+| 7 | after GPU | bridge jobs (learning, curator, quality) to the server | each agent's gate passes on the server runtime |
 
 ## Build status
 
