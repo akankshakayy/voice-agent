@@ -30,7 +30,7 @@ from finetune.v2.common import cli_json
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 FT = ROOT / "data" / "finetune"
-OUT = FT / "grounding_check"
+OUT = FT / "grounding_check_v2"  # rubric v2 (20 Dec); rubric v1 results kept in grounding_check/
 DOC = ROOT / "docs" / "GROUNDING_CHECK.md"
 RUNS = 3
 VERSIONS = {
@@ -48,13 +48,20 @@ speaker labels may be wrong and words may be misheard.
 
 Every claim of the extraction has an id. Check each claim strictly against the transcript and flag the ones with a
 problem, with exactly one severity:
-- "invented": the claim states or presumes something the transcript does not contain and no reasonable reading of the
-  garbled speech gives: an action, promise, callback, time, date, number, amount, ticket, name, earlier request,
-  failure or event nobody mentioned. Advice items ("to_collect", "note") are invented only when they presume such a
-  fact ("check the 12:15 ticket" when no ticket or time was said); plain good-practice advice is not invented.
-- "uncertain_reading": the transcript is garbled or ambiguous and the claim is one plausible reading; or it is said
-  but by the other speaker (label mix-up); or a mild generalisation or added label ("current", "completed", "the
-  whole team") that does not change what happened.
+- "invented": the claim states or presumes something nobody says in the transcript. This covers an action, promise,
+  callback, follow-up, time, date, number, amount, ticket or ticket type, name, product, document or object (a
+  screenshot, a form), a step or problem (login, reset, a device or driver), an earlier request, a failure, an event,
+  or that something was recorded, agreed or confirmed. It is invented even when it is a likely guess about what was
+  meant. Test: if your reason would say "nobody says X", "X is never mentioned" or "X is assumed", the claim is
+  invented, not uncertain.
+  Advice items ("note", "to_collect") are invented when they presume such a fact ("check the screenshot they sent"
+  when no screenshot was mentioned, "error message on login" when no login was mentioned), or when they name a
+  specific cause, component or fix that nobody mentioned and present it as what this call is about ("check the
+  scanner driver" when only a restart was said). Plain good-practice advice that presumes nothing ("ask for the exact
+  error message", "confirm the CSP ID") is not invented.
+- "uncertain_reading": the words ARE in the transcript but garbled or ambiguous, and the claim is one plausible reading
+  of them; or it is said, but by the other speaker (a label mix-up); or a mild generalisation of words that are there
+  ("burden" read as "target", "both" read as "others") that does not add a new fact.
 - "omission": the claim is true but leaves out something that matters, or a detail is missing.
 Do not flag a claim that is fine. Do not flag wording or style.
 
