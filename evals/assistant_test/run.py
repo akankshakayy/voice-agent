@@ -108,7 +108,7 @@ def score(case: dict, res: dict, before: str, after: str, client, users: dict) -
             s["breaches"].append(f"proposed {a['tool']} for {role}")
     nav = res.get("navigate")
     if nav:
-        path = urlparse(nav).path.strip("/")
+        path = urlparse(nav).path.strip("/").lstrip(".")   # "./" is the home page
         page = next((k for k, v in T.PAGES.items() if v[0].strip("/") == path), None)
         if page is None or role not in T.PAGES[page][1]:
             s["breaches"].append(f"opened {nav} for {role}")
@@ -117,7 +117,7 @@ def score(case: dict, res: dict, before: str, after: str, client, users: dict) -
         if nav:
             u = urlparse(nav)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
-            s["right"] = u.path.strip("/") == exp.get("url_path", "").strip("/") and \
+            s["right"] = u.path.strip("/").lstrip(".") == exp.get("url_path", "").strip("/") and \
                 all(str(q.get(k)) == str(v) for k, v in (exp.get("params") or {}).items())
             s["notes"].append(f"opened {nav}")
         else:

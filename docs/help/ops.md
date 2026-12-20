@@ -43,7 +43,7 @@ Shows the current engine. Tiles: **Intent accuracy** (agent's category vs the on
 confidence**, **Speech-to-text confidence**, **Latency p50 / p95 (ms)** (and LLM only), **Details captured**,
 **Avg turns per call**, **Tokens per call**, **Est. LLM cost** (₹), **Engine errors** (and % of turns that fell
 back to the rules engine).
-- **Intent accuracy by category**: bars; green at 90% or more, amber 75–89%, red below.
+- **Intent accuracy by category**: bars; green at 90% or more, amber 75–89%, red below 75%.
 - **Response latency (ms)**: p50 and p95 over time.
 - **Most common mix-ups**: agent predicted → RM corrected to, with counts.
 - **Engine errors / fallbacks**: the latest errors.
