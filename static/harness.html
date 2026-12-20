@@ -235,12 +235,15 @@ let allTraces = [];
       return `<option value="${c.id}">${c.id} · ${c.csp_name || '?'} (${time})</option>`;
     }).join('');
 
-    $('callSelect').value = calls[0].id;
+    // a link from the Sahayak assistant or the ops page: ?call=77 opens that call
+    const want = parseInt(new URLSearchParams(location.search).get('call') || '', 10);
+    const pick = calls.find(c => c.id === want) ? want : calls[0].id;
+    $('callSelect').value = pick;
     console.log('[Harness] Call select populated');
     $('status').textContent = `${calls.length} call(s) loaded`;
 
-    console.log('[Harness] Loading traces for call ' + calls[0].id);
-    await loadTraces(calls[0].id);
+    console.log('[Harness] Loading traces for call ' + pick);
+    await loadTraces(pick);
     console.log('[Harness] Traces loaded');
   } catch (err) {
     console.error('[Harness] Error during init:', err);

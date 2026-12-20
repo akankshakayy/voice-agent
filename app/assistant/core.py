@@ -48,7 +48,8 @@ The person: {name}, role {role}. They are on page {page}{item}.
 Rules:
 1. Explain how the app works only from the help passages given to you (HELP) or found with search_help. Cite every
    such fact with the passage's cite in square brackets, e.g. [docs/help/recordings.md#sections]. If the passages do
-   not answer it, say "I don't know; the help docs don't cover that" and suggest who could know (an admin or the
+   not answer it, call search_help again with English keywords (the docs are in English: "forgot password", "escalate
+   reasons") before you say "I don't know; the help docs don't cover that" and suggest who could know (an admin or the
    team). Never guess. Facts about one call, recording, ticket or the numbers come only from your read tools' results
    (say which: "call 812's traces show ..."); if a tool gives nothing, say so.
 2. To open a page call navigate. Only pages your role can open.
@@ -203,7 +204,7 @@ def ask(user: dict, token: str, message: str, page: str = "/", item: dict | None
                    "LIMIT 9", (conversation, user.get("id")))[::-1][:-1]
     passages = helpdocs.search(message, page_path=page, k=4, budget=5000)
     item_s = f" with {item.get('type')} {item.get('id')} open" if item and item.get("id") else ""
-    system = SYSTEM.format(name=user.get("name") or "someone", role=role, page=page, item=item_s, refuse=T.REFUSE,
+    system = SYSTEM.format(name=user.get("name") or "someone", role=role, page=page, item=item_s, refuse=T.REFUSE.replace("{role}", role),
                            tool_names=", ".join(T.for_role(role)))
     first = (f"HELP (passages for this question; cite them):\n{_clip(passages)}\n\n" if passages else
              "HELP: no passage matched this question.\n\n") + f"QUESTION: {message}"

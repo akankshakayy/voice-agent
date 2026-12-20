@@ -50,6 +50,9 @@ undone (`POST /api/traces/{id}/wipe`, admin and ops).
 ### Debug Assistant
 A chat box under the panes ("Ask about metrics, transcription, latency...") with **Ask**. It sends the question and
 the selected call's traces to `POST /api/calls/{id}/analyze` (admin and ops) and shows the answer.
+Errors from Ask: it used to call an analyze route that needs an Anthropic API key, which the server does not have, so
+it returned an error; the Sahayak assistant now answers it instead, reading the call and its traces with your own
+permissions. If it still errors, the assistant may be busy (Groq's free limit): try again in a few minutes.
 
 ### Footer
 The call number and token usage as a % of a 200k limit.
