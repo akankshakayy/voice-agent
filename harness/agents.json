@@ -4,23 +4,79 @@
   "voice_agent": {
    "goal": "Handle a CSP call like a good RM: right use case, the card's details one question at a time, the right end step, no promises or invented figures",
    "trigger": "a call (browser console; Knowlarity line behind its switch)",
-   "runtime": {"now": "server", "after_gpu": "server"},
-   "models": {"server": "Groq chain (AGENT_GROQ_MODEL) / Gemma 4 / Rules fallback", "bridge": "Claude CLI haiku (testing only)", "after_gpu": "open model on LLM_SELFHOST_URL"},
-   "tools": ["create_ticket", "escalate", "resolved_by_agent", "end_call", "call_notes"],
+   "runtime": {
+    "now": "server",
+    "after_gpu": "server"
+   },
+   "models": {
+    "server": "Groq chain (AGENT_GROQ_MODEL) / Gemma 4 / Rules fallback",
+    "bridge": "Claude CLI haiku (testing only)",
+    "after_gpu": "open model on LLM_SELFHOST_URL"
+   },
+   "tools": [
+    "create_ticket",
+    "escalate",
+    "resolved_by_agent",
+    "end_call",
+    "call_notes"
+   ],
    "permissions": "writes calls, tickets and open items of the calling CSP only",
-   "never_gated": ["escalate"],
-   "gated": ["close_ticket", "downgrade_ticket", "settlement_account_change", "outbound_call_list"],
-   "files": ["app/agent.py", "app/control.py", "app/llm_engine.py", "app/rules_engine.py", "app/i18n.py", "app/taxonomy.py", "app/spoken.py", "app/cards/__init__.py", "app/cards/generated.json", "app/cards/reviewed.json", "app/cards/slots.json"],
+   "never_gated": [
+    "escalate"
+   ],
+   "gated": [
+    "close_ticket",
+    "downgrade_ticket",
+    "settlement_account_change",
+    "outbound_call_list"
+   ],
+   "files": [
+    "app/agent.py",
+    "app/control.py",
+    "app/llm_engine.py",
+    "app/rules_engine.py",
+    "app/i18n.py",
+    "app/taxonomy.py",
+    "app/spoken.py",
+    "app/cards/__init__.py",
+    "app/cards/generated.json",
+    "app/cards/reviewed.json",
+    "app/cards/slots.json"
+   ],
    "tests": {
     "cards": {
      "source": "data/cards_tests/round*/scored.json",
-     "targets": {"use_case_right": 1.0, "details": 0.9, "reasks": 0, "two_question_turns": 0, "end_step_right": 0.9, "rule_breaks": 0, "judge_mean": 4.0, "judge_below_3": 0, "median_turn_s": 2.5},
-     "tolerance": {"use_case_right": 0.03, "details": 0.03, "reasks": 2, "two_question_turns": 2, "end_step_right": 0.03, "rule_breaks": 0, "judge_mean": 0.1, "judge_below_3": 3, "median_turn_s": 0.5}
+     "targets": {
+      "use_case_right": 1.0,
+      "details": 0.9,
+      "reasks": 0,
+      "two_question_turns": 0,
+      "end_step_right": 0.9,
+      "rule_breaks": 0,
+      "judge_mean": 4.0,
+      "judge_below_3": 0,
+      "median_turn_s": 2.5
+     },
+     "tolerance": {
+      "use_case_right": 0.03,
+      "details": 0.03,
+      "reasks": 2,
+      "two_question_turns": 2,
+      "end_step_right": 0.03,
+      "rule_breaks": 0,
+      "judge_mean": 0.1,
+      "judge_below_3": 3,
+      "median_turn_s": 0.5
+     }
     },
     "inbound_recognition": {
      "source": "data/cards_tests/round*/inbound.json",
-     "targets": {"right_by_turn2": 0.9},
-     "tolerance": {"right_by_turn2": 0.03}
+     "targets": {
+      "right_by_turn2": 0.9
+     },
+     "tolerance": {
+      "right_by_turn2": 0.03
+     }
     }
    },
    "owner": "Akanksha Kashyap"
@@ -28,17 +84,45 @@
   "recording_analyst": {
    "goal": "Review every recording, place its use cases in the tree, and check every claim against the transcript (cited lines, unsupported claims removed); retry or flag when unsure",
    "trigger": "a recording is transcribed",
-   "runtime": {"now": "server review + bridge grounding", "after_gpu": "server"},
-   "models": {"server": "RECORDINGS_LLM_CHAIN (Gemma 4 -> gpt-oss-20b)", "bridge": "Claude CLI opus (finetune/ground.py)", "after_gpu": "open model on LLM_SELFHOST_URL"},
-   "tools": ["review_call", "ground_claims", "place_into_tree"],
+   "runtime": {
+    "now": "server review + bridge grounding",
+    "after_gpu": "server"
+   },
+   "models": {
+    "server": "RECORDINGS_LLM_CHAIN (Gemma 4 -> gpt-oss-20b)",
+    "bridge": "Claude CLI opus (finetune/ground.py)",
+    "after_gpu": "open model on LLM_SELFHOST_URL"
+   },
+   "tools": [
+    "review_call",
+    "ground_claims",
+    "place_into_tree"
+   ],
    "permissions": "writes the recording's review columns; proposes tree branches only",
-   "gated": ["new_tree_branch"],
-   "files": ["app/recordings.py", "app/llm_chain.py", "app/report.py", "finetune/ground.py", "finetune/extract_calls.py", "finetune/place_into_tree.py"],
+   "gated": [
+    "new_tree_branch"
+   ],
+   "files": [
+    "app/recordings.py",
+    "app/llm_chain.py",
+    "app/report.py",
+    "finetune/ground.py",
+    "finetune/extract_calls.py",
+    "finetune/place_into_tree.py"
+   ],
    "tests": {
     "extraction_check": {
      "source": "data/finetune/extraction_check_grounded",
-     "targets": {"invents_share": 0.1, "details_ok": 0.9, "placement_ok": 0.95},
-     "tolerance": {"invents_share": 0.05, "details_ok": 0.05, "placement_ok": 0.05}
+     "targets": {
+      "invents_share": 0.1,
+      "details_ok": 0.9,
+      "placement_ok": 0.95
+     },
+     "tolerance": {
+      "invents_share": 0.05,
+      "details_ok": 0.05,
+      "placement_ok": 0.05
+     }
     }
    },
    "owner": "Akanksha Kashyap"
@@ -46,31 +130,173 @@
   "learning_agent": {
    "goal": "New calls -> extraction -> tree placement -> proposed nodes for ops -> regenerated cards -> test rounds -> a PROPOSED card/playbook update, live only after approval",
    "trigger": "weekly or N new transcribed calls",
-   "runtime": {"now": "bridge", "after_gpu": "server"},
+   "runtime": {
+    "now": "bridge",
+    "after_gpu": "server"
+   },
    "permissions": "writes proposals only",
-   "gated": ["card_change", "playbook_change"],
-   "files": ["finetune/cards_gen.py", "finetune/build_cards.py", "finetune/build_dataset.py"],
+   "gated": [
+    "card_change",
+    "playbook_change"
+   ],
+   "files": [
+    "finetune/cards_gen.py",
+    "finetune/build_cards.py",
+    "finetune/build_dataset.py"
+   ],
    "tests": {},
-   "status": "planned (Phase 5)"
+   "status": "planned (Phase 5, 13 Jan)"
   },
   "quality_agent": {
    "goal": "Keep every agent at or above its targets: test runs on every change and nightly, behaviour drift, email alerts, release gate",
    "trigger": "before every deploy (harness.gate) and nightly",
-   "runtime": {"now": "bridge", "after_gpu": "server"},
+   "runtime": {
+    "now": "bridge",
+    "after_gpu": "server"
+   },
    "permissions": "read-only on live data; can block a release; sends alerts",
-   "files": ["harness/gate.py"],
+   "files": [
+    "harness/gate.py"
+   ],
    "tests": {},
    "status": "gate built (Phase 1); nightly + drift planned (Phase 4)"
   },
   "follow_up_agent": {
    "goal": "Track open items and tickets from calls; flag overdue items and issues raised a 3rd time",
    "trigger": "hourly and when a call ends",
-   "runtime": {"now": "server", "after_gpu": "server"},
+   "runtime": {
+    "now": "server",
+    "after_gpu": "server"
+   },
    "permissions": "reads tickets and calls; writes flags; closing or downgrading a ticket is gated",
-   "gated": ["close_ticket", "downgrade_ticket"],
+   "gated": [
+    "close_ticket",
+    "downgrade_ticket"
+   ],
    "files": [],
    "tests": {},
-   "status": "planned (Phase 6)"
+   "status": "planned (Phase 6, 20 Jan)"
+  },
+  "pipeline_guardian": {
+   "goal": "Keep recordings flowing: spot upload gaps, a growing review backlog, failed transcriptions, a provider out of quota or with a bad key, and phones with many cut-short recordings; retry, alert, name the likely cause",
+   "trigger": "every 15 min and on any provider error",
+   "runtime": {
+    "now": "server",
+    "after_gpu": "server"
+   },
+   "models": {
+    "server": "small model for the cause note only; the checks are code"
+   },
+   "tools": [
+    "read queue/recordings/per-phone stats",
+    "read provider quota headers",
+    "read data report",
+    "retry job",
+    "pause/resume review backlog",
+    "send admin alert email"
+   ],
+   "permissions": "retries (max 2 per recording) and pause/resume only; never deletes, changes keys or settings, or contacts phones or people other than the admin alert",
+   "gated": [
+    "switch_provider_or_model",
+    "reprocess_more_than_50"
+   ],
+   "files": [],
+   "status": "planned (2 Jan)",
+   "planned_tests": {
+    "targets": {
+     "incidents_detected_within_1h": 1.0,
+     "right_cause": 0.8,
+     "false_alarms_per_week": 1
+    },
+    "set": "replayed incidents: stuck backlog, bad key 401, quota 429, phone with >30% cut-short, upload gap; normal-day replay for false alarms"
+   },
+   "tests": {}
+  },
+  "taxonomy_curator": {
+   "goal": "Prepare the ops review of the use-case tree (new branches, merge suggestions with evidence) and, after ops decides, apply the decisions to the tree and cards",
+   "trigger": "after an extraction batch, and when ops saves review decisions",
+   "runtime": {
+    "now": "bridge (Claude CLI, Opus)",
+    "after_gpu": "server"
+   },
+   "tools": [
+    "read extraction/tree/cards",
+    "write proposals",
+    "apply an approved decision as a reviewable change set",
+    "run card tests"
+   ],
+   "permissions": "writes proposals only; cards it touches go back to DRAFT until reviewed",
+   "gated": [
+    "apply_tree_change",
+    "apply_card_change"
+   ],
+   "files": [],
+   "status": "planned (13 Jan, with the learning agent)",
+   "planned_tests": {
+    "targets": {
+     "ops_agreement_82_branches": 0.85,
+     "changes_without_approval": 0
+    },
+    "target_note": "ops agreement is measured after the ops review of the tree; until then: merge suggestions keep the structure of the earlier Opus suggestions (same parent, same kind of merge) and card tests are not worse after an apply",
+    "temporary_targets": {
+     "structure_match_with_opus_suggestions": "same parent and merge kind",
+     "card_tests_not_worse": true,
+     "changes_without_approval": 0
+    }
+   },
+   "tests": {}
+  },
+  "insights_agent": {
+   "goal": "Weekly report for the product owner and their manager: calls, tickets, top issues, agent quality trends, pipeline health, what changed and its effect",
+   "trigger": "weekly (Monday morning)",
+   "runtime": {
+    "now": "server",
+    "after_gpu": "server"
+   },
+   "tools": [
+    "read metrics",
+    "read harness results/feedback/releases",
+    "write report"
+   ],
+   "permissions": "read-only; totals only, no call text or CSP personal details",
+   "gated": [
+    "send_report_to_manager (first 4 weeks)"
+   ],
+   "files": [],
+   "status": "planned (27 Jan)",
+   "planned_tests": {
+    "targets": {
+     "figures_matching_db": 1.0,
+     "personal_data_items": 0
+    }
+   },
+   "tests": {}
+  },
+  "outbound_planner": {
+   "goal": "Draft call lists (who, why, which card) for RM approval; never dials",
+   "trigger": "weekly, and on a slab or document deadline",
+   "runtime": {
+    "now": "server",
+    "after_gpu": "server"
+   },
+   "tools": [
+    "read CSP data/slab status/tickets/follow-up flags",
+    "write draft list"
+   ],
+   "permissions": "no dialling tool at all; RM calling sheet read-only; REAL_CSP_CALLS rules unchanged",
+   "gated": [
+    "release_call_list (RM approves every list)"
+   ],
+   "files": [],
+   "status": "planned (3 Feb)",
+   "planned_tests": {
+    "targets": {
+     "top20_match_rm_priorities": 0.7,
+     "calls_placed": 0,
+     "sheet_writes": 0
+    }
+   },
+   "tests": {}
   }
  }
 }
