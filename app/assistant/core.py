@@ -144,9 +144,11 @@ def _clip(x) -> str:
 # ----------------------------------------------------------------- one step of the model
 def _groq_step(model: str, messages: list, role: str) -> dict:
     from openai import OpenAI, RateLimitError, APIStatusError
-    key = os.environ.get("ASSISTANT_GROQ_API_KEY") or os.environ.get("GROQ_API_KEY")
+    # Its own Groq account only (decided 20 Dec): Groq limits are per account (100 requests/day per model on the free
+    # plan), so sharing the voice agent's key would take live calls' replies
+    key = os.environ.get("ASSISTANT_GROQ_API_KEY")
     if not key:
-        raise Busy("no Groq key on this server", 60)
+        raise Busy("its own Groq key (ASSISTANT_GROQ_API_KEY) is not set on this server yet", 60)
     client = OpenAI(api_key=key, base_url="https://api.groq.com/openai/v1", timeout=30, max_retries=0)
     try:
         r = client.chat.completions.create(model=model, messages=messages, tools=T.openai_tools(role),
@@ -184,11 +186,6 @@ def _cli_step(model: str, system: str, convo: list) -> dict:
             if isinstance(t, dict) and t.get("name") else []}
 
 
-def _live_call() -> bool:
-    r = db.q("SELECT COUNT(*) AS n FROM calls WHERE status='ongoing' AND started_at > ?", (time.time() - 900,), one=True)
-    return bool(r and r["n"])
-
-
 # ----------------------------------------------------------------- the conversation
 def ask(user: dict, token: str, message: str, page: str = "/", item: dict | None = None,
         conversation: str | None = None) -> dict:
@@ -212,8 +209,6 @@ def ask(user: dict, token: str, message: str, page: str = "/", item: dict | None
               "brain": b, "version": ver}
     used_tools, seen_cites = [], {p["cite"] for p in passages}
     try:
-        if prov == "groq" and os.environ.get("ASSISTANT_GROQ_API_KEY") is None and _live_call():
-            raise Busy("a live call is using the shared AI quota", 1)
         if prov == "groq":
             msgs = [{"role": "system", "content": system}] + \
                    [{"role": "user" if h["who"] == "user" else "assistant", "content": h["text"]} for h in history] + \

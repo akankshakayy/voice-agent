@@ -9,7 +9,9 @@ os.environ["AGENT_ENGINE"] = "rules"
 os.environ["ALLOWED_EMAIL_DOMAINS"] = "*"   # tests use @eko.test addresses
 os.environ["ALLOW_UNVERIFIED_SIGNUP"] = "1"   # tests have no email; the confirmation tests switch this off
 os.environ["COOKIE_PATH"] = "/"               # the test client has no /rm-voice-agent prefix
-for _k in ("SMTP_HOST", "SMTP_FROM", "APP_BASE_URL", "DEMO_DATA"):
+os.environ["COOKIE_SECURE"] = "0"             # the test client speaks plain http: a Secure cookie never comes back
+# a shell that sourced .env (for offline scripts) set these: 49 tests failed on 401/403 (20 Dec 2026)
+for _k in ("SMTP_HOST", "SMTP_FROM", "APP_BASE_URL", "DEMO_DATA", "ADMIN_EMAILS", "TRUST_PROXY"):
     os.environ.pop(_k, None)
 
 
