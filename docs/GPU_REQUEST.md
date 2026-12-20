@@ -16,6 +16,10 @@ tiers of Groq and Google for call reviews). That is fine for building, but not f
   so it cannot go on the server.
 - **The free tiers have limits.** Groq allows about 2 agent replies a minute per model. When we hit the limit, call
   reviews stop for hours.
+- **The live voice agent's brain gets only 100 requests a day.** Groq's free plan limits every chat model to 100
+  requests a day per account (read from Groq's own response headers, 20 Dec 2026), and a call needs one request per
+  reply: that is about **10-15 calls a day**, shared with everything else on the account. On 20 Dec the review
+  fallback model had already used its whole day. A GPU has no daily limit.
 - **Our server cannot run an AI model fast enough on its own.** It has no GPU. On 17 Dec we ran an open model
   (gpt-oss-20b) on its processors:
 
