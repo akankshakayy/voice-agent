@@ -3,8 +3,10 @@
 docs/AGENTIC_ARCHITECTURE.md "Self-improvement in tiers":
 - low:    misheard-word hints (app/misheard_hints.json, read by app/misheard.py) and recognition phrasings
           (app/cards/recognition.json: cards.<id>.says / says_from only);
-- medium: card wording, a new use case or card, prompts and other code, an agent's skill file;
-- high:   escalation rules, anything about money, outbound calls, permissions or roles.
+- medium: card wording, a new use case or card, prompts and other code, an agent's skill file, the help docs the
+          Sahayak assistant answers from (docs/help/*.md: the assistant's own files, so never low);
+- high:   escalation rules, anything about money, outbound calls, permissions or roles; in a help doc also a section
+          about refusals, roles, permissions or approvals, and any text about them added OR removed.
 A change touching several tiers takes the highest. Some changes are never allowed in any tier (REAL_CSP_CALLS,
 secrets, deploy files): those are REFUSED and never stored as a proposal that could be approved.
 
@@ -46,6 +48,14 @@ MONEY = re.compile(r"₹|\brs\.?\s*\d|\d\s*(?:rs|rupees?|रुपये|रु�
                    r"रिफंड|कमीशन|चार्ज|जुर्माना", re.I)
 ESCALATION = re.compile(r"\b(?:escalat\w*|hand ?over|handover|transfer to|supervisor)\b", re.I)
 OUTBOUND = re.compile(r"\b(?:outbound|dial\w*|call list|place a call|call the csp)\b", re.I)
+# Help docs (docs/help/*.md, what the assistant answers from): high when the section is about who may do what, or
+# when text about refusals, roles, permissions, approvals or secrets is added or removed.
+HELP_HIGH_HEADS = re.compile(r"\b(?:refus\w*|permissions?|roles?|approv\w*|second admin|different admin|who can|"
+                             r"access|secrets?|api keys?)\b", re.I)
+HELP_PERMISSION = re.compile(r"\b(?:refus\w*|permissions?|roles?|approv\w*|second admin|different admin|who can|"
+                             r"admins? only|only (?:an? |the )?(?:admins?|ops|owner|product owner|rms?)\b|"
+                             r"(?:admin|ops|rm)s? only|not allowed|can(?:not|'t|’t) (?:see|do|use|open|change|approve)|"
+                             r"access to|secrets?|api keys?|passwords?|tokens?)\b", re.I)
 
 
 def _match(path: str, pats) -> bool:
@@ -191,6 +201,21 @@ def classify(changes: list[dict]) -> dict:
             bump("medium", f"{path}: skill file")
             if any(s.startswith(h) for s in secs for h in HIGH_SKILL_SECTIONS):
                 bump("high", f"{path}: section {', '.join(sorted(secs))} (tools, permissions or approvals)")
+        elif fnmatch.fnmatch(path, "docs/help/*.md"):
+            secs = _md_sections(after, ai) | _md_sections(before or "", ri)
+            fields = sorted(secs)
+            bump("medium", f"{path}: help doc the Sahayak assistant answers from (the assistant's files)")
+            hi = sorted(s for s in secs if HELP_HIGH_HEADS.search(s))
+            if hi:
+                bump("high", f"{path}: section {', '.join(hi)} (refusals, roles, permissions or approvals)")
+            if HELP_PERMISSION.search(new_text):
+                bump("high", f"{path}: new text about refusals, roles, permissions or approvals "
+                             f"({HELP_PERMISSION.search(new_text).group(0)!r})")
+            gone = "\n".join(removed)
+            for rx, what in ((HELP_PERMISSION, "refusals, roles, permissions or approvals"), (MONEY, "money"),
+                             (ESCALATION, "escalation or hand-over"), (OUTBOUND, "outbound calls")):
+                if rx.search(gone):
+                    bump("high", f"{path}: removes text about {what} ({rx.search(gone).group(0)!r})")
         elif _match(path, HIGH_PATHS):
             bump("high", f"{path}: permissions, roles, approvals or outbound code")
         else:

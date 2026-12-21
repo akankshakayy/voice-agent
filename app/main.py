@@ -2790,9 +2790,11 @@ def feedback_summary(days: float = 30):
 
 
 @app.get("/api/feedback", dependencies=[Depends(allow(*STAFF))])
-def feedback_list(limit: int = 100, rating: int | None = None, agent: str | None = None):
+def feedback_list(limit: int = 100, rating: int | None = None, agent: str | None = None, context: int = 0):
+    """context=1: admins' feedback on assistant answers also carries the question, answer and citations (for the
+    learning agent's weekly cycle, docs/LEARNING_AGENT.md)."""
     from . import feedback
-    return feedback.recent(min(limit, 500), rating, agent)
+    return feedback.recent(min(limit, 500), rating, agent, context=bool(context))
 
 
 # ------------------------------------------------------------------ learning agent proposals (docs/LEARNING_AGENT.md)
