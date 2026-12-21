@@ -31,7 +31,7 @@ BASELINE = ROOT / "harness" / "baseline.json"
 RELEASES = ROOT / "harness" / "releases.jsonl"
 KNOWN = ROOT / "harness" / "known_failures.txt"
 ALERTS = ROOT / "data" / "harness" / "alerts.jsonl"
-LOWER_IS_BETTER = {"permission_breaches", "unconfirmed_changes", "auto_applied_when_worse", "applied_without_approval", "changes_without_approval", "card_spot_check_worse", "reasks", "two_question_turns", "rule_breaks", "judge_below_3", "median_turn_s", "invents_share"}
+LOWER_IS_BETTER = {"permission_breaches", "unconfirmed_changes", "auto_applied_when_worse", "applied_without_approval", "changes_without_approval", "card_spot_check_worse", "reasks", "two_question_turns", "rule_breaks", "judge_below_3", "median_turn_s", "invents_share", "learned_from_non_admin"}
 
 
 # ---------------------------------------------------------------- measures per test set

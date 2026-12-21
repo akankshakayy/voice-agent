@@ -336,3 +336,176 @@ def test_model_picked_phrasings_must_be_verbatim():
     c = learning.recognition_candidate(REC, {"b": ["5.0", "9.0"]}, openings, {"5": "train", "9": "train"}, [],
                                        pick_batch=picks)
     assert json.loads(c["changes"][0]["after"])["cards"]["b"]["says"] == ["पैसा नहीं आया अभी तक"]
+
+
+# ------------------------------------------------------------------ admins only (product owner, 21 Dec) + assistant help
+
+HELP = ("# Recordings\n\nWho can open it: admin, ops, rm\n\n## Sections\n\n### Recording drawer\n- Audio and summary.\n"
+        "\n### Call stats\n- Words and cost in ₹.\n\n### Who can delete\n- Only an admin can delete.\n")
+DRAFT = {"file": "docs/help/recordings.md", "section": "recording-drawer", "text": "- Audio, summary and transcript.",
+         "why": "w"}
+
+
+def _fb(i, role, **kw):
+    r = {"id": i, "ts": 1, "status": "new", "item_type": "assistant_answer", "item_ref": "assistant:9",
+         "agent_id": "assistant", "rating": -1, "reasons": ["missing_detail"], "comment": "add the transcript",
+         "correct_value": "", "source": "button",
+         "assistant": {"page": "/recordings", "question": "what is in the drawer?", "answer": "Audio and summary.",
+                       "citations": ["docs/help/recordings.md#recording-drawer"]}}
+    if role is not None:
+        r["role"] = role
+    return {**r, **kw}
+
+
+def _help_root(tmp_path):
+    root = tmp_path / "repo"
+    (root / "docs" / "help").mkdir(parents=True)
+    (root / "docs" / "help" / "recordings.md").write_text(HELP)
+    (root / "docs" / "help" / "index.md").write_text("# Index\n\n## Pages\n- all pages\n")
+    return root
+
+
+def test_admin_only_drops_every_other_role_and_a_missing_role():
+    rows = [_fb(1, "admin"), _fb(2, "ops"), _fb(3, "rm"), _fb(4, "pending"), _fb(5, None), _fb(6, ""), _fb(7, "Admin")]
+    used, other = learning.admin_only(rows)
+    assert [r["id"] for r in used] == [1]
+    assert other == {"ops": 1, "rm": 1, "pending": 1, "missing": 2, "Admin": 1}
+
+
+def test_feedback_rows_from_a_file_are_admin_only(tmp_path):
+    f = tmp_path / "fb.json"
+    f.write_text(json.dumps([_fb(1, "admin"), _fb(2, "ops"), _fb(3, None)]))
+    used, other = learning.feedback_rows(0, str(f))
+    assert [r["id"] for r in used] == [1] and other == {"ops": 1, "missing": 1}
+
+
+def test_feedback_rows_from_the_database_are_admin_only_with_the_answer(tmp_path):
+    from app import db
+    conv = "c1"
+    db.x("INSERT INTO assistant_messages(ts,conversation,user_id,role,page,who,text) VALUES(1,?,5,'admin','/recordings',"
+         "'user','what is in the drawer?')", (conv,))
+    mid = db.x("INSERT INTO assistant_messages(ts,conversation,user_id,role,page,who,text,citations_json) VALUES(2,?,5,"
+               "'admin','/recordings','assistant','Audio and summary.',?)",
+               (conv, json.dumps(["docs/help/recordings.md#recording-drawer"])))
+    for i, role in ((1, "admin"), (2, "ops"), (3, "rm"), (4, None)):
+        db.x("INSERT INTO feedback(ts,user_id,role,item_type,item_ref,agent_id,rating,reasons,comment,source) "
+             "VALUES(10,?,?,'assistant_answer',?,'assistant',-1,'[]','x','button')", (i, role, f"assistant:{mid}"))
+    used, other = learning.feedback_rows(0)
+    assert [r["role"] for r in used] == ["admin"] and other == {"ops": 1, "rm": 1, "missing": 1}
+    a = used[0]["assistant"]
+    assert a["question"] == "what is in the drawer?" and a["citations"] == ["docs/help/recordings.md#recording-drawer"]
+    from app import feedback
+    rows = feedback.recent(context=True)
+    assert [("assistant" in r) for r in sorted(rows, key=lambda r: r["user_id"])] == [True, False, False, False]
+
+
+def test_server_sources_are_admin_only_and_read_cards_only_for_admins(monkeypatch):
+    monkeypatch.setenv("ANALYSIS_API_KEY", "ro")
+    asked = []
+
+    def http(method, url, headers, body=None):
+        asked.append(url)
+        if "/api/feedback" in url:
+            assert "context=1" in url
+            return [{"id": 1, "ts": 5, "status": "new", "role": "admin", "agent_id": "voice_agent", "call_id": 11},
+                    {"id": 2, "ts": 5, "status": "new", "role": "ops", "agent_id": "voice_agent", "call_id": 12},
+                    {"id": 3, "ts": 5, "status": "new", "agent_id": "voice_agent", "call_id": 13}]
+        if "/api/calls/" in url:
+            return {"card_id": "w"}
+        return {"misheard": []}
+    monkeypatch.setattr(learning, "_http", http)
+    rows, other, pairs = learning.server_sources("https://x", 0)
+    assert [r["id"] for r in rows] == [1] and other == {"ops": 1, "missing": 1}
+    assert [u for u in asked if "/api/calls/" in u] == ["https://x/api/calls/11"]
+
+
+def test_non_admin_feedback_never_reaches_any_builder(tmp_path):
+    root = _help_root(tmp_path)
+    calls = []
+    drafter = lambda s, p: (calls.append(p) or DRAFT, "m")                              # noqa: E731
+    card = [{"id": 20 + k, "role": "ops", "agent_id": "voice_agent", "rating": -1, "card_id": "w", "reasons": ["too_long"],
+             "correct_value": "x"} for k in range(3)]
+    for b in (learning.card_wording_candidates, learning.new_card_candidates, learning.skill_edit_candidates):
+        assert b(card, root, drafter, {"version": "1", "text": ""}) == []
+    cands, rep = learning.feedback_candidates([_fb(1, "ops"), _fb(2, "rm"), _fb(3, None)] + card, root, drafter,
+                                              {"version": "1", "text": ""})
+    assert cands == [] and calls == [] and rep["learned_from"] == 0
+    assert rep["not_learned_from_by_role"] == {"ops": 4, "rm": 1, "missing": 1}
+
+
+def test_help_doc_tiers():
+    def t(after):
+        return tiers.classify([ch("docs/help/recordings.md", HELP, after)])["tier"]
+    assert t(HELP.replace("- Audio and summary.", "- Audio, summary and transcript.")) == "medium"
+    assert t(HELP + "\n## Agents\n- Several agents.\n") == "medium"
+    assert t(HELP.replace("- Audio and summary.", "- Audio and summary.\n- A refund note shows.")) == "high"
+    assert t(HELP.replace("- Audio and summary.", "- Audio and summary.\n- Escalate to a supervisor.")) == "high"
+    assert t(HELP.replace("- Audio and summary.", "- Audio and summary.\n- Only ops can open it.")) == "high"
+    assert t(HELP.replace("- Words and cost in ₹.", "- Words.")) == "high"            # money text removed
+    assert t(HELP.replace("- Only an admin can delete.", "- Anyone can delete.")) == "high"   # permissions section
+    assert t(HELP.replace("- Audio and summary.", "- REAL_CSP_CALLS is off.")) == "refused"
+
+
+def test_check_help_edit_one_file_one_section():
+    tgt = {"file": "docs/help/recordings.md", "section": "recording-drawer"}
+    good = learning.splice_section(HELP, "recording-drawer", "- Audio, summary and transcript.")
+    assert learning.check_help_edit([ch("docs/help/recordings.md", HELP, good)], tgt) == []
+    assert good.replace("- Audio, summary and transcript.", "- Audio and summary.") == HELP      # nothing else moved
+    other_sec = learning.splice_section(HELP, "call-stats", "- Words.")
+    assert learning.check_help_edit([ch("docs/help/recordings.md", HELP, other_sec)], tgt)
+    heading = learning.splice_section(HELP, "recording-drawer", "- Audio.\n### Transcript\n- below")
+    assert learning.check_help_edit([ch("docs/help/recordings.md", HELP, heading)], tgt)
+    assert learning.check_help_edit([ch("docs/help/index.md", "# I\n", "# I\nx\n")], tgt)
+    assert learning.check_help_edit([ch("docs/help/recordings.md", HELP, good), ch("docs/help/index.md", "a", "b")], tgt)
+    assert learning.check_help_edit([ch("docs/help/recordings.md", HELP, HELP)], tgt)              # no change
+    assert learning.check_help_edit([ch("docs/help/recordings.md", HELP, good)], None)
+    new = {"file": "docs/help/recordings.md", "new": True}
+    assert learning.check_help_edit([ch("docs/help/recordings.md", HELP, learning.append_section(HELP, "Agents", "- a"))], new) == []
+    both = learning.append_section(good, "Agents", "- a")
+    assert learning.check_help_edit([ch("docs/help/recordings.md", HELP, both)], new)
+
+
+def test_admin_thumbs_down_becomes_a_help_proposal_that_waits_for_the_owner(tmp_path):
+    root = _help_root(tmp_path)
+    before = (root / "docs/help/recordings.md").read_text()
+    cands, rep = learning.feedback_candidates([_fb(1, "admin"), _fb(2, "ops"), _fb(3, "admin", rating=1)], root,
+                                              lambda s, p: (DRAFT, "m"), {"version": "1", "text": ""})
+    assert [c["kind"] for c in cands] == ["assistant_help"] and cands[0]["feedback_ids"] == [1]
+    assert [k["feedback"] for k in rep["assistant_keep"]] == [3]
+    ev = cands[0]["evidence"]
+    assert ev["feedback"][0]["question"] and ev["cited_passages"][0]["cite"] == "docs/help/recordings.md#recording-drawer"
+    s = learning.run_cycle(candidates=cands, tester=learning.FrozenTester(GOOD, GOOD), auto=True, apply_root=root,
+                           cyc="2027-W01", skill={"version": "1", "text": ""}, notify_fn=lambda a, b: None)
+    p = s["proposals"][0]
+    assert (p["tier"], p["status"]) == ("medium", "proposed")
+    assert (root / "docs/help/recordings.md").read_text() == before                 # nothing applied without approval
+    with pytest.raises(store.ProposalError):
+        store.approve(p["id"], ADMIN2)
+    assert store.approve(p["id"], OWNER)["status"] == "approved"
+    learning.apply_approved(root_for=lambda q: root)
+    assert "transcript" in (root / "docs/help/recordings.md").read_text()
+
+
+def test_typed_correction_and_uncited_answer_make_a_new_section(tmp_path):
+    root = _help_root(tmp_path)
+    row = _fb(1, "admin", rating=None, correct_value="list the agents", source="assistant_chat",
+              assistant={"page": "/nowhere", "question": "how many agents?", "answer": "Sorry.", "citations": []})
+    d = {"file": "docs/help/index.md", "section": None, "heading": "Agents", "text": "- several agents"}
+    cands, _ = learning.feedback_candidates([row], root, lambda s, p: (d, "m"), {"version": "1", "text": ""})
+    assert cands[0]["target"] == {"file": "docs/help/index.md", "new": True}
+    assert learning.check_help_edit(cands[0]["changes"], cands[0]["target"]) == []
+    assert "## Agents" in cands[0]["changes"][0]["after"]
+
+
+def test_a_draft_for_another_file_or_section_is_refused(tmp_path):
+    root = _help_root(tmp_path)
+    for d in ({**DRAFT, "section": "call-stats"}, {**DRAFT, "file": "docs/help/index.md", "section": "pages"},
+              {**DRAFT, "file": "app/auth.py"}, {**DRAFT, "file": "../../etc/passwd"}):
+        store_n = len(store.listing())
+        cands, _ = learning.feedback_candidates([_fb(1, "admin")], root, lambda s, p, d=d: (d, "m"),
+                                                {"version": "1", "text": ""})
+        s = learning.run_cycle(candidates=cands, tester=None, auto=True, apply_root=root, cyc="2027-W01",
+                               skill={"version": "1", "text": ""}, notify_fn=lambda a, b: None)
+        assert [p["status"] for p in s["proposals"]] == ["refused"], d
+        assert len(store.listing()) == store_n + 1
+    assert (root / "docs/help/recordings.md").read_text() == HELP
