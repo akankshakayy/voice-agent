@@ -1,6 +1,6 @@
 ---
 agent: follow_up_agent
-skill_version: 2
+skill_version: 3
 updated: 2026-12-21
 status: built, in test (Phase 6, 20 Jan)
 ---
@@ -34,7 +34,8 @@ Trigger: every hour (`FOLLOWUP_INTERVAL_S`), and about a minute after a call end
   - The due time is read from the item's `due` text relative to the end of the call, in IST: "within N h", "N days",
     "a week", "today"/"aaj"/"EOD", "tomorrow"/"kal", "day after tomorrow"/"parso", a weekday (the next one on or
     after the call day), "next week" (Saturday of the next week), "month end", a date ("25 Dec", "25/12",
-    "2026-12-25"), a clock time ("by 5 pm", "5 baje"). A day without a time means the end of that day (23:59).
+    "2026-12-25"), a day of the month alone ("20th", "20th of this month", "20 tarikh": this month, or next month
+    if that day has passed), a clock time ("by 5 pm", "5 baje"; 1-7 baje means afternoon). A day without a time means the end of that day (23:59).
     Vague ("soon", "asap", "jaldi") or missing: no due time, never flagged.
   - An item said again in a later call with the same CSP (same text, case and spaces ignored) replaces the earlier
     one: only the latest due time counts.
@@ -81,6 +82,11 @@ approve or reject them.
 ## Runs on
 - now: server (a thread in the app, `FOLLOWUP_ENABLED=1`); no model
 - after the GPU: server
+
+## Changes
+- 2: first built version (21 Dec).
+- 3: a day of the month alone is a due date ("20th of this month" was the commonest unread due text in the laptop
+  database's calls) (21 Dec).
 
 ## Standing rules
 The project rules in `.claude/skills/sahayak-rules/SKILL.md` apply (no real CSP calls, no paid APIs, release gate

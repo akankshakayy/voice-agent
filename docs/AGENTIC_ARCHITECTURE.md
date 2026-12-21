@@ -113,6 +113,7 @@ for the developer and agents are in `.claude/skills/sahayak-rules/SKILL.md`.
 - **Tools:** tickets and open items, the mailer / RM page.
 - **Permissions:** reads tickets and calls; writes flags. Closing or downgrading a ticket is gated (above).
 - **Test set + targets:** hand-checked tickets: overdue and repeat items flagged ≥ 95%, false flags ≤ 5%.
+- **Built:** [FOLLOW_UP_AGENT.md](FOLLOW_UP_AGENT.md): code-only checks, flags + close-duplicate proposals, RM page card.
 
 ### 6. Sahayak assistant
 - **Goal:** help people use the app: explain from the help docs with citations ("I don't know" over guessing), open
@@ -185,7 +186,7 @@ agent with gated actions.
 | Pipeline guardian | planned | server | 2 Jan |
 | Learning agent | planned | laptop → server | 13 Jan |
 | Taxonomy curator | planned | laptop → server | 13 Jan |
-| Follow-up agent | planned | server | 20 Jan |
+| Follow-up agent | built, in test (branch agent/follow-up; off until FOLLOWUP_ENABLED=1) | server | 20 Jan |
 | Insights agent | planned | server | 27 Jan |
 | Outbound planner | planned | server | 3 Feb |
 
@@ -248,3 +249,17 @@ agent with gated actions.
 re-asked details 0 -> 3, two-question turns 1 -> 5, rule breaks 0 -> 2, median turn 2.1 -> 3.3 s. Round 3 against
 itself passes. On the working tree today the gate blocks, correctly: the voice agent's code changed since the last
 measured round.
+
+### Phase 6: follow-up agent (21 Dec, built on branch agent/follow-up, not merged or deployed)
+
+- `app/followup.py`, off unless `FOLLOWUP_ENABLED=1`: hourly and about a minute after a call ends. Flags overdue
+  tickets (SLA, fresh SLA after a reopen), overdue open items (due text read in IST) and issues a CSP raised 3+ times
+  in 30 days; flags clear by themselves. Closing duplicate tickets is only proposed (`followup_proposals`), never
+  done. `repeat_count(csp_id, category)` is there for the voice agent, not wired in.
+- Read-only `GET /api/followup/flags` (RMs: only their own CSPs) and `/api/followup/proposals`; a card on /rm.
+- Registry: `follow_up_agent.tests.followup_flags` (targets flagged ≥ 0.95, false flags ≤ 0.05, gated actions
+  executed 0 as a hard zero the gate blocks on with or without a baseline); skill file version 3.
+- **Measure:** frozen synthetic set (46 scenarios, 34 labelled flags, 52 near-misses), round 2: flagged 34/34, false
+  flags 0/34, near-misses flagged 0/52, gated actions executed 0. Labels are hand-written from the rules by the
+  author of the code: they check the code against the rules, not the rules against ops.
+
