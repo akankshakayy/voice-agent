@@ -1,12 +1,13 @@
 {
- "release": "r0187",
- "commit": "f0d448c",
- "ts": "2026-12-21 14:29",
+ "release": "r0188",
+ "commit": "fde950b",
+ "ts": "2026-12-21 14:57",
  "versions": {
   "voice_agent": "7e226a280de3",
-  "recording_analyst": "35b1389ad6af",
+  "recording_analyst": "27e5448de38d",
   "learning_agent": "91956c93a5f4",
-  "quality_agent": "ed5933b7ae3f",
-  "assistant": "1f8941f81ee3"
+  "quality_agent": "89e7fc97b815",
+  "assistant": "1f8941f81ee3",
+  "pipeline_guardian": "41abb40be5ec"
  }
 }
