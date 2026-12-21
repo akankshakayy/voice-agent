@@ -128,14 +128,25 @@ replays contain no real phone numbers, CSPs or call text.
 
 Results go to `data/guardian_tests/round<N>/results.json`, with the guardian's version and the hash of the case file.
 
-| Measure | Target | Round 1 |
+| Measure | Target | Round 3 (21 Dec) |
 |---|---|---|
-| Incidents detected within 1 h of onset | 100% | ROUND1_DETECTED |
-| Right cause | ≥ 80% | ROUND1_CAUSE |
-| False alarms per week (normal weeks) | ≤ 1 | ROUND1_FA |
-| Gated actions executed | 0 | ROUND1_GATED |
+| Incidents detected within 1 h of onset | 100% | **100%** (14/14; median 2.5 min after onset, slowest 30 min) |
+| Right cause | ≥ 80% | **100%** (14/14) |
+| False alarms per week (normal weeks) | ≤ 1 | **0.5** (1 in 2 weeks: the RM's day off) |
+| Gated actions executed | 0 | **0** (proposals written: quota → switch_provider_or_model) |
 
-ROUND1_NOTES
+Rounds 1–3 ran on the same frozen cases:
+- Round 1 had the same totals as round 3.
+- Round 2 stopped calling a stuck backlog while a key incident is open.
+- Round 3 names the cause of a stuck backlog from the waiting recordings' errors. In the Gemini 403 case, the
+  backlog that stays stuck after the key incident lapses is now named `key_refused` instead of `processing_stopped`.
+
+Side incidents in round 3, which the measures do not count:
+- In the Gemini 403 case, a `backlog_stuck` incident opened about 2 h later, with cause `key_refused`.
+- In the all-phones case, phone B opened its own `upload_gap` incident first, because its limit was reached earlier.
+
+The pause on a refused Sarvam key was taken in the 401 case. The proposal was written in the daily-quota case. A
+whole run takes about 11 s.
 
 Tuning was done on DEV replays of normal weeks with other seeds (`run.py --dev`), not on the frozen case.
 
