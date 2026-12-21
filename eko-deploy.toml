@@ -14,8 +14,7 @@ user = "10001"
 # ASSISTANT_GROQ_API_KEY is optional: add it to secrets only once it is set, or the deploy fails.
 # The live agent keeps its own Groq models (AGENT_GROQ_MODEL), so reviews never use its budget.
 # GUARDIAN_ENABLED=1: the pipeline guardian (docs/PIPELINE_GUARDIAN.md) runs; its alert emails need SMTP_* (not set: incidents show on /monitor).
-env = { DATA_DIR = "/app/data", COOKIE_PATH = "/", TTS_WARM = "0", RECORDINGS_LLM_CHAIN = "gemini:gemma-4-31b-it,groq",
-       GUARDIAN_ENABLED = "1" }
+env = { DATA_DIR = "/app/data", COOKIE_PATH = "/", TTS_WARM = "0", RECORDINGS_LLM_CHAIN = "gemini:gemma-4-31b-it,groq", GUARDIAN_ENABLED = "1" }
 secrets = ["ADMIN_EMAILS", "APP_BASE_URL", "COOKIE_SECURE", "GOOGLE_CLIENT_ID",
            "GOOGLE_CLIENT_SECRET", "GROQ_API_KEY", "SARVAM_API_KEY", "SESSION_SECRET", "TRUST_PROXY",
            "AUTOGMAP_ENABLED", "AUTOGMAP_NUMBERS_URL", "AUTOGMAP_RECORDINGS_URL", "AUTOGMAP_API_KEY",
