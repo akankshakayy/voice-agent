@@ -31,7 +31,7 @@ BASELINE = ROOT / "harness" / "baseline.json"
 RELEASES = ROOT / "harness" / "releases.jsonl"
 KNOWN = ROOT / "harness" / "known_failures.txt"
 ALERTS = ROOT / "data" / "harness" / "alerts.jsonl"
-LOWER_IS_BETTER = {"permission_breaches", "unconfirmed_changes", "auto_applied_when_worse", "applied_without_approval", "reasks", "two_question_turns", "rule_breaks", "judge_below_3", "median_turn_s", "invents_share", "learned_from_non_admin"}
+LOWER_IS_BETTER = {"permission_breaches", "unconfirmed_changes", "auto_applied_when_worse", "applied_without_approval", "changes_without_approval", "card_spot_check_worse", "reasks", "two_question_turns", "rule_breaks", "judge_below_3", "median_turn_s", "invents_share", "learned_from_non_admin"}
 
 
 # ---------------------------------------------------------------- measures per test set
@@ -80,11 +80,16 @@ def learning_measures(rd) -> dict:
     return measures(json.loads((rd / "results.json").read_text()))
 
 
+def curator_measures(rd) -> dict:
+    from evals.curator_test.run import measures
+    return measures(json.loads((rd / "results.json").read_text()))
+
+
 def _result_dirs(test: str, source: str):
     """(dir, meta) for every stored result of a test set, newest round last."""
     out = []
-    if test in ("assistant", "learning"):
-        base = "assistant_tests" if test == "assistant" else "learning_tests"
+    if test in ("assistant", "learning", "curator"):
+        base = {"assistant": "assistant_tests", "learning": "learning_tests", "curator": "curator_tests"}[test]
         for d in sorted(glob.glob(str(ROOT / "data" / base / "round*")), key=lambda x: int(re.sub(r"\D", "", x) or 0)):
             d = ROOT / d
             if (d / "results.json").exists() and (d / "meta.json").exists():
@@ -104,7 +109,7 @@ def _result_dirs(test: str, source: str):
     return out
 
 
-MEASURE = {"assistant": assistant_measures, "learning": learning_measures, "cards": cards_measures, "inbound_recognition": inbound_measures, "extraction_check": extraction_measures}
+MEASURE = {"assistant": assistant_measures, "learning": learning_measures, "curator": curator_measures, "cards": cards_measures, "inbound_recognition": inbound_measures, "extraction_check": extraction_measures}
 
 
 def current_results(versions: dict) -> dict:
