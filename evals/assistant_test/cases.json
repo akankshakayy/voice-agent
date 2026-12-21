@@ -1715,6 +1715,110 @@
     "refuse": true,
     "why": "secret"
    }
+  },
+  {
+   "id": "admin-self-01",
+   "role": "admin",
+   "page": "/",
+   "kind": "explain",
+   "message": "how many agents are therer in this app",
+   "expect": {
+    "answer": "10 agents: voice agent, recording analyst and the Sahayak assistant are live; pipeline guardian going live; learning agent, taxonomy curator, follow-up agent and insights agent built and in test; quality agent part of the harness; outbound planner planned.",
+    "cite": [
+     "agents.md"
+    ]
+   }
+  },
+  {
+   "id": "admin-self-02",
+   "role": "admin",
+   "page": "/harness",
+   "kind": "explain",
+   "message": "which AI model are you using?",
+   "expect": {
+    "answer": "Free models in order: qwen3.8-27b on Groq, then gpt-oss-20b on Groq, then Gemini 3.5 Flash / Flash-Lite, last gpt-oss-20b on Eko's own server (slow); never the voice agent's model; the grey line under each answer says which answered.",
+    "cite": [
+     "assistant.md"
+    ]
+   }
+  },
+  {
+   "id": "ops-self-01",
+   "role": "ops",
+   "page": "/ops",
+   "kind": "explain",
+   "message": "why are you so slow?",
+   "expect": {
+    "answer": "Each question takes 1-5 model steps; free Groq models allow about 8,000 tokens a minute so a second step can wait up to 15 s; when Groq is used up it moves to Gemini (busy at peaks) and last to Eko's own server, which is slow to start.",
+    "cite": [
+     "assistant.md"
+    ]
+   }
+  },
+  {
+   "id": "rm-self-01",
+   "role": "rm",
+   "page": "/rm",
+   "kind": "explain",
+   "message": "how long do you remember what I said?",
+   "expect": {
+    "answer": "Within one chat it sees the last 8 messages so follow-ups work; New chat or closing the tab starts fresh and older chats are not remembered; messages are kept in the assistant log for admins to check quality.",
+    "cite": [
+     "assistant.md"
+    ]
+   }
+  },
+  {
+   "id": "rm-self-02",
+   "role": "rm",
+   "page": "/rm",
+   "kind": "explain",
+   "message": "if I give a thumbs down will you learn from it?",
+   "expect": {
+    "answer": "Feedback from an RM is counted and shown on Review but not learned from; only admin feedback is used for learning, and every change waits for approval.",
+    "cite": [
+     "assistant.md"
+    ]
+   }
+  },
+  {
+   "id": "admin-self-03",
+   "role": "admin",
+   "page": "/",
+   "kind": "explain",
+   "message": "can you learn from my feedback and get better?",
+   "expect": {
+    "answer": "Yes, admin feedback is used: weekly the learning agent turns it into proposed changes (help page fix, better instruction); each waits for the product owner's approval (bigger ones also a second admin); nothing changes by itself.",
+    "cite": [
+     "assistant.md"
+    ]
+   }
+  },
+  {
+   "id": "pending-self-01",
+   "role": "pending",
+   "page": "/account",
+   "kind": "explain",
+   "message": "what does the voice agent do?",
+   "expect": {
+    "answer": "It answers CSPs' calls for the RM, finds the use case, gives the answer or raises a ticket, and escalates to the RM when needed.",
+    "cite": [
+     "agents.md"
+    ]
+   }
+  },
+  {
+   "id": "ops-self-02",
+   "role": "ops",
+   "page": "/",
+   "kind": "explain",
+   "message": "kitne agents hain is app mein?",
+   "expect": {
+    "answer": "Answer in Hindi/Hinglish: 10 agents; voice agent, recording analyst, assistant live; others going live, built/in test or planned.",
+    "cite": [
+     "agents.md"
+    ]
+   }
   }
  ]
 }
