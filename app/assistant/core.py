@@ -24,7 +24,8 @@ from . import actions as A
 from . import helpdocs
 from . import tools as T
 
-MAX_STEPS = 4
+MAX_STEPS = 5
+HISTORY = 8               # earlier messages of this conversation the model sees
 GROQ_DEFAULT = "qwen/qwen3.8-27b"
 CHAIN_DEFAULT = f"groq:{GROQ_DEFAULT},groq:openai/gpt-oss-20b,gemini:gemini-3.5-flash,gemini:gemini-3.5-flash-lite,ollama:gpt-oss:20b"
 OLLAMA_PORT = 11435          # the host's forwarder on this container network's gateway (never 0.0.0.0)
@@ -102,7 +103,8 @@ The person: {name}, role {role}. They are on page {page}{item}.
 
 Rules:
 1. Explain how the app works only from the help passages given to you (HELP) or found with search_help. Cite every
-   such fact with the passage's cite in square brackets, e.g. [docs/help/recordings.md#sections]. If the passages do
+   such fact with the passage's cite in square brackets, e.g. [docs/help/recordings.md#sections], once per paragraph
+   or list (not on every line). If the passages do
    not answer it, call search_help again with English keywords (the docs are in English: "forgot password", "escalate
    reasons") before you say "I don't know; the help docs don't cover that" and suggest who could know (an admin or the
    team). Never guess. Facts about one call, recording, ticket or the numbers come only from your read tools' results
@@ -152,6 +154,18 @@ def _read(tool: str, args: dict, user: dict, token: str) -> dict | list | str:
         except Exception:  # noqa: BLE001
             pass
         return out
+    if tool == "get_assistant_status":
+        st = status()
+        st.pop("ollama", None)
+        st["memory"] = (f"I see the last {HISTORY} messages of this conversation. 'New chat' (or closing the browser "
+                        "tab) starts a fresh one. Every message is also kept in the assistant log for quality review "
+                        "by admins; it is not used for learning unless an admin gives feedback on it.")
+        return st
+    if tool == "list_agents":
+        import pathlib
+        reg = json.loads((pathlib.Path(__file__).resolve().parents[2] / "harness" / "agents.json").read_text())
+        return [{"agent": k, "goal": v.get("goal"), "status": v.get("status"), "runs": v.get("trigger"),
+                 "may": v.get("permissions"), "needs_approval": v.get("gated")} for k, v in reg["agents"].items()]
     if tool == "get_test_results":
         return _test_results(args.get("agent"))
     if tool == "give_feedback":
@@ -215,7 +229,30 @@ def _client(prov: str):
     return None
 
 
-def _openai_step(prov: str, model: str, messages: list, role: str) -> dict:
+GEMINI_SKIP_SIG = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+_WARMED = {"t": 0.0}
+
+
+def _warm_ollama():
+    """Load the server's backup model ahead of need (a cold load takes minutes), at most every 30 min."""
+    if time.time() - _WARMED["t"] < 1800 or "ollama:" not in ",".join(chain()):
+        return
+    _WARMED["t"] = time.time()
+    import threading
+    import urllib.request
+    model = next(b.split(":", 1)[1] for b in chain() if b.startswith("ollama:"))
+
+    def go():
+        try:
+            urllib.request.urlopen(urllib.request.Request(
+                ollama_url() + "/api/generate", json.dumps({"model": model, "keep_alive": "2h"}).encode(),
+                {"Content-Type": "application/json"}), timeout=900).read()
+        except Exception:  # noqa: BLE001 - warming is best effort
+            pass
+    threading.Thread(target=go, daemon=True, name="ollama-warm").start()
+
+
+def _openai_step(prov: str, model: str, messages: list, role: str, no_tools: bool = False) -> dict:
     from openai import APIConnectionError, APIStatusError, APITimeoutError, RateLimitError
     client = _client(prov)
     if client is None:
@@ -225,11 +262,16 @@ def _openai_step(prov: str, model: str, messages: list, role: str) -> dict:
         messages = [{k: v for k, v in m.items() if k != "tool_calls"} | (
             {"tool_calls": [{k: v for k, v in c.items() if k != "extra_content"} for c in m["tool_calls"]]}
             if m.get("tool_calls") else {}) for m in messages]
+    else:                  # a tool call another model made has no signature: Gemini 3 refuses it without the skip one
+        messages = [{k: v for k, v in m.items() if k != "tool_calls"} | (
+            {"tool_calls": [c if c.get("extra_content") else {**c, "extra_content": GEMINI_SKIP_SIG}
+                            for c in m["tool_calls"]]} if m.get("tool_calls") else {}) for m in messages]
     max_wait = float(os.environ.get("ASSISTANT_RATE_WAIT", "15"))   # a short per-minute wait beats a weaker model
     for attempt in range(3):
         try:
-            r = client.chat.completions.create(model=model, messages=messages, tools=T.openai_tools(role),
-                                               tool_choice="auto", temperature=0.2, max_tokens=800, **extra)
+            kw = {} if no_tools else {"tools": T.openai_tools(role), "tool_choice": "auto"}
+            r = client.chat.completions.create(model=model, messages=messages, temperature=0.2, max_tokens=800,
+                                               **kw, **extra)
             break
         except RateLimitError as e:
             wait = float((e.response.headers.get("retry-after") if e.response is not None else None) or 60)
@@ -255,7 +297,8 @@ def _openai_step(prov: str, model: str, messages: list, role: str) -> dict:
     return {"say": m.content or "", "calls": calls}
 
 
-def _chain_step(brains: list[str], at: int, messages: list, role: str, on_slow=None) -> tuple[dict, int]:
+def _chain_step(brains: list[str], at: int, messages: list, role: str, on_slow=None,
+                no_tools: bool = False) -> tuple[dict, int]:
     """One model step from brains[at:], skipping brains marked down; returns (out, index that answered)."""
     last = None
     for i in range(at, len(brains)):
@@ -266,11 +309,13 @@ def _chain_step(brains: list[str], at: int, messages: list, role: str, on_slow=N
         if prov == "ollama" and on_slow:
             on_slow()
         try:
-            return _openai_step(prov, model, messages, role), i
+            return _openai_step(prov, model, messages, role, no_tools), i
         except Busy as e:
             last = e
             if e.mins:
                 _DOWN[b] = time.time() + e.mins * 60
+            if prov != "ollama" and e.mins >= 60:
+                _warm_ollama()
     raise last or Busy("no brain is configured", 5)
 
 
@@ -307,7 +352,7 @@ def ask(user: dict, token: str, message: str, page: str = "/", item: dict | None
     db.x("INSERT INTO assistant_messages(ts,conversation,user_id,role,page,who,text,version) VALUES(?,?,?,?,?,?,?,?)",
          (time.time(), conversation, user.get("id"), role, page, "user", message[:4000], ver))
     history = db.q("SELECT who, text FROM assistant_messages WHERE conversation=? AND user_id=? ORDER BY id DESC "
-                   "LIMIT 9", (conversation, user.get("id")))[::-1][:-1]
+                   "LIMIT ?", (conversation, user.get("id"), HISTORY + 1))[::-1][:-1]
     passages = helpdocs.search(message, page_path=page, k=4, budget=5000)
     item_s = f" with {item.get('type')} {item.get('id')} open" if item and item.get("id") else ""
     system = SYSTEM.format(name=user.get("name") or "someone", role=role, page=page, item=item_s, refuse=T.REFUSE.replace("{role}", role),
@@ -329,6 +374,9 @@ def ask(user: dict, token: str, message: str, page: str = "/", item: dict | None
             if api:
                 out, at = _chain_step(brains, at, msgs, role, on_slow)
                 b = result["brain"] = brains[at]
+                result.setdefault("brains_used", [])
+                if b not in result["brains_used"]:
+                    result["brains_used"].append(b)
             else:
                 out = _cli_step(model or "haiku", sys_cli, convo)
             if not out["calls"]:
@@ -355,6 +403,12 @@ def ask(user: dict, token: str, message: str, page: str = "/", item: dict | None
             if out["say"]:
                 result["reply"] = out["say"].strip()
         else:
+            if api and not result["reply"]:   # out of steps: answer from what the tools found, no more tool calls
+                msgs.append({"role": "user", "content": "Answer the question now from what you found above, "
+                             "without more tools. If it is not enough, say what you found and what you could not."})
+                out, at = _chain_step(brains, at, msgs, role, on_slow, no_tools=True)
+                b = result["brain"] = brains[at]
+                result["reply"] = (out["say"] or "").strip()
             result["reply"] = result["reply"] or "Sorry, I couldn't finish that. Try asking in a simpler way."
     except Busy as e:
         result.update(reply=BUSY.format(why=e.why, mins=e.mins), busy=True)
