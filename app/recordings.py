@@ -1217,6 +1217,7 @@ def process_pending(limit: int | None = None, sleep=time.sleep, now: float | Non
                 except RateLimited as e:
                     if e.quota:                       # every free LLM is out for the day: pause until the reset
                         pause_until(time.time() + e.wait, str(e))
+                        _tell_guardian(e, r["id"])
                         stopped = str(e)
                         break
                     if attempt < RATE_LIMIT_RETRIES:
@@ -1241,6 +1242,8 @@ def process_pending(limit: int | None = None, sleep=time.sleep, now: float | Non
                               status="failed" if gave_up else "new",
                               next_try_at=None if gave_up else (now or time.time()) + RETRY_AFTER_S * attempts)
                     failed += gave_up
+                    if _tell_guardian(e, r["id"]):    # a refused key: the guardian paused the backlog
+                        stopped = "paused by the pipeline guardian: " + str(e)[:200]
                 break
             if stopped:
                 break
@@ -1316,6 +1319,7 @@ def backfill_batch(limit: int | None = None, sleep=time.sleep) -> dict:
                 break
             except Exception as e:
                 if getattr(e, "status_code", None) in SARVAM_ACCOUNT_ERRORS:   # out of credits or a bad key
+                    _tell_guardian(e, r["id"])
                     stopped = str(e)[:300]
                     break
                 log.exception("Sarvam redo failed for recording %d", r["id"])
@@ -1377,9 +1381,28 @@ def _window_left(spec: str, now: datetime) -> float:
     return (end - now).total_seconds() if start <= now < end else 0.0
 
 
+def _tell_guardian(e: Exception, rec_id: int | None = None) -> bool:
+    """Hand a provider error to the pipeline guardian (app/guardian.py; off unless GUARDIAN_ENABLED=1).
+    True when the guardian paused the review backlog (a refused key)."""
+    try:
+        from . import guardian
+        return guardian.on_provider_error(e, rec_id)
+    except Exception:  # noqa: BLE001 - the guardian never breaks processing
+        return False
+
+
+def _guardian_pause() -> float:
+    """The guardian's runtime pause of the review backlog (a setting in the database), seconds left."""
+    try:
+        from . import guardian
+        return guardian.pause_left()
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
 def paused() -> float:
-    """Seconds left in a quota pause or a test-window pause (0 = not paused)."""
-    left = max(0.0, _paused["until"] - time.time())
+    """Seconds left in a quota pause, a test-window pause or the pipeline guardian's pause (0 = not paused)."""
+    left = max(0.0, _paused["until"] - time.time(), _guardian_pause())
     if PAUSE in ("1", "on", "true"):
         return max(left, 3600.0)
     if PAUSE:
