@@ -24,6 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
+from . import approvals_step  # noqa: E402
 from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, data_report, db, google_auth, guardian, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, voiceprint  # noqa: E402
 from .logging_config import setup_logging  # noqa: E402
 from .seed import seed_if_demo  # noqa: E402
@@ -95,6 +96,8 @@ async def lifespan(_app):
     threading.Thread(target=recordings.prachi_loop, args=(stop,), daemon=True, name="prachi-handoff").start()
     # Pipeline guardian (docs/PIPELINE_GUARDIAN.md): checks every 15 min; the thread returns at once unless GUARDIAN_ENABLED=1
     threading.Thread(target=guardian.loop, args=(stop,), daemon=True, name="pipeline-guardian").start()
+    # Approvals inbox (docs/APPROVAL_STEP.md): expires old requests, brings in the assistant's sensitive actions
+    threading.Thread(target=approvals_step.loop, args=(stop,), daemon=True, name="approvals").start()
     # Read-only inventory of the live data (docs/DATA_LOCATIONS.md), once a minute after start-up
     report_timer = threading.Timer(60, data_report.run_safely)
     report_timer.daemon = True
@@ -2873,6 +2876,64 @@ def assistant_deny(action_id: int, request: Request, actor=Depends(allow("admin"
 def assistant_approvals():
     from .assistant import actions
     return actions.pending_approvals()
+
+
+# ------------------------------------------------------------------ approvals inbox (Phase 2, docs/APPROVAL_STEP.md)
+
+class InboxDecision(BaseModel):
+    note: str = ""
+
+
+def _people_only(request: Request):
+    u = request.state.user
+    if u.get("api_key_id") or u.get("read_only") or u.get("service"):
+        raise HTTPException(403, "The approvals inbox is for signed-in people, not API keys")
+    return u
+
+
+def _decision_via(request: Request, u: dict) -> str:
+    """page, or assistant-confirmed: the person clicked Confirm on that exact assistant action (the assistant never
+    approves on its own)."""
+    aid = request.headers.get("x-assistant-action")
+    if not aid:
+        return "page"
+    row = db.q("SELECT user_id, confirmed_at, status FROM assistant_actions WHERE id=?",
+               (int(aid) if aid.isdigit() else -1,), one=True)
+    if not row or row["user_id"] != u.get("id") or not row["confirmed_at"] or row["status"] != "proposed":
+        raise HTTPException(403, "The assistant can't approve on its own: the person must confirm it in the chat")
+    return f"assistant-confirmed (action #{aid})"
+
+
+@app.get("/api/approvals-inbox", dependencies=[Depends(allow(*STAFF))])
+def approvals_inbox(request: Request, status: str = "waiting", limit: int = 200):
+    """Every agent's gated actions: waiting | approved | executed | approved_manual | denied | expired | all."""
+    u = _people_only(request)
+    approvals_step.sweep()
+    return {"requests": approvals_step.listing(status, min(max(limit, 1), 500)),
+            "you": {"can_approve": approvals_step.is_person_admin(u), "product_owner": approvals_step.is_owner(u)},
+            "product_owner_set": bool(approvals_step.owner_emails())}
+
+
+@app.post("/api/approvals-inbox/{rid}/approve", dependencies=[Depends(allow("admin"))])
+def approvals_inbox_approve(rid: int, request: Request, body: InboxDecision | None = None):
+    u = _people_only(request)
+    via = _decision_via(request, u)
+    try:
+        r = approvals_step.approve(rid, u, via, (body.note if body else "")[:500], request.cookies.get(auth.COOKIE) or "")
+    except approvals_step.ApprovalError as e:
+        raise HTTPException(e.status, str(e))
+    return {**r, "events": approvals_step.events(rid)}
+
+
+@app.post("/api/approvals-inbox/{rid}/deny", dependencies=[Depends(allow("admin"))])
+def approvals_inbox_deny(rid: int, request: Request, body: InboxDecision | None = None):
+    u = _people_only(request)
+    via = _decision_via(request, u)
+    try:
+        r = approvals_step.deny(rid, u, (body.note if body else "")[:500], via)
+    except approvals_step.ApprovalError as e:
+        raise HTTPException(e.status, str(e))
+    return {**r, "events": approvals_step.events(rid)}
 
 
 @app.get("/api/assistant/log", dependencies=[Depends(allow(*STAFF))])
