@@ -243,7 +243,7 @@ async def require_login(request: Request, call_next):
         nxt = path.lstrip("/") if path in PAGE_ROLES and path != "/" else "./"
         return RedirectResponse(f"login?next={nxt}", status_code=303)
     role = user.get("role") or "pending"
-    if role == "pending" and path not in PENDING_OK:
+    if role == "pending" and path not in PENDING_OK and not path.startswith("/api/assistant/pending/"):
         if path.startswith("/api/"):
             return JSONResponse({"detail": "Your account has no access. Ask an admin."}, status_code=403)
         return RedirectResponse("pending", status_code=303)
@@ -2807,14 +2807,61 @@ def _no_assistant_loop(request: Request):
         raise HTTPException(403, "The assistant cannot call itself")
 
 
+_ASSIST_JOBS: dict = {}   # id -> {"user", "done": Event, "slow": bool, "result", "t"} (one worker process)
+SLOW_NOTE = "This may take a minute: the backup brain on our own server is answering."
+
+
 @app.post("/api/assistant/ask", dependencies=[Depends(_no_assistant_loop)])
 def assistant_ask(body: AssistantAsk, request: Request):
+    """Answers within ~20 s when it can. A slower answer (the Ollama backup brain on CPU) comes back as
+    {"pending": id} and the panel polls /api/assistant/pending/{id}, so no proxy timeout cuts it."""
+    import threading
+    import uuid as _uuid
     from .assistant import core
     u = request.state.user
     if u.get("api_key_id"):
         raise HTTPException(403, "The assistant is for signed-in people, not API keys")
-    return core.ask(u, request.cookies.get(auth.COOKIE) or "", body.message[:2000], body.page[:60], body.item,
-                    body.conversation)
+    now = time.time()
+    for k in [k for k, j in _ASSIST_JOBS.items() if now - j["t"] > 1800]:
+        _ASSIST_JOBS.pop(k, None)
+    conv = body.conversation or _uuid.uuid4().hex[:12]
+    jid = _uuid.uuid4().hex[:16]
+    job = _ASSIST_JOBS[jid] = {"user": u.get("id"), "done": threading.Event(), "slow": False, "result": None,
+                               "t": now}
+    token = request.cookies.get(auth.COOKIE) or ""
+
+    def run():
+        try:
+            job["result"] = core.ask(u, token, body.message[:2000], body.page[:60], body.item, conv,
+                                     on_slow=lambda: job.update(slow=True))
+        except Exception as e:  # noqa: BLE001 - the panel always gets an answer
+            job["result"] = {"conversation": conv, "reply": f"Sorry, something went wrong ({type(e).__name__}).",
+                             "error": str(e)[:200]}
+        job["done"].set()
+    threading.Thread(target=run, daemon=True, name=f"assistant-{jid}").start()
+    for _ in range(100):                       # up to 20 s, less once the slow brain has started
+        if job["done"].wait(0.2):
+            return _ASSIST_JOBS.pop(jid)["result"]
+        if job["slow"]:
+            break
+    return {"pending": jid, "conversation": conv, "reply": SLOW_NOTE, "slow": job["slow"]}
+
+
+@app.get("/api/assistant/pending/{jid}")
+def assistant_pending(jid: str, request: Request):
+    job = _ASSIST_JOBS.get(jid)
+    if not job or job["user"] != request.state.user.get("id"):
+        raise HTTPException(404, "no such answer")
+    if job["done"].is_set():
+        return _ASSIST_JOBS.pop(jid)["result"]
+    return {"pending": jid, "reply": SLOW_NOTE, "slow": job["slow"]}
+
+
+@app.get("/api/assistant/brain", dependencies=[Depends(allow(*STAFF))])
+def assistant_brain():
+    """Which free models the assistant uses, which are skipped for now, and what answered today."""
+    from .assistant import core
+    return core.status()
 
 
 @app.post("/api/assistant/actions/{action_id}/confirm", dependencies=[Depends(_no_assistant_loop)])
