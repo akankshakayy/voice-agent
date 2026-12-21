@@ -46,3 +46,6 @@ recordings only), **pending** (no access yet: only the account page).
 
 - [Sahayak assistant, feedback buttons and Review](assistant.md)
 - [Issue types](issue-types.md)
+
+Not a page: [agents.md](agents.md) lists the app's AI agents, what each does and its status; the assistant's own
+models, memory and feedback rules are in [assistant.md](assistant.md#about-the-assistant-itself).

@@ -26,6 +26,7 @@
     display:flex;flex-direction:column;background:var(--panel,#fff);color:var(--text,#12172b);border:1px solid var(--border,#e3e6f0);
     border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.22);font:14px/1.45 system-ui,sans-serif}
   #sh-panel[hidden]{display:none}
+  .sh-meta{color:var(--muted,#5b6480);font-size:11px;margin-top:4px}
   #sh-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border,#e3e6f0);font-weight:600}
   #sh-head button{border:0;background:none;color:var(--muted,#5b6480);cursor:pointer;font-size:13px}
   #sh-log{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
@@ -131,6 +132,11 @@
       if (r.pending) throw new Error("no answer after 12 minutes; try again later");
       wait.innerHTML = textHtml(r.reply || (r.navigate ? "Opening it." : ""));
       (r.actions || []).forEach(a => actionCard(wait, a));
+      if (r.brain) {   // which free model answered and how long it took (docs/help/assistant.md)
+        const m = document.createElement("div"); m.className = "sh-meta";
+        m.textContent = `answered by ${String(r.brain).split(":").slice(1).join(":")}` + (r.ms ? ` · ${Math.round(r.ms / 1000)} s` : "");
+        wait.appendChild(m);
+      }
       if (r.message_id && !r.busy) feedbackBar(wait, r.message_id);
       if (r.navigate) { sessionStorage.setItem("sahayak-open", "1"); setTimeout(() => { location.href = r.navigate; }, 600); }
     } catch (err) { wait.textContent = "The assistant couldn't answer: " + err.message; }
