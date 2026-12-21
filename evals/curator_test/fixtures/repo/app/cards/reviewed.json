@@ -1,0 +1,11 @@
+{
+ "_doc": "synthetic",
+ "withdrawal": {
+  "title": "Withdrawal",
+  "nodes": [
+   "wallet_withdrawal"
+  ],
+  "details": [],
+  "end_step": "create_ticket"
+ }
+}
