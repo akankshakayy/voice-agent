@@ -281,6 +281,11 @@ def ticket_updated(ticket_id: int, changes: list[str], actor: str):
 
 @_safe
 def call_ended(call_id: int):
+    try:
+        from . import followup
+        followup.note_call_ended(call_id)     # the follow-up agent checks again about a minute later (if enabled)
+    except Exception:  # noqa: BLE001 - never in the way of a call
+        pass
     if not _simulated(call_id):
         emit("call.ended", call_data(call_id))
 

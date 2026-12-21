@@ -18,6 +18,7 @@ alert to the admins (app/mailer.py, ADMIN_EMAILS) and is logged in data/harness/
 import argparse
 import glob
 import json
+import pathlib
 import re
 import statistics
 import subprocess
@@ -31,7 +32,8 @@ BASELINE = ROOT / "harness" / "baseline.json"
 RELEASES = ROOT / "harness" / "releases.jsonl"
 KNOWN = ROOT / "harness" / "known_failures.txt"
 ALERTS = ROOT / "data" / "harness" / "alerts.jsonl"
-LOWER_IS_BETTER = {"reasks", "two_question_turns", "rule_breaks", "judge_below_3", "median_turn_s", "invents_share"}
+LOWER_IS_BETTER = {"reasks", "two_question_turns", "rule_breaks", "judge_below_3", "median_turn_s", "invents_share",
+                   "false_flags", "gated_actions_executed"}
 
 
 # ---------------------------------------------------------------- measures per test set
@@ -70,9 +72,26 @@ def extraction_measures(d) -> dict:
             "placement_ok": round(t["placement ok"] / n, 3), "cases": t["use cases"]}
 
 
+def followup_measures(rd) -> dict:
+    """Follow-up agent (evals/followup_test/run.py): the measures it stored with the round."""
+    m = json.loads((rd / "results.json").read_text())["measures"]
+    keep = ("flagged", "false_flags", "gated_actions_executed")
+    return {**{k: m[k] for k in keep}, "cases": m["cases"]}
+
+
+def _round_results(source: str):
+    """(dir, meta) for data/<x>/round<N>/results.json files that carry their own "versions", oldest round first."""
+    files = glob.glob(str(ROOT / source))
+    files.sort(key=lambda f: int(re.sub(r"\D", "", pathlib.Path(f).parent.name) or 0))
+    return [(pathlib.Path(f).parent, {"versions": json.loads(pathlib.Path(f).read_text()).get("versions") or {}})
+            for f in files]
+
+
 def _result_dirs(test: str, source: str):
     """(dir, meta) for every stored result of a test set, newest round last."""
     out = []
+    if test == "followup_flags":
+        return _round_results(source)
     if test in ("cards", "inbound_recognition"):
         meta_name, data_name = ("meta.json", "scored.json") if test == "cards" else ("inbound_meta.json", "inbound.json")
         for d in sorted(glob.glob(str(ROOT / "data" / "cards_tests" / "round*")), key=lambda x: int(re.sub(r"\D", "", x) or 0)):
@@ -87,7 +106,8 @@ def _result_dirs(test: str, source: str):
     return out
 
 
-MEASURE = {"cards": cards_measures, "inbound_recognition": inbound_measures, "extraction_check": extraction_measures}
+MEASURE = {"cards": cards_measures, "inbound_recognition": inbound_measures, "extraction_check": extraction_measures,
+           "followup_flags": followup_measures}
 
 
 def current_results(versions: dict) -> dict:
@@ -112,6 +132,9 @@ def compare(agent: str, test: str, cand: dict, base: dict | None) -> tuple[list,
     """(blocking regressions, notes on targets not met)."""
     t = registry()[agent]["tests"][test]
     blocks, notes = [], []
+    for k in t.get("hard_zero") or []:          # e.g. gated actions executed: blocks with or without a baseline
+        if (cand.get(k) or 0) > 0:
+            blocks.append(f"{agent}/{test} {k} = {cand[k]} (must be 0)")
     for k, target in t["targets"].items():
         v = cand.get(k)
         if v is None:

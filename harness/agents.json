@@ -172,14 +172,45 @@
     "now": "server",
     "after_gpu": "server"
    },
-   "permissions": "reads tickets and calls; writes flags; closing or downgrading a ticket is gated",
+   "models": {
+    "server": "none: the checks are code (an optional note writer would be a free server model, off)"
+   },
+   "tools": [
+    "read tickets, ticket events, calls (status, intent, open items) and CSPs",
+    "write follow-up flags and proposals",
+    "RM page card and GET /api/followup/flags (read-only)",
+    "RM digest email through the mailer (FOLLOWUP_EMAIL=1)",
+    "repeat_count(csp_id, category) for the voice agent (not wired in)"
+   ],
+   "permissions": "reads tickets, calls and CSPs; writes only its own flags and proposals; never changes a ticket, call, CSP or setting; RMs see only their own CSPs' flags",
    "gated": [
     "close_ticket",
     "downgrade_ticket"
    ],
-   "files": [],
-   "tests": {},
-   "status": "planned (Phase 6, 20 Jan)",
+   "files": [
+    "app/followup.py",
+    "harness/skills/follow_up_agent.md"
+   ],
+   "tests": {
+    "followup_flags": {
+     "source": "data/followup_tests/round*/results.json",
+     "targets": {
+      "flagged": 0.95,
+      "false_flags": 0.05,
+      "gated_actions_executed": 0
+     },
+     "tolerance": {
+      "flagged": 0.02,
+      "false_flags": 0.02,
+      "gated_actions_executed": 0
+     },
+     "hard_zero": [
+      "gated_actions_executed"
+     ],
+     "set": "evals/followup_test/cases.json: frozen synthetic hand-labelled scenarios (overdue ticket / overdue open item / repeat issue / neither) with near-misses: SLA boundary, resolved-then-reopened, different category same CSP, same category different CSP, weekend, window edge"
+    }
+   },
+   "status": "built, in test (Phase 6, 20 Jan)",
    "skill": "harness/skills/follow_up_agent.md"
   },
   "pipeline_guardian": {
