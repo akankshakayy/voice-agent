@@ -143,6 +143,29 @@ CREATE TABLE IF NOT EXISTS feedback (          -- thumbs up/down + what was wron
     proposal_id INTEGER, updated_at REAL,
     UNIQUE(user_id, item_ref)
 );
+CREATE TABLE IF NOT EXISTS proposals (         -- learning agent's proposed changes (app/learning, docs/LEARNING_AGENT.md)
+    id INTEGER PRIMARY KEY, uid TEXT UNIQUE,      -- uid: the same proposal on the laptop and the server
+    ts REAL NOT NULL, cycle TEXT,                 -- cycle: the weekly cycle that made it (2027-W02)
+    kind TEXT NOT NULL,           -- misheard_hint | recognition_phrasing | card_wording | new_card | skill_edit
+    tier TEXT NOT NULL,           -- low | medium | high | refused: decided in code from the files/fields touched
+    tier_reasons TEXT,            -- JSON list: why that tier
+    title TEXT, rationale TEXT,
+    target_files TEXT,            -- JSON list of repo paths
+    diff TEXT,                    -- unified diff
+    changes_json TEXT,            -- JSON [{path, before_sha, after}]: what is applied after approval
+    evidence TEXT,                -- JSON: feedback ids, call/instance ids, test-failure refs (no call text)
+    feedback_ids TEXT,
+    test_before TEXT, test_after TEXT, test_verdict TEXT,   -- JSON measures; verdict not_worse | worse | untested
+    base_tier TEXT,               -- the tier before tests (a low change that made tests worse waits as medium)
+    status TEXT NOT NULL,         -- proposed | auto_applied | approved | committed | denied | rollback_requested | rolled_back | refused | stale
+    approvals TEXT DEFAULT '[]',  -- JSON [{user_id, name, email, as: owner|admin, at}]
+    needed_approvals INTEGER,     -- 0 low (auto) | 1 medium (owner) | 2 high (owner + another admin)
+    denied_by TEXT, decision_note TEXT, decided_at REAL,
+    applied_at REAL, applied_by TEXT,             -- 'learning_agent (auto, low tier)' or the approvers
+    rollback_ref TEXT,            -- where the previous file version is kept (one-click rollback)
+    branch TEXT, commit_sha TEXT,
+    proposer TEXT, agent_version TEXT, skill_version TEXT, model TEXT, updated_at REAL
+);
 CREATE TABLE IF NOT EXISTS assistant_actions (  -- every step of every Sahayak assistant action (the audit log)
     id INTEGER PRIMARY KEY, ts REAL, user_id INTEGER, user_name TEXT, role TEXT, page TEXT, conversation TEXT,
     tool TEXT, kind TEXT, method TEXT, path TEXT, args_json TEXT, args_hash TEXT, summary TEXT,

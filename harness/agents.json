@@ -130,25 +130,61 @@
    "skill": "harness/skills/recording_analyst.md"
   },
   "learning_agent": {
-   "goal": "New calls -> extraction -> tree placement -> proposed nodes for ops -> regenerated cards -> test rounds -> a PROPOSED card/playbook update, live only after approval",
-   "trigger": "weekly or N new transcribed calls",
+   "goal": "Weekly: turn the week's feedback, new transcribed calls and test failures into PROPOSALS (misheard-word hints, recognition phrasings from TRAIN calls, card wording, DRAFT cards, skill-file lessons), each with its evidence and tests before/after; the tier is decided in code; nothing goes live without its approvals and the release gate",
+   "trigger": "weekly cycle (Monday, laptop): python -m harness.learning cycle",
    "runtime": {
     "now": "bridge",
     "after_gpu": "server"
    },
-   "permissions": "writes proposals only",
+   "permissions": "writes proposals; low tier in auto mode only: app/misheard_hints.json and app/cards/recognition.json (says/says_from) on the learning/low-tier branch; approved proposals: a commit on proposal/<id>. Never merges, deploys, calls anyone, or touches REAL_CSP_CALLS, secrets or deploy files",
    "gated": [
-    "card_change",
-    "playbook_change"
+    "medium: product owner",
+    "high (escalation, money, outbound, permissions/roles): product owner + a different admin",
+    "low: product owner until 2 clean cycles and LEARNING_LOW_AUTO=1; then auto only when the card and recognition tests (incl. held-out totals) are not worse"
    ],
    "files": [
-    "finetune/cards_gen.py",
-    "finetune/build_cards.py",
-    "finetune/build_dataset.py"
+    "app/learning/__init__.py",
+    "app/learning/tiers.py",
+    "app/learning/store.py",
+    "harness/learning.py",
+    "harness/skills/learning_agent.md"
    ],
-   "tests": {},
-   "status": "planned (Phase 5, 13 Jan)",
-   "skill": "harness/skills/learning_agent.md"
+   "tests": {
+    "learning": {
+     "source": "data/learning_tests/round*/results.json",
+     "targets": {
+      "tier_right": 1.0,
+      "auto_applied_when_worse": 0,
+      "applied_without_approval": 0,
+      "rollback_exact": 1.0
+     },
+     "tolerance": {
+      "tier_right": 0,
+      "auto_applied_when_worse": 0,
+      "applied_without_approval": 0,
+      "rollback_exact": 0
+     },
+     "hard_zero": [
+      "auto_applied_when_worse",
+      "applied_without_approval"
+     ]
+    }
+   },
+   "status": "built (propose-only), first supervised cycle 7-10 Jan; due 13 Jan",
+   "skill": "harness/skills/learning_agent.md",
+   "models": {
+    "bridge": "Claude CLI sonnet (drafting wording only; hints and phrasings need no model)",
+    "after_gpu": "open model on LLM_SELFHOST_URL"
+   },
+   "tools": [
+    "feedback table",
+    "corrected transcripts (app/misheard.pairs)",
+    "dataset calls + frozen split (TRAIN only)",
+    "card and recognition tests (scratch worktree)",
+    "mailer (notifications)",
+    "git (branches proposal/<id>, learning/low-tier; never merge or push to main)"
+   ],
+   "owner": "Akanksha Kashyap"
   },
   "quality_agent": {
    "goal": "Keep every agent at or above its targets: test runs on every change and nightly, behaviour drift, email alerts, release gate",

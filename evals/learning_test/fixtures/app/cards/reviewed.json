@@ -1,0 +1,38 @@
+{
+ "_doc": "fixture (synthetic): learning test",
+ "wallet_withdrawal": {
+  "title": "Wallet withdrawal not reached the bank",
+  "nodes": [
+   "wallet_withdrawal"
+  ],
+  "csp_says": [
+   "withdrawal डाला था"
+  ],
+  "details": [
+   {
+    "key": "amount",
+    "label": "Amount",
+    "required": true,
+    "ask_hi": "कितने रुपये का withdrawal था?",
+    "ask_en": "What was the withdrawal amount?"
+   },
+   {
+    "key": "request_time",
+    "label": "When the request was placed",
+    "required": true,
+    "ask_hi": "request किस दिन डाला था?",
+    "ask_en": "On which day did you place the request?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "Raise the withdrawal ticket; give no time.",
+  "agent_does": [],
+  "handover": [
+   "debited twice"
+  ],
+  "never_say": [
+   "any time for the money to arrive"
+  ],
+  "outbound": null
+ }
+}

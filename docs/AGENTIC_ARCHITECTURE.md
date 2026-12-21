@@ -59,14 +59,20 @@ proposals) and test results; it cannot change live data, tickets, cards or setti
   placement ≥ 95%.
 
 ### 3. Learning agent
-- **Goal:** turn new calls into better cards: new calls → extraction → tree placement → proposed nodes for ops →
-  regenerated cards → test rounds → a PROPOSED card/playbook update.
-- **Trigger:** weekly, or N new transcribed calls.
-- **Tools:** the offline pipeline (`finetune/*`), the card tests.
-- **Permissions:** writes proposals only. **Nothing goes live without your approval**: an approved proposal becomes
-  a commit, which then passes the release gate like any change.
-- **Approval:** every card or playbook change (diff + test results side by side on /harness).
-- **Test set + targets:** a proposal must not lower any card test target or recognition (release gate).
+- **Goal:** turn the week's feedback, new calls and test failures into better behaviour: misheard-word hints,
+  recognition phrasings (TRAIN calls only), card wording, DRAFT cards and skill-file lessons, each a PROPOSAL with its
+  evidence and tests before/after ([LEARNING_AGENT.md](LEARNING_AGENT.md)).
+- **Trigger:** weekly (Monday, laptop): `python -m harness.learning cycle`.
+- **Tools:** feedback, corrected transcripts, the dataset calls with the frozen split, the card and recognition tests
+  on a scratch worktree, the Claude CLI (Sonnet) for drafting, the mailer, git branches `proposal/<id>` and
+  `learning/low-tier`.
+- **Permissions:** writes proposals; the low tier in auto mode writes only `app/misheard_hints.json` and
+  `app/cards/recognition.json` (says/says_from). **Nothing goes live without its approvals and the release gate**:
+  an approved proposal becomes a commit on its own branch; the agent never merges or deploys.
+- **Approval:** by tier (below), on /harness -> Review -> Proposals.
+- **Test set + targets:** `evals/learning_test` (59 frozen cases): right tier 100%, 0 auto-applies when tests got
+  worse, 0 changes applied without their approvals, rollback exact 100%; and a proposal must not lower any card test
+  or recognition measure (release gate).
 
 ### Self-improvement in tiers (approved 20 Dec; built with the learning agent)
 A **weekly learning cycle** (the learning agent, Monday) reads the week's feedback (thumbs and corrections), new
@@ -183,7 +189,7 @@ agent with gated actions.
 | Quality agent | release gate built; nightly + drift planned | laptop | 13 Jan |
 | Sahayak assistant | built, in test | server (own Groq account) | week of 21 Dec |
 | Pipeline guardian | planned | server | 2 Jan |
-| Learning agent | planned | laptop → server | 13 Jan |
+| Learning agent | built (propose-only), first supervised cycle 7–10 Jan | laptop → server | 13 Jan |
 | Taxonomy curator | planned | laptop → server | 13 Jan |
 | Follow-up agent | planned | server | 20 Jan |
 | Insights agent | planned | server | 27 Jan |
@@ -248,3 +254,20 @@ agent with gated actions.
 re-asked details 0 -> 3, two-question turns 1 -> 5, rule breaks 0 -> 2, median turn 2.1 -> 3.3 s. Round 3 against
 itself passes. On the working tree today the gate blocks, correctly: the voice agent's code changed since the last
 measured round.
+
+### Learning agent + tiered self-improvement (20 Dec, built; branch agent/learning)
+
+- **Tier in code** (`app/learning/tiers.py`) from the real before/after of every file a proposal touches; several
+  tiers -> the highest; secrets, REAL_CSP_CALLS, deploy files and frozen test cases are refused outright.
+- **Proposals** table (`app/db.py`), approvals in `app/learning/store.py`: medium -> product owner; high -> owner +
+  a different admin; ops, API keys, the assistant and the bridge key can never approve.
+- **Weekly cycle** (`harness/learning.py`, laptop): sources -> candidates -> tier -> low-tier batch tested on a
+  scratch worktree against the accepted baseline (strict; held-out totals only) -> auto-apply only in auto mode
+  (`LEARNING_LOW_AUTO=1` and 2 clean cycles), else waiting for the owner; worse or untested -> medium. Approved ->
+  `proposal/<id>` branch. Rollback restores the exact previous bytes. Notifications by email to the admins.
+- **/harness -> Review -> Proposals** tab; `/api/proposals*` routes; the bridge submits with `HARNESS_SUBMIT_KEY`.
+- **Measure:** learning test round 2: right tier 100% (59 cases), 0 auto-applies when worse, 0 applied without
+  approvals, rollback exact 100%; 24 unit tests pass. Real-data dry run: 17 TRAIN phrasings for 10 cards proposed
+  (untested -> medium); one Sonnet picker call chose verbatim parts in 22 s.
+- **Waiting for:** PRODUCT_OWNER_EMAILS and HARNESS_SUBMIT_KEY on the server; recognition.json lands with the
+  card-driven voice agent (wip-round5); then the first supervised cycle (7–10 Jan).

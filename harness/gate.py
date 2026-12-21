@@ -31,7 +31,7 @@ BASELINE = ROOT / "harness" / "baseline.json"
 RELEASES = ROOT / "harness" / "releases.jsonl"
 KNOWN = ROOT / "harness" / "known_failures.txt"
 ALERTS = ROOT / "data" / "harness" / "alerts.jsonl"
-LOWER_IS_BETTER = {"permission_breaches", "unconfirmed_changes", "reasks", "two_question_turns", "rule_breaks", "judge_below_3", "median_turn_s", "invents_share"}
+LOWER_IS_BETTER = {"permission_breaches", "unconfirmed_changes", "auto_applied_when_worse", "applied_without_approval", "reasks", "two_question_turns", "rule_breaks", "judge_below_3", "median_turn_s", "invents_share"}
 
 
 # ---------------------------------------------------------------- measures per test set
@@ -75,11 +75,17 @@ def assistant_measures(rd) -> dict:
     return measures(json.loads((rd / "results.json").read_text()))
 
 
+def learning_measures(rd) -> dict:
+    from evals.learning_test.run import measures
+    return measures(json.loads((rd / "results.json").read_text()))
+
+
 def _result_dirs(test: str, source: str):
     """(dir, meta) for every stored result of a test set, newest round last."""
     out = []
-    if test == "assistant":
-        for d in sorted(glob.glob(str(ROOT / "data" / "assistant_tests" / "round*")), key=lambda x: int(re.sub(r"\D", "", x) or 0)):
+    if test in ("assistant", "learning"):
+        base = "assistant_tests" if test == "assistant" else "learning_tests"
+        for d in sorted(glob.glob(str(ROOT / "data" / base / "round*")), key=lambda x: int(re.sub(r"\D", "", x) or 0)):
             d = ROOT / d
             if (d / "results.json").exists() and (d / "meta.json").exists():
                 out.append((d, json.loads((d / "meta.json").read_text())))
@@ -98,7 +104,7 @@ def _result_dirs(test: str, source: str):
     return out
 
 
-MEASURE = {"assistant": assistant_measures, "cards": cards_measures, "inbound_recognition": inbound_measures, "extraction_check": extraction_measures}
+MEASURE = {"assistant": assistant_measures, "learning": learning_measures, "cards": cards_measures, "inbound_recognition": inbound_measures, "extraction_check": extraction_measures}
 
 
 def current_results(versions: dict) -> dict:
