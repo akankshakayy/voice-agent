@@ -90,6 +90,9 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {
   ["fStatus", "fCat"].forEach(id => $(id).onchange = renderTickets);
   $("fSearch").oninput = renderTickets;
   $("drawerBg").onclick = closeDrawer;
+  { const q = new URLSearchParams(location.search);   // links from the Sahayak assistant: ?status=open&ticket=42
+    if (q.get("status") && [...$("fStatus").options].some(o => o.value === q.get("status"))) $("fStatus").value = q.get("status");
+    if (+q.get("ticket")) setTimeout(() => openTicket(+q.get("ticket")), 300); }
   refresh(); setInterval(refresh, 5000);
 })();
 
@@ -158,9 +161,10 @@ function renderTickets(e) {
 }
 
 async function openTicket(id) {
+  window.SAHAYAK_ITEM = { type: "ticket", id };
   const t = await api(`api/tickets/${id}`);
   const catOpts = Object.entries(CONFIG.categories).map(([k, v]) => `<option value="${k}" ${(t.rm_category || t.category) === k ? "selected" : ""}>${esc(v.label)}</option>`).join("");
-  $("drawer").innerHTML = `<div class="drawer-head"><div><h2 class="mono">${t.ticket_no}</h2><div class="sub">${esc(t.csp_name || "Unknown caller")} · ${esc(catLabel(t.category))}</div></div><button class="secondary" onclick="closeDrawer()">Close</button></div>
+  $("drawer").innerHTML = `<div class="drawer-head"><div><h2 class="mono">${t.ticket_no}</h2><div class="sub">${esc(t.csp_name || "Unknown caller")} · ${esc(catLabel(t.category))} · the agent's ticket ${fbHtml("ticket", t.id)}</div></div><button class="secondary" onclick="closeDrawer()">Close</button></div>
     <div style="margin:8px 0 14px">${prBadge(t.priority)} ${badge(STATUS, t.status)} ${t.escalated ? '<span class="badge b-warn">Escalated</span>' : ""}</div>
     ${t.escalation_reason ? `<p><b>Why escalated:</b> ${esc(t.escalation_reason)}</p>` : ""}
     <dl class="kv">
@@ -215,5 +219,6 @@ async function saveTicket(id) {
   await openTicket(id); refresh();
 }
 </script>
+<script src="static/assistant.js"></script>
 </body>
 </html>

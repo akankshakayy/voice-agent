@@ -1,0 +1,34 @@
+{
+ "_doc": "fixture (synthetic, no real call text): learning test",
+ "cards": {
+  "wallet_withdrawal": {
+   "says": [
+    "withdrawal डाला था, bank में नहीं आया"
+   ],
+   "says_from": [
+    "101.0"
+   ],
+   "not_when": "a customer's money (customer_debit)"
+  },
+  "customer_debit": {
+   "says": [],
+   "not_when": "the CSP's own wallet (wallet_withdrawal)"
+  }
+ },
+ "splits": [
+  {
+   "id": "money_stuck",
+   "when": "money stuck, whose not said",
+   "steps": {
+    "1": {
+     "ask_hi": "आपका पैसा अटका है या customer का?",
+     "options": {
+      "own": {"card": "wallet_withdrawal"},
+      "customer": {"card": "customer_debit"}
+     }
+    }
+   }
+  }
+ ],
+ "open_ticket_first": true
+}

@@ -1,0 +1,11 @@
+{
+ "_doc": "fixture (synthetic): learning test",
+ "pairs": [
+  {
+   "heard": "डीएमटी",
+   "said": "DMT",
+   "calls": 3,
+   "count": 4
+  }
+ ]
+}

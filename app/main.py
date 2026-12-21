@@ -139,14 +139,16 @@ PUBLIC_PATHS = {"/login", "/signup", "/forgot", "/reset", "/verify-email", "/fav
                 "/api/auth/signup", "/api/auth/forgot", "/api/auth/reset", "/api/auth/verify", "/api/auth/options",
                 "/api/auth/verify/send", "/api/auth/google/start", "/api/auth/google/callback", "/healthz"}
 PUBLIC_PREFIXES = ("/static/", "/api/prachi/recordings/")   # Prachi's audio links carry their own signature  # All admin APIs require auth via @allow("admin") decorator
-DEVICE_PATHS = {"/api/uploader/ping", "/api/uploader/recordings", "/api/uploader/consent"}   # the uploader app: upload token, not a login
+DEVICE_PATHS = {"/api/uploader/ping", "/api/uploader/recordings", "/api/uploader/consent",
+                "/api/proposals/submit"}   # the learning agent's bridge: its own narrow key (HARNESS_SUBMIT_KEY)   # the uploader app: upload token, not a login
 STAFF = ("admin", "ops")                       # full access to calls, dashboards and metrics
 PAGE_ROLES = {"/": ("admin", "ops", "rm"), "/call": STAFF, "/ops": STAFF, "/harness": STAFF, "/rm": ("admin", "ops", "rm"),
               "/users": ("admin",), "/recordings": ("admin", "ops", "rm"), "/account": ("admin", "ops", "rm", "pending"),
               "/metrics-trends": STAFF, "/admin": ("admin",), "/monitor": STAFF}  # Admin panel - admin role required
 # All a not-yet-approved account can reach: its own account settings
 PENDING_OK = {"/pending", "/account", "/api/auth/me", "/api/auth/logout", "/api/auth/logout-all", "/api/auth/password",
-              "/api/auth/email", "/api/auth/verify/resend", "/api/auth/activity"}
+              "/api/auth/email", "/api/auth/verify/resend", "/api/auth/activity",
+              "/api/assistant/ask"}   # the assistant: help search and the account page only (tools by role)
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"   # behind nginx: take the client address from X-Forwarded-For
 
 def is_dev_mode() -> bool:
@@ -1031,78 +1033,16 @@ class AnalyzeQuestion(BaseModel):
 
 
 @app.post("/api/calls/{call_id}/analyze", dependencies=[Depends(allow(*STAFF))])
-def analyze_call(call_id: int, body: AnalyzeQuestion):
-    """Ask Claude questions about call performance, transcription, metrics, etc."""
-    import anthropic
-
-    # Fetch traces and metadata
-    traces = telemetry.traces_for_call(call_id)
-    call = db.q("SELECT * FROM calls WHERE id=?", (call_id,), one=True)
-
-    if not call:
+def analyze_call(call_id: int, body: AnalyzeQuestion, request: Request):
+    """'Ask about this call' on the Harness page: answered by the Sahayak assistant (it reads the call and its
+    traces with the person's own permissions). It used to need an ANTHROPIC_API_KEY, which the server does not have."""
+    from .assistant import core
+    if not db.q("SELECT id FROM calls WHERE id=?", (call_id,), one=True):
         raise HTTPException(404, "call not found")
-
-    if not traces:
-        raise HTTPException(400, "no traces for this call")
-
-    # Format traces for Claude
-    trace_summary = []
-    for i, t in enumerate(traces):
-        turn_data = {
-            "turn": i + 1,
-            "heard": (t.get("context") or {}).get("heard", ""),
-            "intent": (t.get("output") or {}).get("intent", "?"),
-            "confidence": (t.get("output") or {}).get("intent_confidence", 0),
-            "understood": (t.get("output") or {}).get("understood", False),
-            "engine": t.get("engine", "?"),
-            "latency_ms": t.get("latency_ms", 0),
-            "error": t.get("error"),
-        }
-        trace_summary.append(turn_data)
-
-    # Create analysis prompt
-    system_prompt = """You are an expert debugging assistant for voice agent systems.
-You analyze call traces and metrics to identify issues with transcription accuracy,
-intent understanding, latency, and behavior patterns.
-
-When analyzing calls:
-1. Look for patterns in misunderstood turns or high latency spikes
-2. Identify specific turns where things went wrong
-3. Suggest root causes (STT issues, prompt clarity, context overflow, etc.)
-4. Recommend concrete fixes
-
-Be specific: reference exact turn numbers and provide actionable insights."""
-
-    user_message = f"""Analyze this voice agent call and answer: {body.question}
-
-Call metadata:
-- Call ID: {call_id}
-- Duration: {call.get('ended_at', 0) - call.get('started_at', 0):.1f}s
-- Total turns: {len(traces)}
-
-Turn-by-turn trace:
-{json.dumps(trace_summary, indent=2)}
-
-Focus on: specific turns, error patterns, and actionable fixes."""
-
-    try:
-        client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
-        response = client.messages.create(
-            model="claude-opus-5-5",
-            max_tokens=1024,
-            system=system_prompt,
-            messages=[{"role": "user", "content": user_message}],
-        )
-
-        analysis = response.content[0].text
-        return {
-            "question": body.question,
-            "analysis": analysis,
-            "traces_analyzed": len(traces),
-        }
-    except Exception as e:
-        log.exception("Analysis failed")
-        raise HTTPException(500, f"Analysis failed: {str(e)}")
+    r = core.ask(request.state.user, request.cookies.get(auth.COOKIE) or "",
+                 f"About call {call_id}: {body.question[:1500]}", "/harness", {"type": "call", "id": call_id})
+    return {"question": body.question, "analysis": r["reply"], "busy": r.get("busy", False),
+            "traces_analyzed": len(telemetry.traces_for_call(call_id))}
 
 
 @app.get("/api/evaluator/models", dependencies=[Depends(allow(*STAFF))])
@@ -1565,8 +1505,16 @@ def create_dc(body: DCBody, actor=Depends(allow("admin"))):
         raise HTTPException(400, f"Phone or email already exists: {e}")
 
 
+class DCPatch(BaseModel):   # partial update: only the fields sent change (DCBody needs a name, and its active=1
+    name: str | None = None   # default re-activated a DC on every edit)
+    phone: str | None = None
+    email: str | None = None
+    region: str | None = None
+    active: int | None = None
+
+
 @app.patch("/api/dcs/{dc_id}", dependencies=[Depends(allow("admin"))])
-def update_dc(dc_id: int, body: DCBody):
+def update_dc(dc_id: int, body: DCPatch):
     """Update a District Coordinator."""
     fields = {k: v for k, v in body.dict().items() if v is not None}
     if not fields:
@@ -1679,8 +1627,15 @@ def create_employee(body: EmployeeBody, actor=Depends(allow("admin"))):
         raise HTTPException(400, f"Phone or email already exists: {e}")
 
 
+class EmployeePatch(BaseModel):   # partial update: only the fields sent change
+    name: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    department: str | None = None
+
+
 @app.patch("/api/employees/{employee_id}", dependencies=[Depends(allow("admin"))])
-def update_employee(employee_id: int, body: EmployeeBody):
+def update_employee(employee_id: int, body: EmployeePatch):
     """Update an Employee."""
     fields = {k: v for k, v in body.dict().items() if v is not None}
     if not fields:
@@ -2800,6 +2755,198 @@ class Simulate(BaseModel):
     calls: int = 10
     live: bool = True        # True: calls play out in real time so they appear as "ongoing"
     engine: str = "rules"    # rules = no LLM calls; auto = use the configured LLM if a key is present
+
+
+# ------------------------------------------------------------------ feedback (one table, any agent's output)
+class FeedbackBody(BaseModel):
+    item_type: str
+    item_id: str
+    rating: int | None = None
+    reasons: list[str] = []
+    comment: str | None = None
+    correct_value: str | None = None
+
+
+@app.post("/api/feedback", dependencies=[Depends(allow("admin", "ops", "rm"))])
+def give_feedback(body: FeedbackBody, request: Request):
+    from . import feedback
+    try:
+        return feedback.give(request.state.user, body.item_type, body.item_id, body.rating, body.reasons,
+                             body.comment, body.correct_value)
+    except feedback.FeedbackError as e:
+        raise HTTPException(e.status, str(e))
+
+
+@app.get("/api/feedback/mine", dependencies=[Depends(allow("admin", "ops", "rm"))])
+def my_feedback(refs: str, request: Request):
+    from . import feedback
+    return feedback.mine(request.state.user, [r for r in refs.split(",") if r][:200])
+
+
+@app.get("/api/feedback/summary", dependencies=[Depends(allow(*STAFF))])
+def feedback_summary(days: float = 30):
+    from . import feedback
+    return feedback.summary(days)
+
+
+@app.get("/api/feedback", dependencies=[Depends(allow(*STAFF))])
+def feedback_list(limit: int = 100, rating: int | None = None, agent: str | None = None, context: int = 0):
+    """context=1: admins' feedback on assistant answers also carries the question, answer and citations (for the
+    learning agent's weekly cycle, docs/LEARNING_AGENT.md)."""
+    from . import feedback
+    return feedback.recent(min(limit, 500), rating, agent, context=bool(context))
+
+
+# ------------------------------------------------------------------ learning agent proposals (docs/LEARNING_AGENT.md)
+class ProposalDecision(BaseModel):
+    note: str = ""
+
+
+def _no_assistant(request: Request):
+    """Proposals are approved by a person on /harness, never through the Sahayak assistant."""
+    if request.headers.get("x-assistant-action"):
+        raise HTTPException(403, "Proposals are approved on /harness, not through the assistant")
+
+
+@app.get("/api/proposals", dependencies=[Depends(allow(*STAFF))])
+def proposals_list(status: str | None = None, limit: int = 200):
+    from .learning import store
+    return store.listing(status, min(limit, 500))
+
+
+@app.get("/api/proposals/status", dependencies=[Depends(allow(*STAFF))])
+def proposals_status(request: Request):
+    from .learning import store
+    return {"clean_cycles": store.clean_cycles(), "owner_set": bool(store.owner_emails()),
+            "you_are_owner": store.is_owner(request.state.user)}
+
+
+@app.get("/api/proposals/{pid}", dependencies=[Depends(allow(*STAFF))])
+def proposal_get(pid: int):
+    from .learning import store
+    p = store.get(pid)
+    if not p:
+        raise HTTPException(404, "proposal not found")
+    p["changes_json"] = [{"path": c["path"], "before_sha": c.get("before_sha")} for c in p["changes_json"] or []]
+    return p
+
+
+def _decide(fn, pid: int, body: ProposalDecision, request: Request):
+    from .learning import store
+    try:
+        return fn(pid, request.state.user, body.note)
+    except store.ProposalError as e:
+        raise HTTPException(e.status, str(e))
+
+
+@app.post("/api/proposals/{pid}/approve", dependencies=[Depends(_no_assistant)])
+def proposal_approve(pid: int, body: ProposalDecision, request: Request, _=Depends(allow("admin"))):
+    from .learning import store
+    return _decide(store.approve, pid, body, request)
+
+
+@app.post("/api/proposals/{pid}/deny", dependencies=[Depends(_no_assistant)])
+def proposal_deny(pid: int, body: ProposalDecision, request: Request, _=Depends(allow("admin"))):
+    from .learning import store
+    return _decide(store.deny, pid, body, request)
+
+
+@app.post("/api/proposals/{pid}/rollback", dependencies=[Depends(_no_assistant)])
+def proposal_rollback(pid: int, body: ProposalDecision, request: Request, _=Depends(allow("admin"))):
+    from .learning import store
+    return _decide(store.request_rollback, pid, body, request)
+
+
+class ProposalSubmit(BaseModel):
+    proposals: list[dict]
+
+
+@app.post("/api/proposals/submit")
+def proposals_submit(body: ProposalSubmit, request: Request):
+    """The laptop bridge's narrow key (HARNESS_SUBMIT_KEY): it can submit proposals and report what it did, nothing
+    else; never approve. Unset key = the route is closed."""
+    import hmac
+    from .learning import store
+    want = os.environ.get("HARNESS_SUBMIT_KEY", "")
+    got = request.headers.get("x-harness-key", "")
+    if not want:
+        raise HTTPException(503, "HARNESS_SUBMIT_KEY is not set on this server")
+    if not hmac.compare_digest(want, got):
+        raise HTTPException(401, "wrong harness key")
+    r = store.submit(body.proposals)
+    log.info("harness submit: %s proposals from the bridge (%s)", len(body.proposals), r)
+    return r
+
+
+# ------------------------------------------------------------------ Sahayak assistant (docs/ASSISTANT_FEEDBACK_LEARNING.md)
+class AssistantAsk(BaseModel):
+    message: str
+    page: str = "/"
+    item: dict | None = None
+    conversation: str | None = None
+
+
+def _no_assistant_loop(request: Request):
+    if request.headers.get("x-assistant-action"):
+        raise HTTPException(403, "The assistant cannot call itself")
+
+
+@app.post("/api/assistant/ask", dependencies=[Depends(_no_assistant_loop)])
+def assistant_ask(body: AssistantAsk, request: Request):
+    from .assistant import core
+    u = request.state.user
+    if u.get("api_key_id"):
+        raise HTTPException(403, "The assistant is for signed-in people, not API keys")
+    return core.ask(u, request.cookies.get(auth.COOKIE) or "", body.message[:2000], body.page[:60], body.item,
+                    body.conversation)
+
+
+@app.post("/api/assistant/actions/{action_id}/confirm", dependencies=[Depends(_no_assistant_loop)])
+def assistant_confirm(action_id: int, request: Request):
+    from .assistant import actions
+    r = actions.confirm(action_id, request.state.user, request.cookies.get(auth.COOKIE) or "")
+    if r.get("error"):
+        raise HTTPException(409, r["error"])
+    return r
+
+
+@app.post("/api/assistant/actions/{action_id}/cancel", dependencies=[Depends(_no_assistant_loop)])
+def assistant_cancel(action_id: int, request: Request):
+    from .assistant import actions
+    r = actions.cancel(action_id, request.state.user)
+    if r.get("error"):
+        raise HTTPException(404, r["error"])
+    return r
+
+
+@app.post("/api/assistant/actions/{action_id}/approve", dependencies=[Depends(_no_assistant_loop)])
+def assistant_approve(action_id: int, request: Request, actor=Depends(allow("admin"))):
+    from .assistant import actions
+    r = actions.decide(action_id, actor, request.cookies.get(auth.COOKIE) or "", True)
+    if r.get("error"):
+        raise HTTPException(409, r["error"])
+    return r
+
+
+@app.post("/api/assistant/actions/{action_id}/deny", dependencies=[Depends(_no_assistant_loop)])
+def assistant_deny(action_id: int, request: Request, actor=Depends(allow("admin"))):
+    from .assistant import actions
+    r = actions.decide(action_id, actor, "", False)
+    if r.get("error"):
+        raise HTTPException(409, r["error"])
+    return r
+
+
+@app.get("/api/assistant/approvals", dependencies=[Depends(allow(*STAFF))])
+def assistant_approvals():
+    from .assistant import actions
+    return actions.pending_approvals()
+
+
+@app.get("/api/assistant/log", dependencies=[Depends(allow(*STAFF))])
+def assistant_log(limit: int = 200):
+    from .assistant import actions
+    return actions.log(min(limit, 1000))
 
 
 @app.post("/api/simulate", dependencies=[Depends(allow(*STAFF))])
