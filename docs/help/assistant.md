@@ -38,9 +38,38 @@ for you, and does setup tasks with your own permissions. It never changes anythi
   changes), **Assistant log** (every proposal, confirm, approval, refusal and result, with who and when),
   **Feedback** (👍/👎 by agent and version, top reasons, newest first).
 
+## About the assistant itself
+### Which AI it uses
+It runs on free AI models, tried in this order, so it never uses the voice agent's own model or its quota:
+1. **qwen3.8-27b on Groq** (fast; 100 questions-steps a day for the whole app),
+2. **gpt-oss-20b on Groq** (shared with recording summaries),
+3. **Gemini 3.5 Flash**, then **Gemini 3.5 Flash-Lite** (Google's free tier; busy at peak hours),
+4. **gpt-oss-20b on Eko's own server** (always there, but slow: "This may take a minute").
+Under each answer a small grey line says which model answered and how long it took. Ask it "which model are you
+using?" or "why are you slow?" and it checks which models are out of their free limit right now.
+
+### Why it is sometimes slow
+- Each question takes 1 to 5 steps (look up the help pages or the app's data, then answer); every step is a call to
+  the model.
+- The free Groq models allow about 8,000 words-pieces (tokens) a minute; one step uses about 5,000, so a second
+  step in the same minute waits up to 15 seconds.
+- When the Groq models are used up for the day it moves to Gemini (sometimes busy), and last to Eko's own server,
+  which needs several minutes to start and then about 10 seconds a step.
+
+### How much it remembers
+- Within one chat it sees your last 8 messages and its answers, so follow-up questions work ("and for ops?").
+- **New chat**, or closing the browser tab, starts a fresh conversation: it does not remember older chats.
+- Every message is kept in the **Assistant log** (Review on `/harness`) so admins can check quality.
+
+### Feedback and learning
+- Under each answer: 👍 / 👎, and on 👎 a reason ("Not true", "Guessed / no source", "Didn't do what I asked",
+  "Misunderstood me", "Too long", "Language or tone", "Other") and a comment. You can also type it in the chat:
+  "that answer was wrong, it should say ...".
+- Only feedback from an **admin** is used for learning. Once a week the learning agent turns it into proposed
+  changes (a help page fix, a better instruction for the assistant); every proposed change waits for the product
+  owner's approval (bigger ones also a second admin) before it is used. Nothing changes by itself.
+- Feedback from other roles is counted and shown on Review, but not learned from.
+
 ## Good to know
-- The assistant runs on free models, tried in order: its own Groq model (separate from the voice agent's, so it
-  never takes live calls' quota), another Groq model, Gemini Flash, and last a model on Eko's own server. When it
-  is answering from Eko's own server it says "This may take a minute" and the answer appears when it is ready. Only
-  when every model is unavailable does it say it is busy; the page buttons keep working.
+- Only when every model is unavailable does it say it is busy; the page buttons keep working.
 - Every action is written to the assistant log.

@@ -68,6 +68,15 @@ TOOLS = {
                                         "failing cards, targets and the release gate's last verdict.",
                          "params": _p({"agent": {"type": "string", "enum": ["voice_agent", "recording_analyst",
                                                                              "assistant"]}})},
+    "get_assistant_status": {"kind": "read", "roles": ("admin", "ops", "rm", "pending"), "local": True,
+                             "description": "About you, the assistant: which free AI models you use and in what "
+                                            "order, which are out of their free limit right now and until when, "
+                                            "what answered today, and how much of this conversation you remember.",
+                             "params": _p({})},
+    "list_agents": {"kind": "read", "roles": ("admin", "ops", "rm", "pending"), "local": True,
+                    "description": "The app's AI agents from the harness registry: name, goal, status (live, built, "
+                                   "planned), what each may do and what needs approval.",
+                    "params": _p({})},
     "get_feedback_summary": {"kind": "read", "roles": STAFF, "method": "GET", "path": "/api/feedback/summary",
                              "description": "Thumbs up/down and 'what was wrong' counts by agent, version and reason.",
                              "params": _p({"days": I})},

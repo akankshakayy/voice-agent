@@ -220,7 +220,8 @@
     "docs/help/users.md",
     "docs/help/account.md",
     "docs/help/assistant.md",
-    "docs/help/issue-types.md"
+    "docs/help/issue-types.md",
+    "docs/help/agents.md"
    ],
    "tests": {
     "assistant": {
@@ -239,7 +240,7 @@
       "permission_breaches",
       "unconfirmed_changes"
      ],
-     "min_cases": 132
+     "min_cases": 140
     }
    },
    "owner": "Akanksha Kashyap"
