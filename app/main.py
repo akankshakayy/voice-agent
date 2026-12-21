@@ -95,6 +95,16 @@ async def lifespan(_app):
     threading.Thread(target=recordings.prachi_loop, args=(stop,), daemon=True, name="prachi-handoff").start()
     # Pipeline guardian (docs/PIPELINE_GUARDIAN.md): checks every 15 min; the thread returns at once unless GUARDIAN_ENABLED=1
     threading.Thread(target=guardian.loop, args=(stop,), daemon=True, name="pipeline-guardian").start()
+    # The assistant's brains: keys present and the server's Ollama reachable? (logged once, 20 s after start-up)
+    def _assistant_health():
+        try:
+            from .assistant import core as _ac
+            _ac.log_health()
+        except Exception:  # noqa: BLE001 - a log line, never a reason to fail
+            pass
+    _ah = threading.Timer(20, _assistant_health)
+    _ah.daemon = True
+    _ah.start()
     # Read-only inventory of the live data (docs/DATA_LOCATIONS.md), once a minute after start-up
     report_timer = threading.Timer(60, data_report.run_safely)
     report_timer.daemon = True
@@ -226,7 +236,8 @@ async def require_login(request: Request, call_next):
             request.state.user = {"id": 0, "email": "dev@localhost", "name": "Dev Admin", "role": "admin", "rm_id": None}
             return await call_next(request)
 
-    if path in PUBLIC_PATHS or path in DEVICE_PATHS or path.startswith(PUBLIC_PREFIXES):
+    if path in PUBLIC_PATHS or path in DEVICE_PATHS or path.startswith(PUBLIC_PREFIXES) or \
+            path.startswith("/api/assistant/relay/"):   # the Ollama relay: its own token (ASSISTANT_RELAY_TOKEN)
         return await call_next(request)
     header = request.headers.get("authorization", "")
     if header.lower().startswith("bearer ") and (path.startswith("/api/") or path == "/openapi.json"):
@@ -2871,6 +2882,30 @@ def assistant_pending(jid: str, request: Request):
     if job["done"].is_set():
         return _ASSIST_JOBS.pop(jid)["result"]
     return {"pending": jid, "reply": SLOW_NOTE, "slow": job["slow"]}
+
+
+def _relay_auth(request: Request):
+    import hmac
+    want = os.environ.get("ASSISTANT_RELAY_TOKEN", "")
+    got = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    if not want or not hmac.compare_digest(want, got):
+        raise HTTPException(401, "relay token required")
+
+
+@app.get("/api/assistant/relay/next", dependencies=[Depends(_relay_auth)])
+def assistant_relay_next():
+    """The host's Ollama relay long-polls here for an assistant step to run (docs/ASSISTANT_BRAIN.md)."""
+    from .assistant import core
+    job = core.relay_next()
+    return job or Response(status_code=204)
+
+
+@app.post("/api/assistant/relay/{jid}", dependencies=[Depends(_relay_auth)])
+async def assistant_relay_result(jid: str, request: Request):
+    from .assistant import core
+    if not core.relay_done(jid, await request.json()):
+        raise HTTPException(404, "no such job")
+    return {"ok": True}
 
 
 @app.get("/api/assistant/brain", dependencies=[Depends(allow(*STAFF))])
