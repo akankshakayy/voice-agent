@@ -136,6 +136,34 @@ def approval_cases() -> list[dict]:
     return out
 
 
+def dry_run_apply(sugg: list[dict]) -> dict:
+    """Card spot check without a CLI job: HYPOTHETICAL ops decisions (the curator's own suggestions on the dev split
+    where they differ from the earlier Opus ones; ops has decided nothing yet) -> the change set on the real tree
+    and cards (not stored, not proposed) -> what the voice agent would see. A card changed only in its members
+    (no rename, not new, not retired) must look identical to the agent: those counted in `worse` (must be 0)."""
+    from harness import curator
+    cases = frozen()
+    opus = {s["id"]: s for s in json.loads((curator.FT / "proposed_merges.json").read_text())["suggestions"]}
+    key = lambda s: (s.get("decision"), s.get("into") or "", s.get("group") or "")  # noqa: E731
+    dec = {s["id"]: {k: s[k] for k in ("decision", "into", "group", "group_label")} | {"at": "hypothetical"}
+           for s in sugg if cases.get(s["id"], {}).get("split") == "dev" and key(s) != key(opus.get(s["id"], {}))}
+    cs = curator.build_change_set(dec, ROOT, curator.FT)
+    tests = DATA / "cards_tests" / "cases.json"
+    imp = curator.agent_impact(cs, ROOT, json.loads(tests.read_text())["cases"] if tests.exists() else [])
+    gb = json.loads(curator.read(ROOT, curator.GENERATED) or "{}")
+    ga = json.loads(next((c["after"] for c in cs["changes"] if c["path"] == curator.GENERATED), "{}") or "{}")
+    blind = curator.AGENT_BLIND | {"status"}
+    member_only = [c for c in cs["cards"] if c in gb and c in ga and ga[c].get("status") != "RETIRED" and
+                   all(f in blind or f.startswith("_") for f in set(gb[c]) | set(ga[c]) if gb[c].get(f) != ga[c].get(f))]
+    worse = [c for c in member_only if c in imp["agent_view_changed"]]
+    return {"hypothetical_decisions": len(dec), "cards": cs["cards"], "member_only_cards": len(member_only),
+            "worse": len(worse), "worse_cards": worse, "retired": cs["retired"], "new_cards": cs["new_cards"],
+            "re_review": [r["card"] for r in cs["re_review"]], "agent_impact": imp,
+            "cases": len(imp["card_test_cases_on_changed_or_gone_cards"]),
+            "note": "membership-only cards identical for the agent; new/retired/renamed cards and the listed card-test "
+                    "cases need the voice agent's card test in the release gate (premise changed -> note + new case id)"}
+
+
 def measures(res: dict) -> dict:
     """What the gate compares (harness/agents.json taxonomy_curator.tests.curator)."""
     ev = (res.get("structure") or {}).get("eval") or {}
@@ -145,8 +173,8 @@ def measures(res: dict) -> dict:
          "approval_cases_right": round(sum(bool(c.get("right")) for c in ac) / max(len(ac), 1), 3)}
     if ev:
         m.update(structure_match=ev["structure_match"], kind_match=ev["kind_match"])
-    if spot.get("cases"):
-        m["card_spot_check_worse"] = spot.get("worse", 0)
+    if "worse" in spot:
+        m["card_spot_check_worse"] = spot["worse"]
     return m
 
 
@@ -176,6 +204,8 @@ def main():
     res["approval_cases"] = approval_cases()
     if a.spot_check:
         res["card_spot_check"] = json.loads(pathlib.Path(a.spot_check).read_text())
+    elif "structure" in res:
+        res["card_spot_check"] = dry_run_apply(ans["suggestions"])
     res["measures"] = measures(res)
     (rd / "results.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
     (rd / "meta.json").write_text(json.dumps({"versions": all_versions(), "ts": res["ts"], "round": a.round,

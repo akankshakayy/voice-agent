@@ -132,6 +132,18 @@ Prefer fewer branches: merge whenever the handling would be the same; a leaf wit
 existing topic is merged, not kept. Keep a leaf only when the handling clearly differs. Judge from the paths,
 descriptions and example summaries; never invent leaves or ids.
 
+Work in this order for each proposed leaf:
+1. First look at the ACCEPTED leaves, starting with the same use case. A question about the status, progress or
+   details of a topic an accepted leaf already covers (asking where it stands, asking for the figures, a reminder
+   about it) is the same handling: merge_existing. Internal or staff-side variants of an accepted topic (an RM or
+   the bank planning or reviewing the same thing) also merge into that accepted leaf.
+2. Only if no accepted leaf fits, look for other PROPOSED leaves with the same handling, in any use case (a group
+   may join leaves from different use cases when the agent would treat the calls the same).
+3. drop is for leaves with nothing an agent could act on AND no accepted leaf that would take them. A vague or
+   "contact me elsewhere" leaf whose calls sit with an accepted follow-up topic is drop with that leaf in "into".
+4. new is for a situation with a clearly different outcome (a different team, an escalation the others do not
+   need, a complaint about a person, a technical failure the workaround of a similar leaf does not fix).
+
 Answer with ONLY this JSON:
 {"suggestions": [{"id": "<proposed leaf id>", "decision": "merge_existing|merge_proposed|new|drop",
   "into": "<accepted leaf id or empty>", "group": "<key or empty>", "group_label": "<label or empty>",
@@ -615,6 +627,52 @@ def _generator():
         with _build_cards_on(FT, load_decisions()["decisions"]):
             return cards_gen.generate_one(node, slots)
     return gen
+
+
+# ------------------------------------------------------------------ what the voice agent would see
+
+AGENT_BLIND = {"calls", "instances", "low_data", "leaves", "proposed_leaves", "direction"}   # + "_" fields: never read by the agent
+
+
+def agent_view(gen_text: str | None, rev_text: str | None) -> tuple[dict, str]:
+    """The cards as the voice agent loads them (app.cards.load on a scratch copy) without the fields it never reads,
+    and the identification menu."""
+    import tempfile
+    from app import cards as C
+    with tempfile.TemporaryDirectory() as d:
+        d = pathlib.Path(d)
+        for name, text in (("generated.json", gen_text), ("reviewed.json", rev_text)):
+            if text is not None:
+                (d / name).write_text(text, encoding="utf-8")
+        old = (C.DIR, dict(C._cache))
+        C.DIR = d
+        C._cache.update(mtime=None, cards={}, node_to_card={})
+        try:
+            cards = {k: {f: v for f, v in c.items() if f not in AGENT_BLIND and not f.startswith("_")}
+                     for k, c in C.load().items()}
+            menu = C.menu()
+        finally:
+            C.DIR = old[0]
+            C._cache.clear()
+            C._cache.update(old[1])
+    return cards, menu
+
+
+def agent_impact(cs: dict, root: pathlib.Path = ROOT, cases: list[dict] | None = None) -> dict:
+    """Deterministic spot check of a change set: which cards change for the voice agent (not only in metadata), whether
+    the identification menu changes, and which card-test cases are about a card that changes or disappears. A card
+    whose agent view is unchanged cannot change a card-test result."""
+    gen_b = read(root, GENERATED)
+    gen_a = next((c["after"] for c in cs["changes"] if c["path"] == GENERATED), gen_b)
+    rev = read(root, REVIEWED_CARDS)
+    (vb, mb), (va, ma) = agent_view(gen_b, rev), agent_view(gen_a, rev)
+    changed = sorted(k for k in set(vb) & set(va) if vb[k] != va[k])
+    gone, added = sorted(set(vb) - set(va)), sorted(set(va) - set(vb))
+    status_only = [k for k in changed if {f for f in set(vb[k]) | set(va[k]) if vb[k].get(f) != va[k].get(f)} <= {"status"}]
+    hit = [c["id"] for c in cases or [] if c.get("card") in set(changed) | set(gone)]
+    return {"cards_touched": len(cs["cards"]), "agent_view_changed": changed, "status_only": status_only,
+            "gone_for_agent": gone, "new_for_agent": added, "menu_changed": mb != ma,
+            "card_test_cases_on_changed_or_gone_cards": hit}
 
 
 # ------------------------------------------------------------------ measures
