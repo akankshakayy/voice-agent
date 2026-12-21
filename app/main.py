@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
-from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, data_report, db, google_auth, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, voiceprint  # noqa: E402
+from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, data_report, db, followup, google_auth, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, voiceprint  # noqa: E402
 from .logging_config import setup_logging  # noqa: E402
 from .seed import seed_if_demo  # noqa: E402
 from .taxonomy import CATEGORIES, SLOT_LABELS, STT_CONFIDENCE_MIN, INTENT_CONFIDENCE_MIN, MAX_MISUNDERSTOOD  # noqa
@@ -93,6 +93,8 @@ async def lifespan(_app):
     threading.Thread(target=autogmap.upload_queue_worker, args=(stop,), daemon=True, name="autogmap-upload-worker").start()
     threading.Thread(target=prachi_sync.sync_loop, args=(stop,), daemon=True, name="prachi-sync").start()
     threading.Thread(target=recordings.prachi_loop, args=(stop,), daemon=True, name="prachi-handoff").start()
+    # Follow-up agent (docs/FOLLOW_UP_AGENT.md): hourly + after a call ends; returns at once unless FOLLOWUP_ENABLED=1
+    threading.Thread(target=followup.loop, args=(stop,), daemon=True, name="follow-up").start()
     # Read-only inventory of the live data (docs/DATA_LOCATIONS.md), once a minute after start-up
     report_timer = threading.Timer(60, data_report.run_safely)
     report_timer.daemon = True
@@ -984,6 +986,26 @@ def patch_ticket(ticket_id: int, body: TicketUpdate, request: Request):
                                    summary=body.summary, details=body.details)
     except KeyError:
         raise HTTPException(404, "ticket not found")
+
+
+# ------------------------------------------------------------------ follow-up agent (read-only)
+@app.get("/api/followup/flags", dependencies=[Depends(allow("admin", "ops", "rm"))])
+def followup_flags(request: Request, status: str = "open", kind: str | None = None, rm_id: int | None = None,
+                   limit: int = 200):
+    """Follow-up flags (app/followup.py): overdue tickets and open items, issues raised a 3rd time. RMs see only
+    their own CSPs' flags, whatever rm_id they ask for."""
+    if status not in ("open", "cleared", "all"):
+        raise HTTPException(400, "status must be open, cleared or all")
+    if kind and kind not in ("overdue_ticket", "overdue_item", "repeat_issue"):
+        raise HTTPException(400, "unknown kind")
+    rows = followup.flags(status, rm_scope(request, rm_id), kind, min(max(limit, 1), 500))
+    return {"flags": rows, "followup": followup.status()}
+
+
+@app.get("/api/followup/proposals", dependencies=[Depends(allow("admin", "ops"))])
+def followup_proposals(status: str | None = None, limit: int = 200):
+    """Gated actions the follow-up agent proposed (close a duplicate ticket): never executed by it."""
+    return {"proposals": followup.proposals(status, min(max(limit, 1), 500))}
 
 
 # ------------------------------------------------------------------ metrics

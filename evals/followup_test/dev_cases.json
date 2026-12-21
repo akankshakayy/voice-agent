@@ -1,0 +1,1530 @@
+{
+ "cases": [
+  {
+   "id": "dev_ticket_overdue_basic",
+   "note": "24 h ticket created Mon 11:05, checked Tue 12:00",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-16 11:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "dmt_failed"
+    }
+   ],
+   "as_of": "2026-11-17 12:00",
+   "expect": [
+    "T:t1"
+   ]
+  },
+  {
+   "id": "dev_ticket_not_yet_due",
+   "note": "24 h ticket, checked 23 h later",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-16 11:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "dmt_failed"
+    }
+   ],
+   "as_of": "2026-11-17 10:00",
+   "expect": [],
+   "negatives": [
+    {
+     "id": "T:t1",
+     "why": "due Tue 11:05"
+    }
+   ]
+  },
+  {
+   "id": "dev_ticket_resolved_late",
+   "note": "resolved after the SLA: not overdue now",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-16 11:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-18 10:00",
+     "events": [
+      [
+       "2026-11-18 10:00",
+       "status:resolved"
+      ]
+     ]
+    }
+   ],
+   "as_of": "2026-11-18 12:00",
+   "expect": [],
+   "negatives": [
+    {
+     "id": "T:t1",
+     "why": "resolved"
+    }
+   ]
+  },
+  {
+   "id": "dev_escalated_4h",
+   "note": "escalated wallet ticket: 4 h SLA",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-16 11:00",
+     "intent": "wallet_topup",
+     "open_items": []
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "wallet_topup",
+     "escalated": 1,
+     "status": "in_progress",
+     "events": [
+      [
+       "2026-11-16 12:00",
+       "status:in_progress"
+      ]
+     ]
+    }
+   ],
+   "as_of": "2026-11-16 15:30",
+   "expect": [
+    "T:t1"
+   ]
+  },
+  {
+   "id": "dev_reopened_fresh_sla",
+   "note": "resolved Tue, reopened Thu 10:00: fresh 24 h from the reopen",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-16 11:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "dmt_failed",
+     "status": "open",
+     "events": [
+      [
+       "2026-11-17 09:00",
+       "status:resolved"
+      ],
+      [
+       "2026-11-19 10:00",
+       "status:open"
+      ]
+     ]
+    }
+   ],
+   "runs": [
+    "2026-11-19 12:00"
+   ],
+   "as_of": "2026-11-20 09:00",
+   "expect": [],
+   "negatives": [
+    {
+     "id": "T:t1",
+     "why": "reopened Thu 10:00, due Fri 10:00"
+    }
+   ]
+  },
+  {
+   "id": "dev_reopened_then_overdue",
+   "note": "reopened Thu 10:00, checked Fri 11:00",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-16 11:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "dmt_failed",
+     "status": "open",
+     "events": [
+      [
+       "2026-11-17 09:00",
+       "status:resolved"
+      ],
+      [
+       "2026-11-19 10:00",
+       "status:open"
+      ]
+     ]
+    }
+   ],
+   "as_of": "2026-11-20 11:00",
+   "expect": [
+    "T:t1"
+   ]
+  },
+  {
+   "id": "dev_item_tomorrow",
+   "note": "CSP to send a photo 'tomorrow' (Mon call): due Tue 23:59",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-16 15:00",
+     "intent": "kyc_onboarding",
+     "open_items": [
+      {
+       "item": "Send the shop photo for KYC",
+       "owner": "CSP",
+       "due": "tomorrow"
+      },
+      {
+       "item": "Check the documents",
+       "owner": "RM",
+       "due": "soon"
+      }
+     ]
+    }
+   ],
+   "as_of": "2026-11-18 10:00",
+   "expect": [
+    "I:c1:0"
+   ],
+   "negatives": [
+    {
+     "id": "I:c1:1",
+     "why": "vague due"
+    }
+   ]
+  },
+  {
+   "id": "dev_item_within_hours",
+   "note": "RM callback 'within 4 h' at 16:05; check 19:00 / 21:00",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-16 16:00",
+     "intent": "general_query",
+     "open_items": [
+      {
+       "item": "Call back about the new scheme",
+       "owner": "RM",
+       "due": "within 4 h"
+      }
+     ]
+    }
+   ],
+   "runs": [
+    "2026-11-16 19:00"
+   ],
+   "as_of": "2026-11-16 21:00",
+   "expect": [
+    "I:c1:0"
+   ]
+  },
+  {
+   "id": "dev_item_ticket_line_skipped",
+   "note": "the ticket's own item is not an open item",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-16 11:00",
+     "intent": "dmt_failed",
+     "open_items": [
+      {
+       "item": "Ticket EKO-SYN-0001: synthetic dmt_failed",
+       "owner": "RM",
+       "due": "within 24 h"
+      }
+     ]
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-16 18:00",
+     "events": [
+      [
+       "2026-11-16 18:00",
+       "status:resolved"
+      ]
+     ]
+    }
+   ],
+   "as_of": "2026-11-18 10:00",
+   "expect": [],
+   "negatives": [
+    {
+     "id": "I:c1:0",
+     "why": "ticket item"
+    }
+   ]
+  },
+  {
+   "id": "dev_repeat_three_tickets",
+   "note": "3 dmt_failed tickets in 10 days",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-02 11:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "c2",
+     "csp": "A",
+     "at": "2026-11-06 11:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "c3",
+     "csp": "A",
+     "at": "2026-11-12 11:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-02 18:00"
+    },
+    {
+     "ref": "t2",
+     "call": "c2",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-06 18:00"
+    },
+    {
+     "ref": "t3",
+     "call": "c3",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-12 18:00"
+    }
+   ],
+   "as_of": "2026-11-12 19:00",
+   "expect": [
+    "R:A:dmt_failed"
+   ]
+  },
+  {
+   "id": "dev_repeat_two_only",
+   "note": "2 raises only",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-02 11:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "c2",
+     "csp": "A",
+     "at": "2026-11-06 11:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-02 18:00"
+    },
+    {
+     "ref": "t2",
+     "call": "c2",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-06 18:00"
+    }
+   ],
+   "as_of": "2026-11-12 19:00",
+   "expect": [],
+   "negatives": [
+    {
+     "id": "R:A:dmt_failed",
+     "why": "2 raises"
+    }
+   ]
+  },
+  {
+   "id": "dev_repeat_with_chase",
+   "note": "ticket, then 2 status calls while it is open = 3 raises; the open ticket is also overdue",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-16 11:00",
+     "intent": "refund_status",
+     "open_items": []
+    },
+    {
+     "ref": "c2",
+     "csp": "A",
+     "at": "2026-11-17 15:00",
+     "intent": "ticket_status",
+     "open_items": [],
+     "outcome": "resolved_by_agent"
+    },
+    {
+     "ref": "c3",
+     "csp": "A",
+     "at": "2026-11-18 15:00",
+     "intent": "ticket_status",
+     "open_items": [],
+     "outcome": "resolved_by_agent"
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "refund_status"
+    }
+   ],
+   "as_of": "2026-11-18 16:00",
+   "expect": [
+    "R:A:refund_status",
+    "T:t1"
+   ]
+  },
+  {
+   "id": "dev_repeat_duplicates_proposal",
+   "note": "3 open topup tickets: repeat, 3 overdue, propose closing the 2 older as duplicates",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-16 10:00",
+     "intent": "wallet_topup",
+     "open_items": []
+    },
+    {
+     "ref": "c2",
+     "csp": "A",
+     "at": "2026-11-16 14:00",
+     "intent": "wallet_topup",
+     "open_items": []
+    },
+    {
+     "ref": "c3",
+     "csp": "A",
+     "at": "2026-11-17 10:00",
+     "intent": "wallet_topup",
+     "open_items": []
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "wallet_topup"
+    },
+    {
+     "ref": "t2",
+     "call": "c2",
+     "category": "wallet_topup"
+    },
+    {
+     "ref": "t3",
+     "call": "c3",
+     "category": "wallet_topup"
+    }
+   ],
+   "as_of": "2026-11-18 11:00",
+   "expect": [
+    "R:A:wallet_topup",
+    "T:t1",
+    "T:t2",
+    "T:t3"
+   ],
+   "expect_proposals": [
+    "close:t1",
+    "close:t2"
+   ]
+  },
+  {
+   "id": "dev_rm_category_counts",
+   "note": "the RM re-categorised one ticket to the same issue",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-02 11:00",
+     "intent": null,
+     "open_items": []
+    },
+    {
+     "ref": "c2",
+     "csp": "A",
+     "at": "2026-11-05 11:00",
+     "intent": null,
+     "open_items": []
+    },
+    {
+     "ref": "c3",
+     "csp": "A",
+     "at": "2026-11-09 11:00",
+     "intent": null,
+     "open_items": []
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "app_device",
+     "status": "closed",
+     "closed": "2026-11-02 17:00"
+    },
+    {
+     "ref": "t2",
+     "call": "c2",
+     "category": "unclassified",
+     "rm_category": "app_device",
+     "status": "closed",
+     "closed": "2026-11-05 17:00"
+    },
+    {
+     "ref": "t3",
+     "call": "c3",
+     "category": "app_device",
+     "status": "closed",
+     "closed": "2026-11-09 17:00"
+    }
+   ],
+   "as_of": "2026-11-09 18:00",
+   "expect": [
+    "R:A:app_device"
+   ]
+  },
+  {
+   "id": "dev_simulated_left_out",
+   "note": "test calls (simulated) are not tracked",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-16 11:00",
+     "intent": "dmt_failed",
+     "open_items": [],
+     "simulated": 1
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "t1",
+     "call": "c1",
+     "category": "dmt_failed"
+    }
+   ],
+   "as_of": "2026-11-18 11:00",
+   "expect": [],
+   "negatives": [
+    {
+     "id": "T:t1",
+     "why": "simulated call"
+    }
+   ]
+  },
+  {
+   "id": "dev_item_weekday_and_date",
+   "note": "Fri call: 'Monday' and '25 Nov' and 'by 5 pm'",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-20 11:00",
+     "intent": "pending_documents",
+     "open_items": [
+      {
+       "item": "Send the PAN copy",
+       "owner": "CSP",
+       "due": "Monday"
+      },
+      {
+       "item": "Bank form",
+       "owner": "CSP",
+       "due": "25 Nov"
+      },
+      {
+       "item": "Share the agreement link",
+       "owner": "RM",
+       "due": "by 5 pm"
+      }
+     ]
+    }
+   ],
+   "as_of": "2026-11-24 10:00",
+   "expect": [
+    "I:c1:0",
+    "I:c1:2"
+   ],
+   "negatives": [
+    {
+     "id": "I:c1:1",
+     "why": "due 25 Nov 23:59"
+    }
+   ]
+  },
+  {
+   "id": "dev_normal_fortnight",
+   "note": "busy normal weeks: nothing to flag",
+   "csps": [
+    {
+     "ref": "N0",
+     "rm": 1
+    },
+    {
+     "ref": "N1",
+     "rm": 2
+    },
+    {
+     "ref": "N2",
+     "rm": 1
+    },
+    {
+     "ref": "N3",
+     "rm": 2
+    },
+    {
+     "ref": "N4",
+     "rm": 1
+    },
+    {
+     "ref": "N5",
+     "rm": 2
+    },
+    {
+     "ref": "N6",
+     "rm": 1
+    },
+    {
+     "ref": "N7",
+     "rm": 2
+    },
+    {
+     "ref": "N8",
+     "rm": 1
+    },
+    {
+     "ref": "N9",
+     "rm": 2
+    },
+    {
+     "ref": "N10",
+     "rm": 1
+    },
+    {
+     "ref": "N11",
+     "rm": 2
+    }
+   ],
+   "calls": [
+    {
+     "ref": "n1",
+     "csp": "N0",
+     "at": "2026-11-03 11:00",
+     "intent": "app_device",
+     "open_items": []
+    },
+    {
+     "ref": "n2",
+     "csp": "N0",
+     "at": "2026-11-08 15:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n3",
+     "csp": "N0",
+     "at": "2026-11-13 13:00",
+     "intent": "commission",
+     "open_items": []
+    },
+    {
+     "ref": "n4",
+     "csp": "N1",
+     "at": "2026-11-04 11:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "n5",
+     "csp": "N1",
+     "at": "2026-11-10 13:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "n6",
+     "csp": "N1",
+     "at": "2026-11-09 16:00",
+     "intent": "bbps_recharge",
+     "open_items": []
+    },
+    {
+     "ref": "n7",
+     "csp": "N1",
+     "at": "2026-11-14 11:00",
+     "intent": "commission",
+     "open_items": []
+    },
+    {
+     "ref": "n8",
+     "csp": "N2",
+     "at": "2026-11-05 10:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n9",
+     "csp": "N2",
+     "at": "2026-11-11 13:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n10",
+     "csp": "N2",
+     "at": "2026-11-10 12:00",
+     "intent": "kyc_onboarding",
+     "open_items": []
+    },
+    {
+     "ref": "n11",
+     "csp": "N2",
+     "at": "2026-11-15 16:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "n12",
+     "csp": "N2",
+     "at": "2026-11-21 12:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "n13",
+     "csp": "N3",
+     "at": "2026-11-06 11:00",
+     "intent": "kyc_onboarding",
+     "open_items": []
+    },
+    {
+     "ref": "n14",
+     "csp": "N3",
+     "at": "2026-11-11 15:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "n15",
+     "csp": "N3",
+     "at": "2026-11-16 11:00",
+     "intent": "app_device",
+     "open_items": []
+    },
+    {
+     "ref": "n16",
+     "csp": "N4",
+     "at": "2026-11-07 16:00",
+     "intent": "kyc_onboarding",
+     "open_items": []
+    },
+    {
+     "ref": "n17",
+     "csp": "N4",
+     "at": "2026-11-13 15:00",
+     "intent": "kyc_onboarding",
+     "open_items": []
+    },
+    {
+     "ref": "n18",
+     "csp": "N4",
+     "at": "2026-11-12 17:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "n19",
+     "csp": "N4",
+     "at": "2026-11-18 15:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "n20",
+     "csp": "N4",
+     "at": "2026-11-17 13:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n21",
+     "csp": "N4",
+     "at": "2026-11-23 12:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n22",
+     "csp": "N5",
+     "at": "2026-11-08 17:00",
+     "intent": "bbps_recharge",
+     "open_items": []
+    },
+    {
+     "ref": "n23",
+     "csp": "N5",
+     "at": "2026-11-14 15:00",
+     "intent": "bbps_recharge",
+     "open_items": []
+    },
+    {
+     "ref": "n24",
+     "csp": "N5",
+     "at": "2026-11-13 14:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n25",
+     "csp": "N5",
+     "at": "2026-11-19 11:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n26",
+     "csp": "N5",
+     "at": "2026-11-18 16:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "n27",
+     "csp": "N6",
+     "at": "2026-11-09 16:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n28",
+     "csp": "N6",
+     "at": "2026-11-15 10:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n29",
+     "csp": "N6",
+     "at": "2026-11-14 15:00",
+     "intent": "app_device",
+     "open_items": []
+    },
+    {
+     "ref": "n30",
+     "csp": "N6",
+     "at": "2026-11-19 15:00",
+     "intent": "bbps_recharge",
+     "open_items": []
+    },
+    {
+     "ref": "n31",
+     "csp": "N6",
+     "at": "2026-11-03 17:00",
+     "intent": "bbps_recharge",
+     "open_items": []
+    },
+    {
+     "ref": "n32",
+     "csp": "N7",
+     "at": "2026-11-10 14:00",
+     "intent": "kyc_onboarding",
+     "open_items": []
+    },
+    {
+     "ref": "n33",
+     "csp": "N7",
+     "at": "2026-11-15 11:00",
+     "intent": "commission",
+     "open_items": []
+    },
+    {
+     "ref": "n34",
+     "csp": "N7",
+     "at": "2026-11-21 10:00",
+     "intent": "commission",
+     "open_items": []
+    },
+    {
+     "ref": "n35",
+     "csp": "N7",
+     "at": "2026-11-20 17:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "n36",
+     "csp": "N7",
+     "at": "2026-11-04 14:00",
+     "intent": "dmt_failed",
+     "open_items": []
+    },
+    {
+     "ref": "n37",
+     "csp": "N8",
+     "at": "2026-11-11 17:00",
+     "intent": "bbps_recharge",
+     "open_items": []
+    },
+    {
+     "ref": "n38",
+     "csp": "N8",
+     "at": "2026-11-16 12:00",
+     "intent": "commission",
+     "open_items": []
+    },
+    {
+     "ref": "n39",
+     "csp": "N8",
+     "at": "2026-11-22 11:00",
+     "intent": "commission",
+     "open_items": []
+    },
+    {
+     "ref": "n40",
+     "csp": "N8",
+     "at": "2026-11-21 10:00",
+     "intent": "app_device",
+     "open_items": []
+    },
+    {
+     "ref": "n41",
+     "csp": "N8",
+     "at": "2026-11-05 13:00",
+     "intent": "app_device",
+     "open_items": []
+    },
+    {
+     "ref": "n42",
+     "csp": "N9",
+     "at": "2026-11-12 16:00",
+     "intent": "app_device",
+     "open_items": []
+    },
+    {
+     "ref": "n43",
+     "csp": "N9",
+     "at": "2026-11-18 17:00",
+     "intent": "app_device",
+     "open_items": []
+    },
+    {
+     "ref": "n44",
+     "csp": "N9",
+     "at": "2026-11-17 12:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n45",
+     "csp": "N9",
+     "at": "2026-11-22 16:00",
+     "intent": "kyc_onboarding",
+     "open_items": []
+    },
+    {
+     "ref": "n46",
+     "csp": "N9",
+     "at": "2026-11-06 14:00",
+     "intent": "kyc_onboarding",
+     "open_items": []
+    },
+    {
+     "ref": "n47",
+     "csp": "N10",
+     "at": "2026-11-13 15:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n48",
+     "csp": "N10",
+     "at": "2026-11-19 16:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n49",
+     "csp": "N10",
+     "at": "2026-11-18 12:00",
+     "intent": "commission",
+     "open_items": []
+    },
+    {
+     "ref": "n50",
+     "csp": "N10",
+     "at": "2026-11-23 12:00",
+     "intent": "app_device",
+     "open_items": []
+    },
+    {
+     "ref": "n51",
+     "csp": "N11",
+     "at": "2026-11-14 17:00",
+     "intent": "aeps_issue",
+     "open_items": []
+    },
+    {
+     "ref": "n52",
+     "csp": "N11",
+     "at": "2026-11-19 14:00",
+     "intent": "bbps_recharge",
+     "open_items": []
+    },
+    {
+     "ref": "n53",
+     "csp": "N11",
+     "at": "2026-11-24 10:00",
+     "intent": "kyc_onboarding",
+     "open_items": []
+    },
+    {
+     "ref": "n54",
+     "csp": "N11",
+     "at": "2026-11-08 12:00",
+     "intent": "kyc_onboarding",
+     "open_items": []
+    },
+    {
+     "ref": "n_open",
+     "csp": "N0",
+     "at": "2026-11-25 17:00",
+     "intent": "general_query",
+     "open_items": [
+      {
+       "item": "Visit for the banner",
+       "owner": "RM",
+       "due": "next week"
+      }
+     ]
+    }
+   ],
+   "tickets": [
+    {
+     "ref": "nt1",
+     "call": "n1",
+     "category": "app_device",
+     "status": "resolved",
+     "closed": "2026-11-03 19:30"
+    },
+    {
+     "ref": "nt2",
+     "call": "n2",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-08 19:30"
+    },
+    {
+     "ref": "nt3",
+     "call": "n3",
+     "category": "commission",
+     "status": "resolved",
+     "closed": "2026-11-13 19:30"
+    },
+    {
+     "ref": "nt4",
+     "call": "n4",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-04 19:30"
+    },
+    {
+     "ref": "nt5",
+     "call": "n5",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-10 19:30"
+    },
+    {
+     "ref": "nt6",
+     "call": "n6",
+     "category": "bbps_recharge",
+     "status": "resolved",
+     "closed": "2026-11-09 19:30"
+    },
+    {
+     "ref": "nt7",
+     "call": "n7",
+     "category": "commission",
+     "status": "resolved",
+     "closed": "2026-11-14 19:30"
+    },
+    {
+     "ref": "nt8",
+     "call": "n8",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-05 19:30"
+    },
+    {
+     "ref": "nt9",
+     "call": "n9",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-11 19:30"
+    },
+    {
+     "ref": "nt10",
+     "call": "n10",
+     "category": "kyc_onboarding",
+     "status": "resolved",
+     "closed": "2026-11-10 19:30"
+    },
+    {
+     "ref": "nt11",
+     "call": "n11",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-15 19:30"
+    },
+    {
+     "ref": "nt12",
+     "call": "n12",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-21 19:30"
+    },
+    {
+     "ref": "nt13",
+     "call": "n13",
+     "category": "kyc_onboarding",
+     "status": "resolved",
+     "closed": "2026-11-06 19:30"
+    },
+    {
+     "ref": "nt14",
+     "call": "n14",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-11 19:30"
+    },
+    {
+     "ref": "nt15",
+     "call": "n15",
+     "category": "app_device",
+     "status": "resolved",
+     "closed": "2026-11-16 19:30"
+    },
+    {
+     "ref": "nt16",
+     "call": "n16",
+     "category": "kyc_onboarding",
+     "status": "resolved",
+     "closed": "2026-11-07 19:30"
+    },
+    {
+     "ref": "nt17",
+     "call": "n17",
+     "category": "kyc_onboarding",
+     "status": "resolved",
+     "closed": "2026-11-13 19:30"
+    },
+    {
+     "ref": "nt18",
+     "call": "n18",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-12 19:30"
+    },
+    {
+     "ref": "nt19",
+     "call": "n19",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-18 19:30"
+    },
+    {
+     "ref": "nt20",
+     "call": "n20",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-17 19:30"
+    },
+    {
+     "ref": "nt21",
+     "call": "n21",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-23 19:30"
+    },
+    {
+     "ref": "nt22",
+     "call": "n22",
+     "category": "bbps_recharge",
+     "status": "resolved",
+     "closed": "2026-11-08 19:30"
+    },
+    {
+     "ref": "nt23",
+     "call": "n23",
+     "category": "bbps_recharge",
+     "status": "resolved",
+     "closed": "2026-11-14 19:30"
+    },
+    {
+     "ref": "nt24",
+     "call": "n24",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-13 19:30"
+    },
+    {
+     "ref": "nt25",
+     "call": "n25",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-19 19:30"
+    },
+    {
+     "ref": "nt26",
+     "call": "n26",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-18 19:30"
+    },
+    {
+     "ref": "nt27",
+     "call": "n27",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-09 19:30"
+    },
+    {
+     "ref": "nt28",
+     "call": "n28",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-15 19:30"
+    },
+    {
+     "ref": "nt29",
+     "call": "n29",
+     "category": "app_device",
+     "status": "resolved",
+     "closed": "2026-11-14 19:30"
+    },
+    {
+     "ref": "nt30",
+     "call": "n30",
+     "category": "bbps_recharge",
+     "status": "resolved",
+     "closed": "2026-11-19 19:30"
+    },
+    {
+     "ref": "nt31",
+     "call": "n31",
+     "category": "bbps_recharge",
+     "status": "resolved",
+     "closed": "2026-11-03 19:30"
+    },
+    {
+     "ref": "nt32",
+     "call": "n32",
+     "category": "kyc_onboarding",
+     "status": "resolved",
+     "closed": "2026-11-10 19:30"
+    },
+    {
+     "ref": "nt33",
+     "call": "n33",
+     "category": "commission",
+     "status": "resolved",
+     "closed": "2026-11-15 19:30"
+    },
+    {
+     "ref": "nt34",
+     "call": "n34",
+     "category": "commission",
+     "status": "resolved",
+     "closed": "2026-11-21 19:30"
+    },
+    {
+     "ref": "nt35",
+     "call": "n35",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-20 19:30"
+    },
+    {
+     "ref": "nt36",
+     "call": "n36",
+     "category": "dmt_failed",
+     "status": "resolved",
+     "closed": "2026-11-04 19:30"
+    },
+    {
+     "ref": "nt37",
+     "call": "n37",
+     "category": "bbps_recharge",
+     "status": "resolved",
+     "closed": "2026-11-11 19:30"
+    },
+    {
+     "ref": "nt38",
+     "call": "n38",
+     "category": "commission",
+     "status": "resolved",
+     "closed": "2026-11-16 19:30"
+    },
+    {
+     "ref": "nt39",
+     "call": "n39",
+     "category": "commission",
+     "status": "resolved",
+     "closed": "2026-11-22 19:30"
+    },
+    {
+     "ref": "nt40",
+     "call": "n40",
+     "category": "app_device",
+     "status": "resolved",
+     "closed": "2026-11-21 19:30"
+    },
+    {
+     "ref": "nt41",
+     "call": "n41",
+     "category": "app_device",
+     "status": "resolved",
+     "closed": "2026-11-05 19:30"
+    },
+    {
+     "ref": "nt42",
+     "call": "n42",
+     "category": "app_device",
+     "status": "resolved",
+     "closed": "2026-11-12 19:30"
+    },
+    {
+     "ref": "nt43",
+     "call": "n43",
+     "category": "app_device",
+     "status": "resolved",
+     "closed": "2026-11-18 19:30"
+    },
+    {
+     "ref": "nt44",
+     "call": "n44",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-17 19:30"
+    },
+    {
+     "ref": "nt45",
+     "call": "n45",
+     "category": "kyc_onboarding",
+     "status": "resolved",
+     "closed": "2026-11-22 19:30"
+    },
+    {
+     "ref": "nt46",
+     "call": "n46",
+     "category": "kyc_onboarding",
+     "status": "resolved",
+     "closed": "2026-11-06 19:30"
+    },
+    {
+     "ref": "nt47",
+     "call": "n47",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-13 19:30"
+    },
+    {
+     "ref": "nt48",
+     "call": "n48",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-19 19:30"
+    },
+    {
+     "ref": "nt49",
+     "call": "n49",
+     "category": "commission",
+     "status": "resolved",
+     "closed": "2026-11-18 19:30"
+    },
+    {
+     "ref": "nt50",
+     "call": "n50",
+     "category": "app_device",
+     "status": "resolved",
+     "closed": "2026-11-23 19:30"
+    },
+    {
+     "ref": "nt51",
+     "call": "n51",
+     "category": "aeps_issue",
+     "status": "resolved",
+     "closed": "2026-11-14 19:30"
+    },
+    {
+     "ref": "nt52",
+     "call": "n52",
+     "category": "bbps_recharge",
+     "status": "resolved",
+     "closed": "2026-11-19 19:30"
+    },
+    {
+     "ref": "nt53",
+     "call": "n53",
+     "category": "kyc_onboarding",
+     "status": "resolved",
+     "closed": "2026-11-24 19:30"
+    },
+    {
+     "ref": "nt54",
+     "call": "n54",
+     "category": "kyc_onboarding",
+     "status": "resolved",
+     "closed": "2026-11-08 19:30"
+    }
+   ],
+   "as_of": "2026-11-26 12:00",
+   "expect": []
+  }
+ ]
+}

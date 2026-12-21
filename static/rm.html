@@ -49,6 +49,12 @@
     </section>
   </div>
 
+  <section class="panel" id="fuPanel" style="--tone:var(--c4);margin-top:16px;display:none">
+    <h2>Follow-up <span class="count" id="fuCount"></span></h2>
+    <p class="small muted" style="margin-top:-6px">From the follow-up agent: issues a CSP raised 3 or more times in 30 days, and open items from calls past their due time.</p>
+    <div id="fuList"></div>
+  </section>
+
   <div class="section-title">All tickets</div>
   <section class="panel" style="--tone:var(--c5)">
     <div class="filters">
@@ -85,12 +91,13 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {
     <span class="small muted" id="updated"></span></div>`;
   $("rmSel").value = RM;
   if (me.role === "rm") $("rmSel").disabled = true;
-  $("rmSel").onchange = e => { RM = e.target.value; localStorageSet(`rm_id:${ME.id}`, RM); refresh(); };
+  $("rmSel").onchange = e => { RM = e.target.value; localStorageSet(`rm_id:${ME.id}`, RM); refresh(); loadFollowup(); };
   $("fCat").innerHTML += Object.entries(CONFIG.categories).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("") + `<option value="unclassified">Unclassified</option>`;
   ["fStatus", "fCat"].forEach(id => $(id).onchange = renderTickets);
   $("fSearch").oninput = renderTickets;
   $("drawerBg").onclick = closeDrawer;
   refresh(); setInterval(refresh, 5000);
+  loadFollowup(); setInterval(loadFollowup, 60000);
 })();
 
 const rmq = () => RM ? `rm_id=${RM}&` : "";
@@ -130,6 +137,24 @@ async function refresh() {
   $("intentBars").innerHTML = m.intents.slice(0, 6).map(i => `<div class="bar-row" style="--tone:var(${catTone(i.intent)})"><div>${catChip(i.intent, i.label)}<div class="bar"><i style="width:${100 * i.count / maxI}%"></i></div></div><div class="mono" style="text-align:right">${i.count}</div></div>`).join("") || `<div class="empty small">No calls yet</div>`;
   $("updated").textContent = "updated " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   renderTickets();
+}
+
+// Follow-up agent flags (app/followup.py, read-only). Overdue tickets are already in the KPIs and the table.
+async function loadFollowup() {
+  let d;
+  try { d = await api(`api/followup/flags?${rmq()}status=open`); } catch (e) { return; }
+  const rows = (d.flags || []).filter(f => f.kind !== "overdue_ticket");
+  $("fuPanel").style.display = (d.followup && d.followup.enabled) || rows.length ? "" : "none";
+  $("fuCount").textContent = rows.length || "";
+  rows.sort((a, b) => (a.kind === "repeat_issue" ? 0 : 1) - (b.kind === "repeat_issue" ? 0 : 1) || b.opened_at - a.opened_at);
+  $("fuList").innerHTML = rows.length ? rows.slice(0, 12).map(f => f.kind === "repeat_issue"
+    ? `<div class="esc-card high"${f.ticket_id ? ` onclick="openTicket(${f.ticket_id})"` : ""}><b>${esc(f.csp_name || f.csp_code || "CSP")}</b>
+        <div class="small">Raised ${f.count} times in ${d.followup.repeat_days} days: ${catChip(f.category)}</div>
+        <div class="small muted">${esc(f.csp_code || "")}${f.ticket_no ? " · latest " + esc(f.ticket_no) : ""}</div></div>`
+    : `<div class="esc-card medium"${f.ticket_id ? ` onclick="openTicket(${f.ticket_id})"` : ""}><b>${esc(f.csp_name || f.csp_code || "CSP")}</b>
+        <div class="small">${esc(f.evidence.item || "")}</div>
+        <div class="small muted">owner ${esc(f.evidence.owner || "-")} · due “${esc(f.evidence.due_text || "")}” · <span class="overdue">overdue ${span(Date.now() / 1000 - f.due_at)}</span></div></div>`).join("")
+    : `<div class="empty small">Nothing to follow up.</div>`;
 }
 
 function slaText(t) {
