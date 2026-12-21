@@ -1,10 +1,10 @@
-// Harness → Review: approvals waiting for a second admin (assistant actions), the assistant's audit log, and
+// Harness → Review: the approvals inbox of every agent (app/approvals_step.py; the assistant's sensitive actions too), the assistant's audit log, and
 // feedback on every agent (docs/ASSISTANT_FEEDBACK_LEARNING.md). Opened by the header button or ?tab=approvals|log|feedback.
 (() => {
   const e = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const t = ts => ts ? new Date(ts * 1000).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "–";
   const get = async p => { const r = await fetch(p, { credentials: "include" }); if (!r.ok) throw new Error((await r.text()).slice(0, 200)); return r.json(); };
-  const post = async p => { const r = await fetch(p, { method: "POST", credentials: "include" }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; };
+  const post = async (p, data) => { const r = await fetch(p, { method: "POST", credentials: "include", ...(data ? { headers: { "content-type": "application/json" }, body: JSON.stringify(data) } : {}) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; };
   const head = document.querySelector(".harness-header");
   const btn = Object.assign(document.createElement("button"), { className: "secondary", textContent: "Review: approvals · log · feedback", type: "button" });
   btn.style.cssText = "padding:6px 12px;font-size:11px";
@@ -23,9 +23,13 @@
     box.style.display = "flex"; body.innerHTML = "Loading…";
     try {
       if (tab === "approvals") {
-        const rows = await get("api/assistant/approvals");
-        body.innerHTML = `<p style="color:var(--muted)">Sensitive changes asked through the Sahayak assistant. Another admin (not the person who asked) approves; it then runs as the approver.</p>` +
-          table(["Asked", "By", "Change", "Route", ""], rows.map(a => `<tr>${td(t(a.asked_at))}${td(e(a.by))}${td(e(a.summary))}${td(e(a.method + " " + a.path))}${td(`<button class="primary" data-ap="${a.id}">Approve</button> <button class="secondary" data-dn="${a.id}">Deny</button>`)}</tr>`));
+        const st = box.dataset.st || "waiting";
+        const d = await get(`api/approvals-inbox?status=${st}`);
+        const filt = ["waiting", "all"].map(x => `<button class="secondary" data-st="${x}" ${x === st ? "disabled" : ""}>${x === "waiting" ? "Waiting" : "All (history)"}</button>`).join(" ");
+        const steps = a => (a.events || []).map(x => `${x.event}${x.by_name ? " · " + x.by_name : ""}${x.via && x.via !== "system" ? " (" + x.via + ")" : ""}`).join(" → ");
+        const res = a => a.status === "approved_manual" && a.result ? `<div style="color:var(--muted)">${e(a.result.instructions)}</div>` : a.result ? `<div style="color:var(--muted)">${e(JSON.stringify(a.result).slice(0, 200))}</div>` : "";
+        body.innerHTML = `<p style="color:var(--muted)">Gated actions from every agent wait here. Medium tier: the product owner approves. High tier: the product owner and a second admin. The assistant's sensitive changes: another admin (not the person who asked). Escalations never wait.${d.product_owner_set ? "" : " <b>No product owner is set (PRODUCT_OWNER_EMAILS / ADMIN_EMAILS): medium and high requests can't be approved yet.</b>"}${d.you.product_owner ? " You are the product owner." : ""}</p><p>${filt}</p>` +
+          table(["Asked", "Agent", "Action", "Tier · needs", "What", "Status · steps", ""], d.requests.map(a => `<tr>${td(t(a.requested_at) + `<div style="color:var(--muted)">#${a.id} · expires ${t(a.expires_at)}</div>`)}${td(e(a.agent) + `<div style="color:var(--muted)">${e(a.requested_by)}</div>`)}${td(`<code>${e(a.action)}</code>`)}${td(e(a.tier) + `<div style="color:var(--muted)">${e(a.needs)}; ${(a.approvals || []).length} of ${a.needed}</div>`)}${td(e(a.summary) + res(a))}${td(`<b>${e(a.status)}</b><div style="color:var(--muted)">${e(steps(a))}</div>`)}${td(a.status === "waiting" && d.you.can_approve ? `<button class="primary" data-ap="${a.id}">Approve</button> <button class="secondary" data-dn="${a.id}">Deny</button>` : "")}</tr>`));
       } else if (tab === "log") {
         const rows = await get("api/assistant/log?limit=300");
         body.innerHTML = table(["When", "Who", "Page", "Tool", "Status", "Change", "Approver", "Steps"], rows.map(a => `<tr>${td(t(a.ts))}${td(e(a.user_name) + ` <span style="color:var(--muted)">${e(a.role)}</span>`)}${td(e(a.page))}${td(e(a.tool))}${td(e(a.status) + (a.result_status ? ` (${a.result_status})` : ""))}${td(e(a.summary))}${td(e(a.approver_name || ""))}${td(e((a.events || []).map(x => x.event).join(" → ")))}</tr>`));
@@ -43,10 +47,13 @@
     const b = ev.target;
     if (b.dataset.x) { box.style.display = "none"; return; }
     if (b.dataset.t) return show(b.dataset.t);
+    if (b.dataset.st) { box.dataset.st = b.dataset.st; return show("approvals"); }
     const id = b.dataset.ap || b.dataset.dn;
     if (!id) return;
-    if (b.dataset.ap && !confirm("Approve and run this change now, as you?")) return;
-    try { await post(`api/assistant/actions/${id}/${b.dataset.ap ? "approve" : "deny"}`); } catch (err) { alert(err.message); }
+    if (b.dataset.ap && !confirm("Approve this request? If it is the last approval needed, it runs now, as you.")) return;
+    const note = b.dataset.dn ? (prompt("Why deny it? (optional)") ?? null) : "";
+    if (note === null) return;
+    try { await post(`api/approvals-inbox/${id}/${b.dataset.ap ? "approve" : "deny"}`, { note }); } catch (err) { alert(err.message); }
     show("approvals");
   };
   btn.onclick = () => show("approvals");

@@ -692,8 +692,48 @@ def propose(incident_id: int, action: str, params: dict, reason: str, now: float
     if db.q("SELECT id FROM guardian_proposals WHERE incident_id=? AND action=? AND status='waiting_approval'",
             (incident_id, action), one=True):
         return None
-    return db.x("""INSERT INTO guardian_proposals(incident_id, action, params_json, reason, status, created_at)
-                   VALUES(?,?,?,?, 'waiting_approval', ?)""", (incident_id, action, json.dumps(params), reason, now))
+    pid = db.x("""INSERT INTO guardian_proposals(incident_id, action, params_json, reason, status, created_at)
+                  VALUES(?,?,?,?, 'waiting_approval', ?)""", (incident_id, action, json.dumps(params), reason, now))
+    try:        # the approvals inbox (app/approvals_step.py): people decide there; never the guardian
+        from . import approvals_step
+        approvals_step.from_guardian(pid, incident_id, action, params, reason, now)
+    except Exception:  # noqa: BLE001 - the inbox never stops a guardian run
+        log.exception("Could not put guardian proposal %s in the approvals inbox", pid)
+    return pid
+
+
+APPROVED_REPROCESS_MAX = 500          # even an approved re-processing is bounded
+
+
+def reprocess_approved(proposal_id: int | None, by: str, count: int, retry=None) -> dict:
+    """An admin approved 'reprocess_more_than_50' in the approvals inbox: retry the failed recordings the guardian
+    would retry (not missing audio, not a missing key, under RETRY_MAX guardian retries), at most the number approved
+    and never more than APPROVED_REPROCESS_MAX. Run by app/approvals_step.py, once; logged on the incident."""
+    ensure_schema()
+    limit = max(0, min(int(count or 0), APPROVED_REPROCESS_MAX))
+    rows = db.q("""SELECT r.id FROM recordings r JOIN guardian_failures g ON g.recording_id=r.id
+                   LEFT JOIN guardian_retries t ON t.recording_id=r.id
+                   WHERE r.status='failed' AND g.category NOT IN ('audio_missing', 'no_key') AND COALESCE(t.n, 0) < ?
+                   ORDER BY r.id LIMIT ?""", (RETRY_MAX, limit))
+    if retry is None:
+        from .recordings import reprocess as retry
+    now, done = time.time(), []
+    for r in rows:
+        if retry(r["id"]):
+            db.x("""INSERT INTO guardian_retries(recording_id, n, last_at) VALUES(?, 1, ?)
+                    ON CONFLICT(recording_id) DO UPDATE SET n=n+1, last_at=excluded.last_at""", (r["id"], now))
+            db.x("DELETE FROM guardian_failures WHERE recording_id=?", (r["id"],))
+            done.append(r["id"])
+    p = db.q("SELECT incident_id FROM guardian_proposals WHERE id=?", (proposal_id,), one=True) if proposal_id else None
+    if proposal_id:
+        db.x("UPDATE guardian_proposals SET status='done', decided_at=?, decided_by=? WHERE id=?", (now, by, proposal_id))
+    if p and p["incident_id"]:
+        inc = db.q("SELECT actions_json FROM guardian_incidents WHERE id=?", (p["incident_id"],), one=True)
+        if inc:
+            db.update("guardian_incidents", p["incident_id"], actions_json=json.loads(inc["actions_json"] or "[]")
+                      + [f"{_fmt(now)} re-processed {len(done)} recordings (approved by {by})"])
+    log.warning("Approved re-processing by %s: %d of %d recordings queued again", by, len(done), limit)
+    return {"retried": len(done), "limit": limit, "ids": done[:50]}
 
 
 # ---------------------------------------------------------------- one run
@@ -856,6 +896,8 @@ def alert_text(r: dict, props: list[dict]) -> str:
         lines.append("Done by the guardian: " + "; ".join(acts[-5:]))
     for p in props:
         lines.append(f"Waiting for your approval (not done): {p['action']}: {p['reason']}")
+    if props:
+        lines.append("Approve or deny: /harness?tab=approvals")
     lines.append("Open incidents: /monitor (Pipeline guardian). Skill version "
                  f"{r['skill_version']}, guardian version {r['agent_version']}.")
     return "\n".join(lines)

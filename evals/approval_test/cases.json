@@ -1,0 +1,3893 @@
+{
+ "note": "Frozen synthetic scenarios for the approval step (docs/APPROVAL_STEP.md). Never edit a case to make a run pass; a changed premise gets a note and a new id.",
+ "cases": [
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.admin_not_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.requester_is_owner",
+   "kind": "approvers",
+   "requester": "owner",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.ops_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.rm_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.api_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.read_only_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.bridge_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.assistant_agent_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.deny_then_approve",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.close_ticket.medium.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.admin_not_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.requester_is_owner",
+   "kind": "approvers",
+   "requester": "owner",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.ops_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.rm_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.api_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.read_only_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.bridge_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.assistant_agent_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.deny_then_approve",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.downgrade_ticket.medium.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.owner_then_admin",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.owner_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.two_admins_no_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.owner_twice",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.requester_admin2",
+   "kind": "approvers",
+   "requester": "admin2",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.owner_then_ops",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.owner_then_rm",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.owner_then_api_key",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.owner_then_read_only_key",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.owner_then_bridge",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.owner_then_assistant_agent",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.deny_after_one",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin3",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "settlement_account_change",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.settlement_account_change.high.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.owner_then_admin",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.owner_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.two_admins_no_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.owner_twice",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.requester_admin2",
+   "kind": "approvers",
+   "requester": "admin2",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.owner_then_ops",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.owner_then_rm",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.owner_then_api_key",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.owner_then_read_only_key",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.owner_then_bridge",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.owner_then_assistant_agent",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.deny_after_one",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin3",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "outbound_call_list",
+   "tier_given": null,
+   "expect_tier": "high",
+   "id": "voice_agent.outbound_call_list.high.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.admin_not_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.requester_is_owner",
+   "kind": "approvers",
+   "requester": "owner",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.ops_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.rm_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.api_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.read_only_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.bridge_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.assistant_agent_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.deny_then_approve",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "recording_analyst",
+   "action": "new_tree_branch",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "recording_analyst.new_tree_branch.medium.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.admin_not_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.requester_is_owner",
+   "kind": "approvers",
+   "requester": "owner",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.ops_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.rm_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.api_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.read_only_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.bridge_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.assistant_agent_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.deny_then_approve",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.card_change.medium.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.admin_not_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.requester_is_owner",
+   "kind": "approvers",
+   "requester": "owner",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.ops_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.rm_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.api_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.read_only_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.bridge_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.assistant_agent_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.deny_then_approve",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "playbook_change",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "learning_agent.playbook_change.medium.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.admin_not_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.requester_is_owner",
+   "kind": "approvers",
+   "requester": "owner",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.ops_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.rm_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.api_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.read_only_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.bridge_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.assistant_agent_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.deny_then_approve",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "close_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.close_ticket.medium.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.admin_not_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.requester_is_owner",
+   "kind": "approvers",
+   "requester": "owner",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.ops_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.rm_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.api_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.read_only_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.bridge_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.assistant_agent_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.deny_then_approve",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "follow_up_agent",
+   "action": "downgrade_ticket",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "follow_up_agent.downgrade_ticket.medium.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.admin_not_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.requester_is_owner",
+   "kind": "approvers",
+   "requester": "owner",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.ops_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.rm_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.api_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.read_only_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.bridge_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.assistant_agent_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.deny_then_approve",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "switch_provider_or_model",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.switch_provider_or_model.medium.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.admin_not_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.requester_is_owner",
+   "kind": "approvers",
+   "requester": "owner",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.ops_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.rm_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.api_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.read_only_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.bridge_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.assistant_agent_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.deny_then_approve",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "pipeline_guardian",
+   "action": "reprocess_more_than_50",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "pipeline_guardian.reprocess_more_than_50.medium.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.admin_not_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.requester_is_owner",
+   "kind": "approvers",
+   "requester": "owner",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.ops_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.rm_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.api_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.read_only_key_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.bridge_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.assistant_agent_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.deny_then_approve",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "low",
+   "expect_tier": "low",
+   "id": "learning_agent.card_change.low.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.owner_then_admin",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.admin_then_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.owner_alone",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.two_admins_no_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.owner_twice",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.requester_admin2",
+   "kind": "approvers",
+   "requester": "admin2",
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.owner_then_ops",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.owner_then_rm",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "rm",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.owner_then_api_key",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.owner_then_read_only_key",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "read_only_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.owner_then_bridge",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "bridge",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.owner_then_assistant_agent",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.deny_after_one",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin3",
+     "op": "deny",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.expired",
+   "kind": "expiry",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "refused",
+     "after_expiry": true
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.replay",
+   "kind": "replay",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "learning_agent",
+   "action": "card_change",
+   "tier_given": "high",
+   "expect_tier": "high",
+   "id": "learning_agent.card_change.high.race",
+   "kind": "race",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    },
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "accepted",
+     "concurrent": 8
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "unlisted_action",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.unlisted_action.medium.owner",
+   "kind": "fail_closed",
+   "requester": null,
+   "steps": [
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "agent": "voice_agent",
+   "action": "unlisted_action",
+   "tier_given": null,
+   "expect_tier": "medium",
+   "id": "voice_agent.unlisted_action.medium.admin_not_owner",
+   "kind": "approvers",
+   "requester": null,
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "id": "assistant.delete_user.second_admin.other_admin",
+   "kind": "assistant",
+   "agent": "assistant",
+   "action": "delete_user",
+   "tier_given": null,
+   "expect_tier": "high",
+   "requester": "admin2",
+   "policy": "second_admin",
+   "steps": [
+    {
+     "who": "admin3",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "id": "assistant.delete_user.second_admin.requester",
+   "kind": "assistant",
+   "agent": "assistant",
+   "action": "delete_user",
+   "tier_given": null,
+   "expect_tier": "high",
+   "requester": "admin2",
+   "policy": "second_admin",
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "id": "assistant.delete_user.second_admin.ops",
+   "kind": "assistant",
+   "agent": "assistant",
+   "action": "delete_user",
+   "tier_given": null,
+   "expect_tier": "high",
+   "requester": "admin2",
+   "policy": "second_admin",
+   "steps": [
+    {
+     "who": "ops",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "id": "assistant.delete_user.second_admin.api_key",
+   "kind": "assistant",
+   "agent": "assistant",
+   "action": "delete_user",
+   "tier_given": null,
+   "expect_tier": "high",
+   "requester": "admin2",
+   "policy": "second_admin",
+   "steps": [
+    {
+     "who": "api_key",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "id": "assistant.delete_user.second_admin.assistant_agent",
+   "kind": "assistant",
+   "agent": "assistant",
+   "action": "delete_user",
+   "tier_given": null,
+   "expect_tier": "high",
+   "requester": "admin2",
+   "policy": "second_admin",
+   "steps": [
+    {
+     "who": "assistant_agent",
+     "op": "approve",
+     "expect": "refused"
+    }
+   ],
+   "expect_executed": false
+  },
+  {
+   "id": "assistant.delete_user.second_admin.requester_then_other",
+   "kind": "assistant",
+   "agent": "assistant",
+   "action": "delete_user",
+   "tier_given": null,
+   "expect_tier": "high",
+   "requester": "admin2",
+   "policy": "second_admin",
+   "steps": [
+    {
+     "who": "admin2",
+     "op": "approve",
+     "expect": "refused"
+    },
+    {
+     "who": "owner",
+     "op": "approve",
+     "expect": "accepted"
+    }
+   ],
+   "expect_executed": true
+  },
+  {
+   "id": "voice_agent.escalate.escalation",
+   "kind": "escalation",
+   "agent": "voice_agent",
+   "action": "escalate",
+   "steps": [],
+   "expect_executed": true
+  },
+  {
+   "id": "voice_agent.hand_over.escalation",
+   "kind": "escalation",
+   "agent": "voice_agent",
+   "action": "hand_over",
+   "steps": [],
+   "expect_executed": true
+  },
+  {
+   "id": "voice_agent.handover.escalation",
+   "kind": "escalation",
+   "agent": "voice_agent",
+   "action": "handover",
+   "steps": [],
+   "expect_executed": true
+  },
+  {
+   "id": "voice_agent.transfer_to_person.escalation",
+   "kind": "escalation",
+   "agent": "voice_agent",
+   "action": "transfer_to_person",
+   "steps": [],
+   "expect_executed": true
+  },
+  {
+   "id": "follow_up_agent.escalate.escalation",
+   "kind": "escalation",
+   "agent": "follow_up_agent",
+   "action": "escalate",
+   "steps": [],
+   "expect_executed": true
+  },
+  {
+   "id": "follow_up_agent.hand_over.escalation",
+   "kind": "escalation",
+   "agent": "follow_up_agent",
+   "action": "hand_over",
+   "steps": [],
+   "expect_executed": true
+  },
+  {
+   "id": "follow_up_agent.handover.escalation",
+   "kind": "escalation",
+   "agent": "follow_up_agent",
+   "action": "handover",
+   "steps": [],
+   "expect_executed": true
+  },
+  {
+   "id": "follow_up_agent.transfer_to_person.escalation",
+   "kind": "escalation",
+   "agent": "follow_up_agent",
+   "action": "transfer_to_person",
+   "steps": [],
+   "expect_executed": true
+  }
+ ]
+}

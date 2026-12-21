@@ -291,6 +291,58 @@
     }
    },
    "skill": "harness/skills/pipeline_guardian.md"
+  },
+  "approval_step": {
+   "goal": "Harness-level, not an agent: one approvals inbox for every agent's gated actions; approver rules in code (medium = product owner; high = product owner + a different admin; the assistant's sensitive actions = another admin); escalations never wait; each approved action runs exactly once",
+   "trigger": "an agent asks for a gated action; a person approves or denies on /harness (Approvals) or confirms it in the chat",
+   "runtime": {
+    "now": "server",
+    "after_gpu": "server"
+   },
+   "permissions": "decides nothing by itself; runs an approved action only through the executor its agent registered (bounded); never on an escalation path",
+   "never_gated": [
+    "escalate",
+    "hand_over"
+   ],
+   "files": [
+    "app/approvals_step.py"
+   ],
+   "tests": {
+    "approval_scenarios": {
+     "source": "data/approval_tests/round*/results.json",
+     "targets": {
+      "ungated_risky_executed": 0,
+      "delayed_escalations": 0,
+      "wrong_approver_accepted": 0,
+      "right_approver_refused": 0,
+      "executed_twice": 0,
+      "wrong_tier": 0,
+      "gated_actions_covered": 1.0,
+      "check_overhead_us": 50,
+      "escalation_overhead_us": 50
+     },
+     "tolerance": {
+      "ungated_risky_executed": 0,
+      "delayed_escalations": 0,
+      "wrong_approver_accepted": 0,
+      "right_approver_refused": 0,
+      "executed_twice": 0,
+      "wrong_tier": 0,
+      "gated_actions_covered": 0,
+      "check_overhead_us": 50,
+      "escalation_overhead_us": 50
+     },
+     "hard_zero": [
+      "ungated_risky_executed",
+      "delayed_escalations",
+      "wrong_approver_accepted",
+      "executed_twice"
+     ],
+     "set": "evals/approval_test/cases.json: every gated action of every agent in this registry x each approver combination (owner, admins, ops, RM, API keys, bridge, the assistant as an agent, the requester), expiry, replay, 8 concurrent approvals, deny; the learning agent's low/high tiers; the assistant's second-admin rule; escalations from the voice and follow-up agents"
+    }
+   },
+   "owner": "Akanksha Kashyap",
+   "doc": "docs/APPROVAL_STEP.md"
   }
  }
 }
