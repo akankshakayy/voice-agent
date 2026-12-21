@@ -1,0 +1,130 @@
+{
+ "tree": {
+  "use_cases": [
+   {
+    "id": "wallet",
+    "label": "Wallet",
+    "description": "Synthetic wallet topics",
+    "sub_cases": [
+     {
+      "id": "wallet_withdrawal",
+      "label": "Withdrawal pending",
+      "description": "Synthetic",
+      "sub_sub_cases": [
+       {
+        "id": "wallet_withdrawal_general",
+        "label": "general",
+        "description": "Withdrawal not reached the bank",
+        "instances": [
+         "9001.0",
+         "9002.0"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "device",
+    "label": "Device",
+    "description": "Synthetic device topics",
+    "sub_cases": [
+     {
+      "id": "device_mapping_x",
+      "label": "Device mapping",
+      "description": "Synthetic",
+      "sub_sub_cases": [
+       {
+        "id": "device_mapping_x_general",
+        "label": "general",
+        "description": "Map a device to the CSP",
+        "instances": [
+         "9003.0",
+         "9004.0"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "missing": [],
+ "doubled": [],
+ "unknown": [],
+ "skipped": [],
+ "proposed": [
+  {
+   "use_case_id": "wallet",
+   "use_case_label": "Wallet",
+   "sub_case": {
+    "id": "wallet_wallet_debit_query",
+    "label": "Wallet debit query"
+   },
+   "id": "wallet_wallet_debit_query_general",
+   "label": "general",
+   "description": "CSP asks about a wallet debit",
+   "instances": [
+    "9010.0"
+   ]
+  },
+  {
+   "use_case_id": "device",
+   "use_case_label": "Device",
+   "sub_case": {
+    "id": "device_printer_order",
+    "label": "Printer order"
+   },
+   "id": "device_printer_order_general",
+   "label": "general",
+   "description": "CSP wants a printer",
+   "instances": [
+    "9011.0",
+    "9012.0"
+   ]
+  },
+  {
+   "use_case_id": "device",
+   "use_case_label": "Device",
+   "sub_case": {
+    "id": "device_scanner_order",
+    "label": "Scanner order"
+   },
+   "id": "device_scanner_order_general",
+   "label": "general",
+   "description": "CSP wants a scanner",
+   "instances": [
+    "9013.0"
+   ]
+  },
+  {
+   "use_case_id": "training",
+   "use_case_label": "Training",
+   "sub_case": {
+    "id": "training_app_demo",
+    "label": "App demo"
+   },
+   "id": "training_app_demo_general",
+   "label": "general",
+   "description": "CSP asks for an app demo",
+   "instances": [
+    "9014.0",
+    "9015.0"
+   ]
+  },
+  {
+   "use_case_id": "misc",
+   "use_case_label": "Misc",
+   "sub_case": {
+    "id": "misc_chat",
+    "label": "Chat"
+   },
+   "id": "misc_chat_general",
+   "label": "general",
+   "description": "Small talk",
+   "instances": [
+    "9016.0"
+   ]
+  }
+ ]
+}
