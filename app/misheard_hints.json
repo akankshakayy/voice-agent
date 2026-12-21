@@ -1,0 +1,4 @@
+{
+ "_doc": "Misheard-word hints pinned by the learning agent (low tier, docs/LEARNING_AGENT.md): pairs that people corrected on several calls but that miss one rule of app/misheard.py (usually 'fixed by 2 people'). app/misheard.py adds them to the prompts' hint next to the automatic pairs; a pair blocked on the recordings page stays out. Changed only through a proposal: auto-applied when the card and recognition tests are not worse (after 2 clean cycles), otherwise approved by the product owner; one-click rollback on /harness.",
+ "pairs": []
+}

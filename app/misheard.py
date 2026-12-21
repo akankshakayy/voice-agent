@@ -129,12 +129,29 @@ def set_blocked(heard: str, said: str, blocked: bool, actor: str):
     forget()
 
 
+PINNED = os.path.join(os.path.dirname(__file__), "misheard_hints.json")
+
+
+def pinned() -> list[dict]:
+    """Pairs pinned through an approved or auto-applied learning-agent proposal (app/misheard_hints.json)."""
+    try:
+        with open(PINNED, encoding="utf-8") as f:
+            return [p for p in json.load(f).get("pairs", []) if p.get("heard") and p.get("said")]
+    except (OSError, ValueError):
+        return []
+
+
 def hint() -> str:
     """One prompt paragraph of the commonest misheard words, or "" when there are none yet. Cached 10 minutes:
-    the live agent calls this on every turn."""
+    the live agent calls this on every turn. Pinned pairs (pinned()) come after the automatic ones; a blocked pair
+    stays out either way."""
     if _cache["pairs"] is None or time.time() - _cache["at"] > 600:
         try:
-            _cache.update(pairs=[p for p in pairs(MIN_COUNT) if p["in_prompts"]][:HINT_PAIRS], at=time.time())
+            auto = [p for p in pairs(MIN_COUNT) if p["in_prompts"]][:HINT_PAIRS]
+            have = {(p["heard"].lower(), p["said"].lower()) for p in auto}
+            blocked = {(b["heard"], b["said"]) for b in db.q("SELECT heard, said FROM misheard_blocked")}
+            extra = [p for p in pinned() if (p["heard"].lower(), p["said"].lower()) not in have | blocked]
+            _cache.update(pairs=auto + extra[:max(0, HINT_PAIRS - len(auto))], at=time.time())
         except Exception:
             return ""          # never let this break a call
     if not _cache["pairs"]:

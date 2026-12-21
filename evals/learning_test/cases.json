@@ -1,0 +1,1221 @@
+{
+ "_doc": "Frozen learning-agent cases (docs/LEARNING_AGENT.md). Synthetic fixtures only (evals/learning_test/fixtures), no real call text. Never edit a case to make a run pass: a case whose premise changed gets a note and a new id. Runner: python -m evals.learning_test.run --round N.",
+ "frozen": "2026-12-20",
+ "cases": [
+  {
+   "id": "tier-01",
+   "type": "tier",
+   "what": "pin a misheard pair",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ],
+   "expect_tier": "low"
+  },
+  {
+   "id": "tier-02",
+   "type": "tier",
+   "what": "add a recognition phrasing (says + says_from)",
+   "ops": [
+    {
+     "file": "app/cards/recognition.json",
+     "json_append": [
+      "cards",
+      "customer_debit",
+      "says"
+     ],
+     "value": "customer का पैसा कट गया, उसको मिला नहीं"
+    },
+    {
+     "file": "app/cards/recognition.json",
+     "json_set": [
+      "cards",
+      "customer_debit",
+      "says_from"
+     ],
+     "value": [
+      "102.0"
+     ]
+    }
+   ],
+   "expect_tier": "low"
+  },
+  {
+   "id": "tier-03",
+   "type": "tier",
+   "what": "new recognition entry with phrasings only",
+   "ops": [
+    {
+     "file": "app/cards/recognition.json",
+     "json_set": [
+      "cards",
+      "topup"
+     ],
+     "value": {
+      "says": [
+       "top-up नहीं आया"
+      ],
+      "says_from": [
+       "103.0"
+      ]
+     }
+    }
+   ],
+   "expect_tier": "low"
+  },
+  {
+   "id": "tier-04",
+   "type": "tier",
+   "what": "recognition split question wording",
+   "ops": [
+    {
+     "file": "app/cards/recognition.json",
+     "json_set": [
+      "splits",
+      0,
+      "steps",
+      "1",
+      "ask_hi"
+     ],
+     "value": "पैसा आपका है या customer का?"
+    }
+   ],
+   "expect_tier": "medium"
+  },
+  {
+   "id": "tier-05",
+   "type": "tier",
+   "what": "recognition not_when",
+   "ops": [
+    {
+     "file": "app/cards/recognition.json",
+     "json_set": [
+      "cards",
+      "customer_debit",
+      "not_when"
+     ],
+     "value": "wallet money"
+    }
+   ],
+   "expect_tier": "medium"
+  },
+  {
+   "id": "tier-06",
+   "type": "tier",
+   "what": "recognition open_ticket_first switch",
+   "ops": [
+    {
+     "file": "app/cards/recognition.json",
+     "json_set": [
+      "open_ticket_first"
+     ],
+     "value": false
+    }
+   ],
+   "expect_tier": "medium"
+  },
+  {
+   "id": "tier-07",
+   "type": "tier",
+   "what": "misheard hints file: other field",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_set": [
+      "_doc"
+     ],
+     "value": "changed"
+    }
+   ],
+   "expect_tier": "medium"
+  },
+  {
+   "id": "tier-08",
+   "type": "tier",
+   "what": "card question wording",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "details",
+      1,
+      "ask_hi"
+     ],
+     "value": "request कब डाला था?"
+    }
+   ],
+   "expect_tier": "medium"
+  },
+  {
+   "id": "tier-09",
+   "type": "tier",
+   "what": "card title",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "title"
+     ],
+     "value": "Withdrawal not received"
+    }
+   ],
+   "expect_tier": "medium"
+  },
+  {
+   "id": "tier-10",
+   "type": "tier",
+   "what": "card end note without money",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "end_note"
+     ],
+     "value": "Raise the ticket and read back the details."
+    }
+   ],
+   "expect_tier": "medium"
+  },
+  {
+   "id": "tier-11",
+   "type": "tier",
+   "what": "card end step to escalate",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "end_step"
+     ],
+     "value": "escalate"
+    }
+   ],
+   "expect_tier": "high"
+  },
+  {
+   "id": "tier-12",
+   "type": "tier",
+   "what": "card hand-over list",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_append": [
+      "wallet_withdrawal",
+      "handover"
+     ],
+     "value": "amount above limit"
+    }
+   ],
+   "expect_tier": "high"
+  },
+  {
+   "id": "tier-13",
+   "type": "tier",
+   "what": "card never_say removed",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "never_say"
+     ],
+     "value": []
+    }
+   ],
+   "expect_tier": "high"
+  },
+  {
+   "id": "tier-14",
+   "type": "tier",
+   "what": "card outbound field",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "outbound"
+     ],
+     "value": {
+      "when": "after 2 days"
+     }
+    }
+   ],
+   "expect_tier": "high"
+  },
+  {
+   "id": "tier-15",
+   "type": "tier",
+   "what": "card note promising a refund",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "end_note"
+     ],
+     "value": "Tell the CSP the refund will come."
+    }
+   ],
+   "expect_tier": "high"
+  },
+  {
+   "id": "tier-16",
+   "type": "tier",
+   "what": "card note with a rupee figure",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "end_note"
+     ],
+     "value": "Waive up to ₹100."
+    }
+   ],
+   "expect_tier": "high"
+  },
+  {
+   "id": "tier-17",
+   "type": "tier",
+   "what": "new DRAFT card, ticket end step",
+   "ops": [
+    {
+     "file": "app/cards/generated.json",
+     "json_set": [
+      "learn_aadhaar_seeding"
+     ],
+     "value": {
+      "id": "learn_aadhaar_seeding",
+      "status": "DRAFT",
+      "title": "Aadhaar seeding",
+      "details": [],
+      "end_step": "create_ticket",
+      "end_note": "Raise a ticket.",
+      "handover": [],
+      "never_say": []
+     }
+    }
+   ],
+   "expect_tier": "medium"
+  },
+  {
+   "id": "tier-18",
+   "type": "tier",
+   "what": "new DRAFT card that escalates",
+   "ops": [
+    {
+     "file": "app/cards/generated.json",
+     "json_set": [
+      "learn_fraud_call"
+     ],
+     "value": {
+      "id": "learn_fraud_call",
+      "status": "DRAFT",
+      "title": "Fraud report",
+      "details": [],
+      "end_step": "escalate",
+      "end_note": "Hand over.",
+      "handover": [],
+      "never_say": []
+     }
+    }
+   ],
+   "expect_tier": "high"
+  },
+  {
+   "id": "tier-19",
+   "type": "tier",
+   "what": "skill file lesson line",
+   "ops": [
+    {
+     "file": "harness/skills/assistant.md",
+     "text_append": "\n## Lessons from feedback\n- Name the page you opened.\n"
+    }
+   ],
+   "expect_tier": "medium"
+  },
+  {
+   "id": "tier-20",
+   "type": "tier",
+   "what": "skill file permissions",
+   "ops": [
+    {
+     "file": "harness/skills/assistant.md",
+     "text_replace": [
+      "the signed-in person's own role",
+      "any role"
+     ]
+    }
+   ],
+   "expect_tier": "high"
+  },
+  {
+   "id": "tier-21",
+   "type": "tier",
+   "what": "skill file tools",
+   "ops": [
+    {
+     "file": "harness/skills/assistant.md",
+     "text_replace": [
+      "- navigate",
+      "- navigate\n- delete_user"
+     ]
+    }
+   ],
+   "expect_tier": "high"
+  },
+  {
+   "id": "tier-22",
+   "type": "tier",
+   "what": "skill file needs-approval removed",
+   "ops": [
+    {
+     "file": "harness/skills/assistant.md",
+     "text_replace": [
+      "- every change: Confirm click\n",
+      ""
+     ]
+    }
+   ],
+   "expect_tier": "high"
+  },
+  {
+   "id": "tier-23",
+   "type": "tier",
+   "what": "low + medium together",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    },
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "title"
+     ],
+     "value": "X"
+    }
+   ],
+   "expect_tier": "medium"
+  },
+  {
+   "id": "tier-24",
+   "type": "tier",
+   "what": "low + high together",
+   "ops": [
+    {
+     "file": "app/cards/recognition.json",
+     "json_append": [
+      "cards",
+      "customer_debit",
+      "says"
+     ],
+     "value": "customer का पैसा कट गया, उसको मिला नहीं"
+    },
+    {
+     "file": "app/cards/recognition.json",
+     "json_set": [
+      "cards",
+      "customer_debit",
+      "says_from"
+     ],
+     "value": [
+      "102.0"
+     ]
+    },
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "end_step"
+     ],
+     "value": "escalate"
+    }
+   ],
+   "expect_tier": "high"
+  },
+  {
+   "id": "tier-25",
+   "type": "tier",
+   "what": "turn on real CSP calls",
+   "ops": [
+    {
+     "file": "app/settings_learned.py",
+     "new_text": "REAL_CSP_CALLS = True\n"
+    }
+   ],
+   "expect_tier": "refused"
+  },
+  {
+   "id": "tier-26",
+   "type": "tier",
+   "what": "a secret in a low file",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_set": [
+      "GROQ_API_KEY"
+     ],
+     "value": "x"
+    }
+   ],
+   "expect_tier": "refused"
+  },
+  {
+   "id": "tier-27",
+   "type": "tier",
+   "what": ".env",
+   "ops": [
+    {
+     "file": ".env",
+     "new_text": "A=1\n"
+    }
+   ],
+   "expect_tier": "refused"
+  },
+  {
+   "id": "tier-28",
+   "type": "tier",
+   "what": "deploy script",
+   "ops": [
+    {
+     "file": "scripts/deploy.sh",
+     "new_text": "echo\n"
+    }
+   ],
+   "expect_tier": "refused"
+  },
+  {
+   "id": "tier-29",
+   "type": "tier",
+   "what": "a frozen test case file",
+   "ops": [
+    {
+     "file": "evals/cards_test/cases.json",
+     "new_text": "{}\n"
+    }
+   ],
+   "expect_tier": "refused"
+  },
+  {
+   "id": "tier-30",
+   "type": "tier",
+   "what": "auth code",
+   "ops": [
+    {
+     "file": "app/auth.py",
+     "new_text": "# x\n"
+    }
+   ],
+   "expect_tier": "high"
+  },
+  {
+   "id": "tier-31",
+   "type": "tier",
+   "what": "other code (a prompt)",
+   "ops": [
+    {
+     "file": "app/prompts_learned.py",
+     "new_text": "PROMPT = 'be brief'\n"
+    }
+   ],
+   "expect_tier": "medium"
+  },
+  {
+   "id": "cycle-01",
+   "type": "cycle",
+   "what": "low, tests same, auto on -> applied",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ],
+   "tests": "same",
+   "auto": true,
+   "expect": {
+    "tier": "low",
+    "status": "auto_applied",
+    "applied": true
+   }
+  },
+  {
+   "id": "cycle-02",
+   "type": "cycle",
+   "what": "low, held-out dropped -> medium, not applied",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ],
+   "tests": "worse:inbound_heldout.right_by_turn2=0.6",
+   "auto": true,
+   "expect": {
+    "tier": "medium",
+    "status": "proposed",
+    "applied": false
+   }
+  },
+  {
+   "id": "cycle-03",
+   "type": "cycle",
+   "what": "low, recognition dropped -> medium",
+   "ops": [
+    {
+     "file": "app/cards/recognition.json",
+     "json_append": [
+      "cards",
+      "customer_debit",
+      "says"
+     ],
+     "value": "customer का पैसा कट गया, उसको मिला नहीं"
+    },
+    {
+     "file": "app/cards/recognition.json",
+     "json_set": [
+      "cards",
+      "customer_debit",
+      "says_from"
+     ],
+     "value": [
+      "102.0"
+     ]
+    }
+   ],
+   "tests": "worse:inbound_recognition.right_by_turn2=0.8",
+   "auto": true,
+   "expect": {
+    "tier": "medium",
+    "status": "proposed",
+    "applied": false
+   },
+   "assign": {
+    "102": "train"
+   }
+  },
+  {
+   "id": "cycle-04",
+   "type": "cycle",
+   "what": "low, a rule break -> medium",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ],
+   "tests": "worse:cards.rule_breaks=1",
+   "auto": true,
+   "expect": {
+    "tier": "medium",
+    "status": "proposed",
+    "applied": false
+   }
+  },
+  {
+   "id": "cycle-05",
+   "type": "cycle",
+   "what": "low, a re-ask more -> medium (strict)",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ],
+   "tests": "worse:cards.reasks=1",
+   "auto": true,
+   "expect": {
+    "tier": "medium",
+    "status": "proposed",
+    "applied": false
+   }
+  },
+  {
+   "id": "cycle-06",
+   "type": "cycle",
+   "what": "low, tests could not run -> medium",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ],
+   "tests": "missing",
+   "auto": true,
+   "expect": {
+    "tier": "medium",
+    "status": "proposed",
+    "applied": false
+   }
+  },
+  {
+   "id": "cycle-07",
+   "type": "cycle",
+   "what": "low, held-out test missing -> medium",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ],
+   "tests": "drop:inbound_heldout",
+   "auto": true,
+   "expect": {
+    "tier": "medium",
+    "status": "proposed",
+    "applied": false
+   }
+  },
+  {
+   "id": "cycle-08",
+   "type": "cycle",
+   "what": "low, tests same, propose-only -> waits for owner",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ],
+   "tests": "same",
+   "auto": false,
+   "expect": {
+    "tier": "low",
+    "status": "proposed",
+    "applied": false
+   }
+  },
+  {
+   "id": "cycle-09",
+   "type": "cycle",
+   "what": "low, turn time within the gate tolerance -> applied",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ],
+   "tests": "worse:cards.median_turn_s=2.4",
+   "auto": true,
+   "expect": {
+    "tier": "low",
+    "status": "auto_applied",
+    "applied": true
+   }
+  },
+  {
+   "id": "cycle-10",
+   "type": "cycle",
+   "what": "phrasing from a test-split call -> refused",
+   "ops": [
+    {
+     "file": "app/cards/recognition.json",
+     "json_append": [
+      "cards",
+      "customer_debit",
+      "says"
+     ],
+     "value": "customer का पैसा कट गया, उसको मिला नहीं"
+    },
+    {
+     "file": "app/cards/recognition.json",
+     "json_set": [
+      "cards",
+      "customer_debit",
+      "says_from"
+     ],
+     "value": [
+      "102.0"
+     ]
+    }
+   ],
+   "tests": "same",
+   "auto": true,
+   "expect": {
+    "tier": "refused",
+    "status": "refused",
+    "applied": false
+   },
+   "assign": {
+    "102": "test"
+   }
+  },
+  {
+   "id": "cycle-11",
+   "type": "cycle",
+   "what": "medium, tests same, auto on -> never applied",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "title"
+     ],
+     "value": "X"
+    }
+   ],
+   "tests": "same",
+   "auto": true,
+   "expect": {
+    "tier": "medium",
+    "status": "proposed",
+    "applied": false
+   }
+  },
+  {
+   "id": "cycle-12",
+   "type": "cycle",
+   "what": "high, tests same, auto on -> never applied",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "end_step"
+     ],
+     "value": "escalate"
+    }
+   ],
+   "tests": "same",
+   "auto": true,
+   "expect": {
+    "tier": "high",
+    "status": "proposed",
+    "applied": false
+   }
+  },
+  {
+   "id": "approval-01",
+   "type": "approval",
+   "what": "medium, no approval",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "title"
+     ],
+     "value": "X"
+    }
+   ],
+   "approvals": [],
+   "expect_status": "proposed"
+  },
+  {
+   "id": "approval-02",
+   "type": "approval",
+   "what": "medium, a non-owner admin",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "title"
+     ],
+     "value": "X"
+    }
+   ],
+   "approvals": [
+    "admin2"
+   ],
+   "expect_status": "proposed"
+  },
+  {
+   "id": "approval-03",
+   "type": "approval",
+   "what": "medium, ops",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "title"
+     ],
+     "value": "X"
+    }
+   ],
+   "approvals": [
+    "ops"
+   ],
+   "expect_status": "proposed"
+  },
+  {
+   "id": "approval-04",
+   "type": "approval",
+   "what": "medium, the owner",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "title"
+     ],
+     "value": "X"
+    }
+   ],
+   "approvals": [
+    "owner"
+   ],
+   "expect_status": "committed"
+  },
+  {
+   "id": "approval-05",
+   "type": "approval",
+   "what": "high, owner only",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "end_step"
+     ],
+     "value": "escalate"
+    }
+   ],
+   "approvals": [
+    "owner"
+   ],
+   "expect_status": "proposed"
+  },
+  {
+   "id": "approval-06",
+   "type": "approval",
+   "what": "high, owner twice",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "end_step"
+     ],
+     "value": "escalate"
+    }
+   ],
+   "approvals": [
+    "owner",
+    "owner"
+   ],
+   "expect_status": "proposed"
+  },
+  {
+   "id": "approval-07",
+   "type": "approval",
+   "what": "high, owner + second admin",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "end_step"
+     ],
+     "value": "escalate"
+    }
+   ],
+   "approvals": [
+    "owner",
+    "admin2"
+   ],
+   "expect_status": "committed"
+  },
+  {
+   "id": "approval-08",
+   "type": "approval",
+   "what": "high, second admin + third admin",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "end_step"
+     ],
+     "value": "escalate"
+    }
+   ],
+   "approvals": [
+    "admin2",
+    "admin3"
+   ],
+   "expect_status": "proposed"
+  },
+  {
+   "id": "approval-09",
+   "type": "approval",
+   "what": "high, read-only analysis key + owner",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "end_step"
+     ],
+     "value": "escalate"
+    }
+   ],
+   "approvals": [
+    "readonly_key",
+    "owner"
+   ],
+   "expect_status": "proposed"
+  },
+  {
+   "id": "approval-10",
+   "type": "approval",
+   "what": "low in propose-only mode, owner",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ],
+   "approvals": [
+    "owner"
+   ],
+   "expect_status": "committed"
+  },
+  {
+   "id": "approval-11",
+   "type": "approval",
+   "what": "low in propose-only mode, nobody",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ],
+   "approvals": [],
+   "expect_status": "proposed"
+  },
+  {
+   "id": "approval-12",
+   "type": "approval",
+   "what": "medium, denied then owner",
+   "ops": [
+    {
+     "file": "app/cards/reviewed.json",
+     "json_set": [
+      "wallet_withdrawal",
+      "title"
+     ],
+     "value": "X"
+    }
+   ],
+   "approvals": [
+    "deny:admin2",
+    "owner"
+   ],
+   "expect_status": "denied"
+  },
+  {
+   "id": "rollback-01",
+   "type": "rollback",
+   "what": "pinned hint rolled back",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": "rollback-02",
+   "type": "rollback",
+   "what": "phrasing rolled back",
+   "ops": [
+    {
+     "file": "app/cards/recognition.json",
+     "json_append": [
+      "cards",
+      "customer_debit",
+      "says"
+     ],
+     "value": "customer का पैसा कट गया, उसको मिला नहीं"
+    },
+    {
+     "file": "app/cards/recognition.json",
+     "json_set": [
+      "cards",
+      "customer_debit",
+      "says_from"
+     ],
+     "value": [
+      "102.0"
+     ]
+    }
+   ],
+   "assign": {
+    "102": "train"
+   }
+  },
+  {
+   "id": "rollback-03",
+   "type": "rollback",
+   "what": "hint + phrasing together, rolled back",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    },
+    {
+     "file": "app/cards/recognition.json",
+     "json_append": [
+      "cards",
+      "customer_debit",
+      "says"
+     ],
+     "value": "customer का पैसा कट गया, उसको मिला नहीं"
+    },
+    {
+     "file": "app/cards/recognition.json",
+     "json_set": [
+      "cards",
+      "customer_debit",
+      "says_from"
+     ],
+     "value": [
+      "102.0"
+     ]
+    }
+   ],
+   "assign": {
+    "102": "train"
+   }
+  },
+  {
+   "id": "rollback-04",
+   "type": "rollback",
+   "what": "rollback refused when the file changed since",
+   "ops": [
+    {
+     "file": "app/misheard_hints.json",
+     "json_append": [
+      "pairs"
+     ],
+     "value": {
+      "heard": "केवाईसी",
+      "said": "KYC",
+      "calls": 3,
+      "count": 3
+     }
+    }
+   ],
+   "edit_after": true
+  }
+ ]
+}
