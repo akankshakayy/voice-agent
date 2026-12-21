@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
-from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, data_report, db, google_auth, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, voiceprint  # noqa: E402
+from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, data_report, db, google_auth, insights, insights_api, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, voiceprint  # noqa: E402
 from .logging_config import setup_logging  # noqa: E402
 from .seed import seed_if_demo  # noqa: E402
 from .taxonomy import CATEGORIES, SLOT_LABELS, STT_CONFIDENCE_MIN, INTENT_CONFIDENCE_MIN, MAX_MISUNDERSTOOD  # noqa
@@ -93,6 +93,8 @@ async def lifespan(_app):
     threading.Thread(target=autogmap.upload_queue_worker, args=(stop,), daemon=True, name="autogmap-upload-worker").start()
     threading.Thread(target=prachi_sync.sync_loop, args=(stop,), daemon=True, name="prachi-sync").start()
     threading.Thread(target=recordings.prachi_loop, args=(stop,), daemon=True, name="prachi-handoff").start()
+    # Insights agent (docs/INSIGHTS_AGENT.md): Monday draft of the weekly report; returns at once unless INSIGHTS_ENABLED=1
+    threading.Thread(target=insights.loop, args=(stop,), daemon=True, name="insights").start()
     # Read-only inventory of the live data (docs/DATA_LOCATIONS.md), once a minute after start-up
     report_timer = threading.Timer(60, data_report.run_safely)
     report_timer.daemon = True
@@ -104,6 +106,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Eko RM Voice Agent", version="0.1.0", lifespan=lifespan)
+app.include_router(insights_api.router)      # weekly report: /insights, /api/insights/... (app/insights_api.py)
 
 # Enable CORS for admin panel
 app.add_middleware(
@@ -143,7 +146,7 @@ DEVICE_PATHS = {"/api/uploader/ping", "/api/uploader/recordings", "/api/uploader
 STAFF = ("admin", "ops")                       # full access to calls, dashboards and metrics
 PAGE_ROLES = {"/": ("admin", "ops", "rm"), "/call": STAFF, "/ops": STAFF, "/harness": STAFF, "/rm": ("admin", "ops", "rm"),
               "/users": ("admin",), "/recordings": ("admin", "ops", "rm"), "/account": ("admin", "ops", "rm", "pending"),
-              "/metrics-trends": STAFF, "/admin": ("admin",), "/monitor": STAFF}  # Admin panel - admin role required
+              "/metrics-trends": STAFF, "/admin": ("admin",), "/monitor": STAFF, "/insights": STAFF}  # Admin panel - admin role required
 # All a not-yet-approved account can reach: its own account settings
 PENDING_OK = {"/pending", "/account", "/api/auth/me", "/api/auth/logout", "/api/auth/logout-all", "/api/auth/password",
               "/api/auth/email", "/api/auth/verify/resend", "/api/auth/activity"}

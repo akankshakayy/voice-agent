@@ -1,0 +1,1 @@
+{"release": "r0186", "commit": "a02613c", "ts": "2026-12-20 23:00", "versions": {"voice_agent": "7e226a280de3", "recording_analyst": "35b1389ad6af", "learning_agent": "91956c93a5f4"}, "note": "copied from harness/deployed.json on assistant-on-live; one row per deploy from here on (python -m harness.gate --mark-deployed should append)"}

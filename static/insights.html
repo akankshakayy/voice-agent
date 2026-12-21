@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly report · Eko Sahayak</title>
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="stylesheet" href="static/common.css">
+<script>try{var t=localStorage.getItem("eko-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+  .wrap { display: grid; grid-template-columns: 260px 1fr; gap: 20px; align-items: start; }
+  .list a { display: block; padding: 10px 12px; border-bottom: 1px solid var(--border); color: inherit; text-decoration: none; }
+  .list a.active { background: var(--surface-alt); border-left: 3px solid var(--accent); }
+  pre.report { white-space: pre-wrap; font: 13px/1.5 var(--font-body, system-ui); background: var(--surface); padding: 16px; border: 1px solid var(--border); border-radius: 6px; }
+  .checks { font-size: 13px; margin: 8px 0 12px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="top" id="nav"></header>
+<main>
+  <h1>Weekly report</h1>
+  <p class="muted small" id="intro">The insights agent drafts it every Monday. The product owner approves it; only then can it be sent to the manager.</p>
+  <div class="bar" id="poBar"></div>
+  <div class="wrap">
+    <div class="card list" id="list"><div class="muted small" style="padding:12px">Loading…</div></div>
+    <div id="detail"><p class="muted">Pick a week.</p></div>
+  </div>
+</main>
+<script src="static/common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const STATE = { po: false, sel: null };
+const statusBadge = s => `<span class="badge ${s === "sent" ? "b-ok" : s === "approved" ? "b-info" : s === "rejected" ? "b-bad" : "b-warn"}">${esc(s)}</span>`;
+
+async function loadList() {
+  const d = await api("api/insights/reports");
+  STATE.po = d.is_product_owner;
+  $("poBar").innerHTML = (STATE.po ? `<button class="secondary small" onclick="gen()">Build last week's draft again</button>` : "") +
+    `<span class="small muted">Writer: ${esc(d.writer.join(" → "))} · Monday draft ${d.enabled ? "on" : "off"} · manager address ${d.manager_set ? "set" : "not set"} · skill v${esc(d.skill_version)}</span>`;
+  $("list").innerHTML = d.reports.length ? d.reports.map(r => `<a href="#" data-id="${r.id}" class="${STATE.sel === r.id ? "active" : ""}"
+      onclick="show(${r.id});return false"><b>Week of ${esc(r.week_start)}</b><br>${statusBadge(r.status)}
+      <span class="small muted">${r.checks.ok ? "checks passed" : "checks FAILED"}</span></a>`).join("")
+    : `<div class="muted small" style="padding:12px">No report yet.</div>`;
+  const id = STATE.sel || Number(new URLSearchParams(location.search).get("report")) || d.reports[0]?.id;
+  if (id) show(id);
+}
+
+async function show(id) {
+  STATE.sel = id;
+  document.querySelectorAll(".list a").forEach(a => a.classList.toggle("active", Number(a.dataset.id) === id));
+  const r = await api(`api/insights/reports/${id}`);
+  const c = r.checks || {};
+  const acts = [];
+  if (STATE.po && r.status === "draft") acts.push(`<button onclick="act(${id},'approve')" ${c.ok ? "" : "disabled"}>Approve</button>`,
+    `<button class="secondary" onclick="rej(${id})">Reject</button>`);
+  if (STATE.po && r.status === "approved") acts.push(`<button onclick="act(${id},'send')">Send to the manager</button>`);
+  $("detail").innerHTML = `<div class="bar">${statusBadge(r.status)} ${acts.join(" ")}</div>
+    <div class="checks">Checks: ${c.figures} figures, ${c.figures_mismatched?.length ?? "?"} not matching the database,
+      ${c.pii_items} personal-data items, ${c.numbers_not_in_figures?.length ?? 0} numbers that are not figures,
+      ${c.dropped_sentences?.length ?? 0} summary sentence(s) dropped. Summary by ${esc(r.writer)}.
+      ${r.approved_by ? `<br>Approved by ${esc(r.approved_by)} ${fmtTime(r.approved_at)}.` : ""}
+      ${r.sent_at ? `<br>Sent ${fmtTime(r.sent_at)}.` : ""}${r.send_error ? `<br>Last send failed: ${esc(r.send_error)}` : ""}
+      ${r.reject_note ? `<br>Rejected: ${esc(r.reject_note)}` : ""}</div>
+    <pre class="report">${esc(r.text)}</pre>`;
+}
+
+async function act(id, what) {
+  if (what === "send" && !confirm("Send this report to the manager now?")) return;
+  try { await api(`api/insights/reports/${id}/${what}`, { method: "POST" }); toast(what === "send" ? "Sent" : "Approved"); }
+  catch (e) { alert(e.message); }
+  loadList();
+}
+async function rej(id) {
+  const note = prompt("What is wrong with it? (kept with the report)");
+  if (note === null) return;
+  try { await api(`api/insights/reports/${id}/reject`, { method: "POST", body: { note } }); } catch (e) { alert(e.message); }
+  loadList();
+}
+async function gen() {
+  try { const r = await api("api/insights/reports/generate", { method: "POST", body: {} }); STATE.sel = r.id; }
+  catch (e) { alert(e.message); }
+  loadList();
+}
+$("nav").innerHTML = navHtml("insights");
+loadList().catch(e => { $("list").innerHTML = `<div class="small" style="padding:12px">${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>
