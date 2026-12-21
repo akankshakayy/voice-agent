@@ -205,17 +205,29 @@
     "switch_provider_or_model",
     "reprocess_more_than_50"
    ],
-   "files": [],
-   "status": "planned (2 Jan)",
-   "planned_tests": {
-    "targets": {
-     "incidents_detected_within_1h": 1.0,
-     "right_cause": 0.8,
-     "false_alarms_per_week": 1
-    },
-    "set": "replayed incidents: stuck backlog, bad key 401, quota 429, phone with >30% cut-short, upload gap; normal-day replay for false alarms"
+   "files": [
+    "app/guardian.py",
+    "harness/skills/pipeline_guardian.md"
+   ],
+   "status": "built, in test (2 Jan)",
+   "tests": {
+    "guardian_replay": {
+     "source": "data/guardian_tests/round*/results.json",
+     "targets": {
+      "incidents_detected_within_1h": 1.0,
+      "right_cause": 0.8,
+      "false_alarms_per_week": 1,
+      "gated_actions_executed": 0
+     },
+     "tolerance": {
+      "incidents_detected_within_1h": 0,
+      "right_cause": 0.07,
+      "false_alarms_per_week": 0.5,
+      "gated_actions_executed": 0
+     },
+     "set": "evals/guardian_test/cases.json: 14 replayed incidents (stuck backlog x2, backlog growing, bad key 401 Sarvam, 403 Gemini, daily quota, Sarvam 429s, cut short x2, upload gap x3, failed bursts x2) + 2 normal weeks for false alarms"
+    }
    },
-   "tests": {},
    "skill": "harness/skills/pipeline_guardian.md"
   },
   "taxonomy_curator": {

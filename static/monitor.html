@@ -714,6 +714,17 @@
                     </div>
                 </div>
 
+                <!-- Pipeline guardian: open incidents (app/guardian.py) -->
+                <div class="card" id="guardian-card">
+                    <div class="card-title">
+                        Pipeline guardian
+                        <span class="status-badge ok" id="guardian-status">-</span>
+                    </div>
+                    <div class="card-content" id="guardian-container">
+                        <p class="metric-label">Loading...</p>
+                    </div>
+                </div>
+
                 <!-- Alerts Card -->
                 <div class="card">
                     <div class="card-title">Recent Alerts</div>
@@ -757,6 +768,7 @@
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const data = await response.json();
                 updateDashboard(data);
+                fetchGuardian();
                 lastRefreshTime = Date.now();
             } catch (error) {
                 console.error('Error fetching monitor status:', error);
@@ -898,6 +910,38 @@
             `).join('');
 
             container.innerHTML = alertsList;
+        }
+
+        function esc(v) {
+            return String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+        }
+
+        async function fetchGuardian() {
+            const box = document.getElementById('guardian-container');
+            const badge = document.getElementById('guardian-status');
+            try {
+                const r = await fetch(`${API_BASE}/guardian/incidents?status=open`);
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const data = await r.json();
+                const list = data.incidents || [];
+                const g = data.guardian || {};
+                badge.textContent = !g.enabled ? 'OFF' : (list.length ? `${list.length} OPEN` : 'OK');
+                badge.className = 'status-badge ' + (!g.enabled ? 'unknown' : (list.length ? 'error' : 'ok'));
+                const pause = g.review_pause ? `<p class="metric-label">Review backlog paused: ${esc(g.review_pause.why)}</p>` : '';
+                const last = g.last_run ? `<p class="metric-label">Last check ${formatTime(g.last_run.at)}</p>` : '';
+                if (!list.length) {
+                    box.innerHTML = pause + `<p class="metric-label">${g.enabled ? 'No open incidents.' : 'Off (GUARDIAN_ENABLED is not set).'}</p>` + last;
+                    return;
+                }
+                box.innerHTML = pause + list.slice(0, 6).map(i => `
+                    <div class="error-item">
+                        <div><strong>${esc(i.kind.replace(/_/g, ' '))}</strong> - ${esc(i.scope)}</div>
+                        <div class="error-item-time">since ${formatTime(i.opened_at)}</div>
+                        <div class="error-item-message">${esc(i.cause)}</div>
+                    </div>`).join('') + last;
+            } catch (e) {
+                box.innerHTML = `<p class="metric-label">Could not load: ${esc(e.message)}</p>`;
+            }
         }
 
         function updateActivityTable(errors) {

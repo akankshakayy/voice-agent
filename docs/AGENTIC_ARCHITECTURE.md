@@ -135,7 +135,8 @@ for the developer and agents are in `.claude/skills/sahayak-rules/SKILL.md`.
 - **Test set + targets:** replayed incidents (stuck backlog, bad key 401, quota 429, a phone with over 30%
   cut-short, an upload gap): every incident detected within 1 h, right cause ≥ 80%, at most 1 false alarm a week
   on a replay of normal days.
-- **Runs on:** server, mostly code; a small model writes the cause note. **Date:** 2 Jan.
+- **Runs on:** server, all code (cause notes from templates; a small free model may rephrase them later, never the
+  voice agent's Groq key). **Date:** 2 Jan. **Details:** [PIPELINE_GUARDIAN.md](PIPELINE_GUARDIAN.md).
 
 ### 8. Taxonomy curator
 - **Goal:** prepare the ops review of the use-case tree (new branches from new calls, merge suggestions with the
@@ -182,7 +183,7 @@ agent with gated actions.
 | Recording analyst | live | server (+ laptop grounding) | – |
 | Quality agent | release gate built; nightly + drift planned | laptop | 13 Jan |
 | Sahayak assistant | built, in test | server (own Groq account) | week of 21 Dec |
-| Pipeline guardian | planned | server | 2 Jan |
+| Pipeline guardian | built on branch `agent/pipeline-guardian`, replay test passing; not merged or deployed | server | 2 Jan |
 | Learning agent | planned | laptop → server | 13 Jan |
 | Taxonomy curator | planned | laptop → server | 13 Jan |
 | Follow-up agent | planned | server | 20 Jan |
@@ -248,3 +249,20 @@ agent with gated actions.
 re-asked details 0 -> 3, two-question turns 1 -> 5, rule breaks 0 -> 2, median turn 2.1 -> 3.3 s. Round 3 against
 itself passes. On the working tree today the gate blocks, correctly: the voice agent's code changed since the last
 measured round.
+
+### Pipeline guardian (20 Dec, built on branch `agent/pipeline-guardian`)
+
+- **Code:** `app/guardian.py`. It runs as a thread in the app every 15 min, and a minute after a provider error.
+  It is off unless `GUARDIAN_ENABLED=1`. Hooks in `app/recordings.py`: the runtime review pause, the provider error
+  hook, and the batch stopping at a refused Sarvam key.
+- **Records:** incidents and proposals are stored in the database (`guardian_incidents`, `guardian_proposals`). They
+  are readable at `GET /api/guardian/incidents` and `/api/guardian/proposals` (admin and ops) and on /monitor.
+- **Acts:**
+  - retries failed recordings (at most 2 per recording);
+  - pauses and resumes the review backlog;
+  - sends one alert per incident and at most one reminder a day.
+- **Never executes gated actions:** switching provider or model, or re-processing more than 50 recordings, is written
+  as a `waiting_approval` proposal instead.
+- **Instructions:** loaded from `harness/skills/pipeline_guardian.md` (skill_version 2), recorded with each incident.
+- **Test:** `evals/guardian_test/` has 14 replayed incidents and 2 normal weeks, frozen. The release gate reads
+  `guardian_replay` (`MEASURE` in `harness/gate.py`). Results: [PIPELINE_GUARDIAN.md](PIPELINE_GUARDIAN.md#tests).
