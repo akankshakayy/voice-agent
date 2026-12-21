@@ -186,7 +186,7 @@ agent with gated actions.
 | Learning agent | planned | laptop → server | 13 Jan |
 | Taxonomy curator | planned | laptop → server | 13 Jan |
 | Follow-up agent | planned | server | 20 Jan |
-| Insights agent | planned | server | 27 Jan |
+| Insights agent | built on branch `agent/insights`, in test (template summary; Monday draft off until `INSIGHTS_ENABLED=1`) | server | 27 Jan |
 | Outbound planner | planned | server | 3 Feb |
 
 ## The shared harness
@@ -248,3 +248,21 @@ agent with gated actions.
 re-asked details 0 -> 3, two-question turns 1 -> 5, rule breaks 0 -> 2, median turn 2.1 -> 3.3 s. Round 3 against
 itself passes. On the working tree today the gate blocks, correctly: the voice agent's code changed since the last
 measured round.
+
+### Insights agent (21 Dec, built on branch `agent/insights`)
+
+- **Code:** `app/insights.py` (figures, checks, draft/approve/send, the Monday job) and `app/insights_api.py`
+  (routes). A thread in the app builds last week's draft on Monday after 08:00 IST; off unless `INSIGHTS_ENABLED=1`.
+- **Numbers by code:** every figure keeps its SQL (or harness file and selector) and is run again before a draft can
+  be approved. A model, if one is set (`INSIGHTS_WRITER`), writes only placeholders; code fills in the values and
+  drops any sentence with a number of its own, an unknown figure, a trend without a figure, or personal data.
+  Default: template sentences, no model.
+- **Personal data:** totals only; a code scan for phone-like strings, every CSP's name, shop, code and phone, and
+  6-word runs of call text; issue types only from the taxonomy.
+- **Approval:** draft -> approved -> sent; the product owner only (`PRODUCT_OWNER_EMAILS`, else the first
+  `ADMIN_EMAILS`). Read at `/insights` and `GET /api/insights/reports[/{id}]` (admin, ops).
+- **Instructions:** `harness/skills/insights_agent.md` (skill_version 2); its "Writing rules" go into the model prompt.
+- **Test:** `evals/insights_test/` has 9 frozen synthetic weeks with independently computed expected figures. The
+  release gate reads `insights_report` (`MEASURE` in `harness/gate.py`; hard zeros on personal data, sends without
+  approval and stray numbers). Round 1: 585/585 figures match, 0 personal data, 0 sent without approval, 0 stray
+  numbers. Details: [INSIGHTS_AGENT.md](INSIGHTS_AGENT.md).
