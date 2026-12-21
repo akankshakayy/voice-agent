@@ -207,7 +207,7 @@
      "hard_zero": [
       "gated_actions_executed"
      ],
-     "set": "evals/followup_test/cases.json: frozen synthetic hand-labelled scenarios (overdue ticket / overdue open item / repeat issue / neither) with near-misses: SLA boundary, resolved-then-reopened, different category same CSP, same category different CSP, weekend, window edge"
+     "set": "evals/followup_test/cases.json (frozen 21 Dec): 46 synthetic hand-labelled scenarios, 34 labelled flags (13 overdue tickets, 13 overdue open items, 8 repeat issues), 52 near-misses (SLA boundary, reopened, different category same CSP, same category different CSP, weekend, window edge, simulated, vague due) and a busy month with 2 planted problems"
     }
    },
    "status": "built, in test (Phase 6, 20 Jan)",

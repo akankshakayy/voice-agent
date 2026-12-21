@@ -261,6 +261,16 @@ def parse_due(text: str | None, base_ts: float) -> float | None:
         d, mo = (int(m.group(2)), _MONTHS[m.group(1)]) if m else (None, None)
     if d:
         return _date(_year_for(base, mo, d), mo, d, at_day)
+    # a day of the month alone ("20th", "20th of this month", "20 tarikh"): this month, or next if it has passed
+    m = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)\b|\b(\d{1,2})\s*(?:tarikh|taarikh|tareekh)\b|"
+                  r"\b(\d{1,2})\s*(?:of\s+)?(?:this|the)\s+month\b", t)
+    if m:
+        d = int(next(g for g in m.groups() if g))
+        y, mo = base.year, base.month
+        if d < base.day:
+            y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
+        if 1 <= d <= calendar.monthrange(y, mo)[1]:
+            return _date(y, mo, d, at_day)
     # named days
     if re.search(r"\b(day after tomorrow|parso|parson)\b", t):
         return at_day(base + timedelta(days=2))

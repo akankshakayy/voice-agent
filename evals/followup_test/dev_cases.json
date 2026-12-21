@@ -698,6 +698,45 @@
    ]
   },
   {
+   "id": "dev_item_day_of_month",
+   "note": "Tue 10 Nov call: '20th of this month' = Fri 20, '5th' = Sat 5 Dec",
+   "csps": [
+    {
+     "ref": "A"
+    }
+   ],
+   "calls": [
+    {
+     "ref": "c1",
+     "csp": "A",
+     "at": "2026-11-10 11:00",
+     "intent": "slab_target",
+     "open_items": [
+      {
+       "item": "Complete the APY target",
+       "owner": "CSP",
+       "due": "20th of this month"
+      },
+      {
+       "item": "Send the photo",
+       "owner": "CSP",
+       "due": "5th"
+      }
+     ]
+    }
+   ],
+   "as_of": "2026-11-21 10:00",
+   "expect": [
+    "I:c1:0"
+   ],
+   "negatives": [
+    {
+     "id": "I:c1:1",
+     "why": "due 5 Dec"
+    }
+   ]
+  },
+  {
    "id": "dev_normal_fortnight",
    "note": "busy normal weeks: nothing to flag",
    "csps": [

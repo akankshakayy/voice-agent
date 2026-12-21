@@ -141,6 +141,11 @@ def dev_cases() -> list:
                             I("Share the agreement link", "RM", "by 5 pm")])],
                "as_of": "2026-11-24 10:00", "expect": ["I:c1:0", "I:c1:2"],
                "negatives": [N("I:c1:1", "due 25 Nov 23:59")]})
+    cs.append({"id": "dev_item_day_of_month", "note": "Tue 10 Nov call: '20th of this month' = Fri 20, '5th' = Sat 5 Dec",
+               "csps": [{"ref": "A"}],
+               "calls": [C("c1", "A", "2026-11-10 11:00", "slab_target",
+                           [I("Complete the APY target", "CSP", "20th of this month"), I("Send the photo", "CSP", "5th")])],
+               "as_of": "2026-11-21 10:00", "expect": ["I:c1:0"], "negatives": [N("I:c1:1", "due 5 Dec")]})
     # a normal fortnight: many CSPs, every ticket closed in time, at most 2 raises per issue, open items not yet due
     rng = random.Random(7)
     csps = [{"ref": f"N{i}", "rm": 1 + i % 2} for i in range(12)]
