@@ -108,7 +108,7 @@ carry are the verbatim phrasings that would go into `recognition.json` (in git) 
 
 ## Measured (20 Dec)
 
-- `evals/learning_test` round 2 (59 cases, final code): right tier 100%, 0 auto-applies when tests were worse or missing, 0 changes
+- `evals/learning_test` round 3 (59 cases, final code; rounds 1-2 on earlier versions, same totals): right tier 100%, 0 auto-applies when tests were worse or missing, 0 changes
   applied without their approvals, rollback exact 100%. (Round 1 first ran with 1 wrong tier: the key
   `"handover"` of a new card was read as escalation text; fixed in code by scanning only new JSON values, not by
   editing the case.)
@@ -126,3 +126,7 @@ carry are the verbatim phrasings that would go into `recognition.json` (in git) 
 - Add `app/misheard_hints.json` and `app/cards/recognition.json` to `voice_agent.files` in `harness/agents.json` with
   the card-driven voice agent's release, so a change to them changes the voice agent's version and the gate asks for
   fresh card tests (not done here, to avoid making the assistant release re-run card tests).
+- Whole unit suite, each file in its own process: 17 failures, all among the 51 known pre-existing ones in
+  `harness/known_failures.txt`; 0 new.
+- Live data: `cycle --from-server` reads the week's feedback and misheard pairs from the server with the read-only
+  `ANALYSIS_API_KEY` (the laptop database is stale). Not run yet (no server access from this build).

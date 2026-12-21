@@ -266,7 +266,7 @@ measured round.
   (`LEARNING_LOW_AUTO=1` and 2 clean cycles), else waiting for the owner; worse or untested -> medium. Approved ->
   `proposal/<id>` branch. Rollback restores the exact previous bytes. Notifications by email to the admins.
 - **/harness -> Review -> Proposals** tab; `/api/proposals*` routes; the bridge submits with `HARNESS_SUBMIT_KEY`.
-- **Measure:** learning test round 2: right tier 100% (59 cases), 0 auto-applies when worse, 0 applied without
+- **Measure:** learning test round 3: right tier 100% (59 cases), 0 auto-applies when worse, 0 applied without
   approvals, rollback exact 100%; 24 unit tests pass. Real-data dry run: 17 TRAIN phrasings for 10 cards proposed
   (untested -> medium); one Sonnet picker call chose verbatim parts in 22 s.
 - **Waiting for:** PRODUCT_OWNER_EMAILS and HARNESS_SUBMIT_KEY on the server; recognition.json lands with the
