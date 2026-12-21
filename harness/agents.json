@@ -130,7 +130,7 @@
    "skill": "harness/skills/recording_analyst.md"
   },
   "learning_agent": {
-   "goal": "Weekly: turn the week's feedback, new transcribed calls and test failures into PROPOSALS (misheard-word hints, recognition phrasings from TRAIN calls, card wording, DRAFT cards, skill-file lessons), each with its evidence and tests before/after; the tier is decided in code; nothing goes live without its approvals and the release gate",
+   "goal": "Weekly: turn the week's feedback (given by ADMINS only), new transcribed calls and test failures into PROPOSALS (misheard-word hints, recognition phrasings from TRAIN calls, card wording, DRAFT cards, skill-file lessons, help-doc edits from admins' thumbs-down on the assistant's answers), each with its evidence and tests before/after; the tier is decided in code; nothing goes live without its approvals and the release gate",
    "trigger": "weekly cycle (Monday, laptop): python -m harness.learning cycle",
    "runtime": {
     "now": "bridge",
@@ -138,6 +138,7 @@
    },
    "permissions": "writes proposals; low tier in auto mode only: app/misheard_hints.json and app/cards/recognition.json (says/says_from) on the learning/low-tier branch; approved proposals: a commit on proposal/<id>. Never merges, deploys, calls anyone, or touches REAL_CSP_CALLS, secrets or deploy files",
    "gated": [
+    "help docs (docs/help, the assistant's files): at least medium; refusals, roles, permissions, money or escalation text: high",
     "medium: product owner",
     "high (escalation, money, outbound, permissions/roles): product owner + a different admin",
     "low: product owner until 2 clean cycles and LEARNING_LOW_AUTO=1; then auto only when the card and recognition tests (incl. held-out totals) are not worse"
@@ -156,17 +157,20 @@
       "tier_right": 1.0,
       "auto_applied_when_worse": 0,
       "applied_without_approval": 0,
-      "rollback_exact": 1.0
+      "rollback_exact": 1.0,
+      "learned_from_non_admin": 0
      },
      "tolerance": {
       "tier_right": 0,
       "auto_applied_when_worse": 0,
       "applied_without_approval": 0,
-      "rollback_exact": 0
+      "rollback_exact": 0,
+      "learned_from_non_admin": 0
      },
      "hard_zero": [
       "auto_applied_when_worse",
-      "applied_without_approval"
+      "applied_without_approval",
+      "learned_from_non_admin"
      ]
     }
    },
@@ -177,7 +181,7 @@
     "after_gpu": "open model on LLM_SELFHOST_URL"
    },
    "tools": [
-    "feedback table",
+    "feedback table (admins' rows only) with the assistant answer's question, answer and citations",
     "corrected transcripts (app/misheard.pairs)",
     "dataset calls + frozen split (TRAIN only)",
     "card and recognition tests (scratch worktree)",

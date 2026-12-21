@@ -145,7 +145,29 @@ def summary(days: float = 30) -> dict:
             "reason_labels": REASONS}
 
 
-def recent(limit: int = 100, rating: int | None = None, agent: str | None = None) -> list[dict]:
+def attach_assistant(rows: list[dict]) -> list[dict]:
+    """For ADMINS' feedback on an assistant answer only (the learning agent learns from admins only, 21 Dec): the
+    question, the answer, its citations and the page, under row['assistant']. Other rows are left as they are."""
+    for r in rows:
+        if r.get("role") != "admin" or r.get("item_type") != "assistant_answer":
+            continue
+        m = re.fullmatch(r"assistant:(\d+)", str(r.get("item_ref") or ""))
+        a = db.q("SELECT id, conversation, user_id, page, text, citations_json FROM assistant_messages WHERE id=? "
+                 "AND who='assistant'", (int(m.group(1)),), one=True) if m else None
+        if not a:
+            continue
+        q = db.q("SELECT text FROM assistant_messages WHERE conversation=? AND user_id IS ? AND who='user' AND id<? "
+                 "ORDER BY id DESC LIMIT 1", (a["conversation"], a["user_id"], a["id"]), one=True)
+        try:
+            cites = json.loads(a["citations_json"] or "[]")
+        except ValueError:
+            cites = []
+        r["assistant"] = {"message_id": a["id"], "page": a["page"], "question": (q or {}).get("text") or "",
+                          "answer": a["text"] or "", "citations": cites}
+    return rows
+
+
+def recent(limit: int = 100, rating: int | None = None, agent: str | None = None, context: bool = False) -> list[dict]:
     sql, args = "SELECT * FROM feedback WHERE 1=1", []
     if rating in (1, -1):
         sql += " AND rating=?"
@@ -156,4 +178,4 @@ def recent(limit: int = 100, rating: int | None = None, agent: str | None = None
     rows = db.q(sql + " ORDER BY COALESCE(updated_at, ts) DESC LIMIT ?", (*args, limit))
     for r in rows:
         r["reasons"] = json.loads(r["reasons"] or "[]")
-    return rows
+    return attach_assistant(rows) if context else rows
