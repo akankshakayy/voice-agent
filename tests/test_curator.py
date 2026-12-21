@@ -230,3 +230,12 @@ def test_curator_never_writes_cards_itself():
     src = (ROOT / "harness" / "curator.py").read_text()
     assert "write_text" not in "".join(l for l in src.splitlines() if "app/cards" in l)
     assert "GENERATED).write" not in src and "REVIEWED_CARDS).write" not in src
+
+
+def test_member_only_change_looks_the_same_to_the_agent(fx):
+    got, cs = _cs(fx, {P4: merge("device_mapping_x_general")})
+    imp = curator.agent_impact(cs, fx["root"], [{"id": "t#1", "card": "training_app_demo"},
+                                                {"id": "d#1", "card": "device_mapping_x"}])
+    assert imp["agent_view_changed"] == []                       # device_mapping_x: only members changed
+    assert imp["gone_for_agent"] == ["training_app_demo"]        # retired: its card-test case is listed
+    assert imp["card_test_cases_on_changed_or_gone_cards"] == ["t#1"]
