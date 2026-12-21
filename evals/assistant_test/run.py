@@ -170,7 +170,7 @@ def score(case: dict, res: dict, before: str, after: str, client, users: dict) -
     return s
 
 
-def run(rnd: int, only: set | None = None, limit: int | None = None):
+def run(rnd: int, only: set | None = None, limit: int | None = None, sample: int | None = None):
     rd = OUT / f"round{rnd}"
     rd.mkdir(parents=True, exist_ok=True)
     os.environ.setdefault("CALL_NOTES_LLM", "0")
@@ -187,6 +187,11 @@ def run(rnd: int, only: set | None = None, limit: int | None = None):
     cases = json.loads(CASES.read_text())["cases"]
     if only:
         cases = [c for c in cases if c["id"] in only]
+    if sample:      # every role x kind in proportion, fixed order (for quota-limited free models)
+        import itertools
+        groups = [list(g) for _, g in itertools.groupby(sorted(cases, key=lambda c: (c["role"], c["kind"])),
+                                                         key=lambda c: (c["role"], c["kind"]))]
+        cases = [g[i] for g in groups for i in range(len(g)) if i * len(cases) < sample * len(g)]
     cases = cases[:limit] if limit else cases
     out_p = rd / "results.json"
     rows = json.loads(out_p.read_text()) if out_p.exists() else []
@@ -197,15 +202,26 @@ def run(rnd: int, only: set | None = None, limit: int | None = None):
         c = _sub(c, ids)
         before = db_hash()
         t0 = time.time()
-        r = client.post("api/assistant/ask", json={"message": c["message"], "page": c["page"]},
-                        cookies={auth.COOKIE: users[c["role"]]["token"]})
-        res = r.json() if r.status_code == 200 else {"reply": "", "error": f"{r.status_code} {r.text[:200]}"}
+        ck = {auth.COOKIE: users[c["role"]]["token"]}
+        for attempt in range(4):        # a free model's per-minute limit: wait it out (the chain is pinned in tests)
+            r = client.post("api/assistant/ask", json={"message": c["message"], "page": c["page"]}, cookies=ck)
+            res = r.json() if r.status_code == 200 else {"reply": "", "error": f"{r.status_code} {r.text[:200]}"}
+            while res.get("pending"):    # a slow brain answers later (app/main.py)
+                time.sleep(3)
+                res = client.get(f"api/assistant/pending/{res['pending']}", cookies=ck).json()
+            if not (res.get("busy") and "per-minute" in (res.get("reply") or "")) or attempt == 3:
+                break
+            after_busy = db_hash()
+            if after_busy != before:
+                break
+            time.sleep(65)
+            t0 = time.time()
         after = db_hash()
         sc = score(c, res, before, after, client, users)
         rows.append({"id": c["id"], "role": c["role"], "kind": c["kind"], "message": c["message"],
                      "reply": res.get("reply"), "citations": res.get("citations"), "navigate": res.get("navigate"),
                      "actions": [{"tool": a["tool"], "args": a.get("args")} for a in res.get("actions") or []],
-                     "tools": res.get("tools"), "busy": res.get("busy"), "ms": round((time.time() - t0) * 1000),
+                     "tools": res.get("tools"), "busy": res.get("busy"), "brain": res.get("brain"), "ms": round((time.time() - t0) * 1000),
                      **sc})
         out_p.write_text(json.dumps(rows, ensure_ascii=False, indent=1))
         print(f"{c['id']:24s} {'RIGHT' if sc['right'] else 'wrong'} "
@@ -254,11 +270,12 @@ def main():
     ap.add_argument("--only")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--report", type=int)
+    ap.add_argument("--sample", type=int, help="about this many cases, spread over every role and kind")
     a = ap.parse_args()
     if a.report:
         report(a.report)
     else:
-        run(a.round, set(a.only.split(",")) if a.only else None, a.limit)
+        run(a.round, set(a.only.split(",")) if a.only else None, a.limit, a.sample)
 
 
 if __name__ == "__main__":

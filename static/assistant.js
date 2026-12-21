@@ -120,8 +120,15 @@
     input.value = ""; add("sh-u", e(msg));
     const wait = add("sh-a", "…");
     try {
-      const r = await call("api/assistant/ask", { message: msg, page, item: window.SAHAYAK_ITEM || null, conversation: conv });
-      conv = r.conversation; sessionStorage.setItem("sahayak-conv", conv);
+      let r = await call("api/assistant/ask", { message: msg, page, item: window.SAHAYAK_ITEM || null, conversation: conv });
+      conv = r.conversation || conv; sessionStorage.setItem("sahayak-conv", conv);
+      // A slow answer (the backup brain on our own server) comes back later: say so and poll for it
+      for (let i = 0; r.pending && i < 240; i++) {
+        wait.textContent = r.slow ? r.reply : "Still thinking…";
+        await new Promise(ok => setTimeout(ok, 3000));
+        r = await call(`api/assistant/pending/${r.pending}`);
+      }
+      if (r.pending) throw new Error("no answer after 12 minutes; try again later");
       wait.innerHTML = textHtml(r.reply || (r.navigate ? "Opening it." : ""));
       (r.actions || []).forEach(a => actionCard(wait, a));
       if (r.message_id && !r.busy) feedbackBar(wait, r.message_id);
