@@ -523,6 +523,11 @@ def _misunderstood(call, ts, reason, reply=None):
     return {"call_id": call["id"], "reply": reply, "ended": False, "call": public_call(call["id"])}
 
 
+# The reply already tells the caller the RM takes it over (then only the reference is added)
+_HANDOVER_SAID = (r"(RM|team|टीम|{rm}).{0,40}(पहुँचा|पहुंचा|बात कर|संपर्क|call कर|escalate)|"
+                  r"(पहुँचा|पहुंचा|escalate).{0,40}(RM|team|टीम)|get back to you|pass(ed|ing) this to")
+
+
 def _finish(call, ts, action, reply, d, outcome=None):
     ticket = None
     rm = db.q("SELECT name FROM rms WHERE id=?", (call["rm_id"],), one=True) if call["rm_id"] else None
@@ -536,8 +541,13 @@ def _finish(call, ts, action, reply, d, outcome=None):
         outcome = outcome or "ticket_raised"
     elif action == "escalate":
         ticket = _create_ticket(call, ts, escalated=True, reason=d.get("escalation_reason"), summary=d.get("summary"))
-        if reply:
-            reply = f"{reply} {i18n.t('reference', lang, no=_speak(ticket['ticket_no']))}"
+        # Every hand-over says who calls back (card round 5: 'जी, बिल्कुल। Reference number 0 0 9 0।' and nothing
+        # else; an empty reply said not even the reference)
+        no = _speak(ticket["ticket_no"])
+        if reply and re.search(_HANDOVER_SAID.replace("{rm}", re.escape(rm_first)), reply, re.I):
+            reply = f"{reply} {i18n.t('reference', lang, no=no)}"
+        else:
+            reply = f"{reply} {i18n.t('escalated', lang, no=no, rm=rm_first)}".strip()
         outcome = outcome or "escalated"
     elif action == "resolved_by_agent":
         card = cards.get(call.get("card_id")) if call.get("card_id") else None

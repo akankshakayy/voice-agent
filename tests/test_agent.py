@@ -1,15 +1,21 @@
 import json
+import re
 import time
 import os
 import tempfile
 
 import pytest
 
+import dotenv
+# the app loads the developer's .env in places (ADMIN_EMAILS, COOKIE_SECURE...): 12 tests failed with it present
+dotenv.load_dotenv = lambda *a, **k: False
 os.environ["AGENT_ENGINE"] = "rules"
 os.environ["ALLOWED_EMAIL_DOMAINS"] = "*"   # tests use @eko.test addresses
 os.environ["ALLOW_UNVERIFIED_SIGNUP"] = "1"   # tests have no email; the confirmation tests switch this off
 os.environ["COOKIE_PATH"] = "/"               # the test client has no /rm-voice-agent prefix
-for _k in ("SMTP_HOST", "SMTP_FROM", "APP_BASE_URL", "DEMO_DATA"):
+os.environ["COOKIE_SECURE"] = "0"             # the test client speaks plain http: a Secure cookie never comes back
+# a shell that sourced .env (for offline scripts) set these: 49 tests failed on 401/403 (20 Dec 2026)
+for _k in ("SMTP_HOST", "SMTP_FROM", "APP_BASE_URL", "DEMO_DATA", "ADMIN_EMAILS", "TRUST_PROXY"):
     os.environ.pop(_k, None)
 
 
@@ -1930,3 +1936,11 @@ def test_backup_moves_data_to_an_empty_site(tmp_path, monkeypatch):
     assert db.q("SELECT role FROM users WHERE email='someone@gmail.com'", one=True)["role"] == "pending"
     assert not db.q("SELECT 1 FROM sessions", one=True)
     assert auth.login("asha@eko.test", "correct horse")
+
+
+def test_escalation_close_says_who_calls_back():
+    # card round 5: an escalation ended on 'जी, बिल्कुल। Reference number 0 0 9 0।' and nothing else
+    r = talk([("Kisi ne fraud transaction kar diya", .9)])
+    assert r["outcome"] == "escalated"
+    assert "Reference number" in r["reply"] or "reference" in r["reply"].lower()
+    assert re.search(r"RM|team|टीम|बात करेंगे|get back", r["reply"])

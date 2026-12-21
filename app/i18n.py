@@ -80,6 +80,8 @@ PHRASES = {
         "en": "Your ticket has been raised, number {no}. {rm}'s team will look into it. Thank you!",
     },
     "reference": {"hi": "Reference number {no}।", "en": "Reference number {no}."},
+    "escalated": {"hi": "मैंने आपकी बात {rm} जी तक पहुँचा दी है, वे आपसे बात करेंगे। Reference number {no}। धन्यवाद!",
+                  "en": "I have passed this to {rm}, who will get back to you. Reference number {no}. Thank you!"},
     "off_tree": {"hi": "समझ गई जी। मैंने आपकी बात आपके शब्दों में नोट कर ली है, आपके RM इसे देखेंगे।",
                  "en": "I see. I have noted this in your words, and your RM will look into it."},
     "ack_ok": {"hi": "ठीक है जी।", "en": "Okay."},
