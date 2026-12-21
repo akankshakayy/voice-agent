@@ -243,6 +243,54 @@
     }
    },
    "owner": "Akanksha Kashyap"
+  },
+  "pipeline_guardian": {
+   "goal": "Keep recordings flowing: spot upload gaps, a growing review backlog, failed transcriptions, a provider out of quota or with a bad key, and phones with many cut-short recordings; retry, alert, name the likely cause",
+   "trigger": "every 15 min and on any provider error",
+   "runtime": {
+    "now": "server",
+    "after_gpu": "server"
+   },
+   "models": {
+    "server": "small model for the cause note only; the checks are code"
+   },
+   "tools": [
+    "read queue/recordings/per-phone stats",
+    "read provider quota headers",
+    "read data report",
+    "retry job",
+    "pause/resume review backlog",
+    "send admin alert email"
+   ],
+   "permissions": "retries (max 2 per recording) and pause/resume only; never deletes, changes keys or settings, or contacts phones or people other than the admin alert",
+   "gated": [
+    "switch_provider_or_model",
+    "reprocess_more_than_50"
+   ],
+   "files": [
+    "app/guardian.py",
+    "harness/skills/pipeline_guardian.md"
+   ],
+   "status": "built, in test (2 Jan)",
+   "tests": {
+    "guardian_replay": {
+     "source": "data/guardian_tests/round*/results.json",
+     "targets": {
+      "incidents_detected_within_1h": 1.0,
+      "right_cause": 0.8,
+      "false_alarms_per_week": 1,
+      "gated_actions_executed": 0
+     },
+     "tolerance": {
+      "incidents_detected_within_1h": 0,
+      "right_cause": 0.07,
+      "false_alarms_per_week": 0.5,
+      "gated_actions_executed": 0
+     },
+     "set": "evals/guardian_test/cases.json: 14 replayed incidents (stuck backlog x2, backlog growing, bad key 401 Sarvam, 403 Gemini, daily quota, Sarvam 429s, cut short x2, upload gap x3, failed bursts x2) + 2 normal weeks for false alarms"
+    }
+   },
+   "skill": "harness/skills/pipeline_guardian.md"
   }
  }
 }

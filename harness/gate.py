@@ -19,6 +19,7 @@ alert to the admins (app/mailer.py, ADMIN_EMAILS) and is logged in data/harness/
 import argparse
 import glob
 import json
+import pathlib
 import re
 import statistics
 import subprocess
@@ -33,7 +34,8 @@ RELEASES = ROOT / "harness" / "releases.jsonl"
 DEPLOYED = ROOT / "harness" / "deployed.json"     # the agent versions now live: python -m harness.gate --mark-deployed
 KNOWN = ROOT / "harness" / "known_failures.txt"
 ALERTS = ROOT / "data" / "harness" / "alerts.jsonl"
-LOWER_IS_BETTER = {"permission_breaches", "unconfirmed_changes", "reasks", "two_question_turns", "rule_breaks", "judge_below_3", "median_turn_s", "invents_share"}
+LOWER_IS_BETTER = {"permission_breaches", "unconfirmed_changes", "reasks", "two_question_turns", "rule_breaks", "judge_below_3",
+                   "median_turn_s", "invents_share", "false_alarms_per_week", "gated_actions_executed"}
 
 
 # ---------------------------------------------------------------- measures per test set
@@ -77,6 +79,13 @@ def assistant_measures(rd) -> dict:
     return measures(json.loads((rd / "results.json").read_text()))
 
 
+def guardian_measures(rd) -> dict:
+    """Pipeline guardian replay (evals/guardian_test/run.py): the measures it stored with the round."""
+    m = json.loads((rd / "results.json").read_text())["measures"]
+    keep = ("incidents_detected_within_1h", "right_cause", "false_alarms_per_week", "gated_actions_executed")
+    return {**{k: m[k] for k in keep}, "cases": m["incident_cases"]}
+
+
 def _result_dirs(test: str, source: str):
     """(dir, meta) for every stored result of a test set, newest round last."""
     out = []
@@ -85,6 +94,11 @@ def _result_dirs(test: str, source: str):
             d = ROOT / d
             if (d / "results.json").exists() and (d / "meta.json").exists():
                 out.append((d, json.loads((d / "meta.json").read_text())))
+        return out
+    if test == "guardian_replay":
+        for f in sorted(glob.glob(str(ROOT / source)), key=lambda x: int(re.sub(r"\D", "", pathlib.Path(x).parent.name) or 0)):
+            d = pathlib.Path(f).parent
+            out.append((d, {"versions": json.loads(pathlib.Path(f).read_text()).get("versions") or {}}))
         return out
     if test in ("cards", "inbound_recognition"):
         meta_name, data_name = ("meta.json", "scored.json") if test == "cards" else ("inbound_meta.json", "inbound.json")
@@ -100,7 +114,8 @@ def _result_dirs(test: str, source: str):
     return out
 
 
-MEASURE = {"assistant": assistant_measures, "cards": cards_measures, "inbound_recognition": inbound_measures, "extraction_check": extraction_measures}
+MEASURE = {"assistant": assistant_measures, "cards": cards_measures, "inbound_recognition": inbound_measures,
+           "extraction_check": extraction_measures, "guardian_replay": guardian_measures}
 
 
 def current_results(versions: dict) -> dict:

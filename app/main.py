@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
-from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, data_report, db, google_auth, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, voiceprint  # noqa: E402
+from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, data_report, db, google_auth, guardian, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, voiceprint  # noqa: E402
 from .logging_config import setup_logging  # noqa: E402
 from .seed import seed_if_demo  # noqa: E402
 from .taxonomy import CATEGORIES, SLOT_LABELS, STT_CONFIDENCE_MIN, INTENT_CONFIDENCE_MIN, MAX_MISUNDERSTOOD  # noqa
@@ -93,6 +93,8 @@ async def lifespan(_app):
     threading.Thread(target=autogmap.upload_queue_worker, args=(stop,), daemon=True, name="autogmap-upload-worker").start()
     threading.Thread(target=prachi_sync.sync_loop, args=(stop,), daemon=True, name="prachi-sync").start()
     threading.Thread(target=recordings.prachi_loop, args=(stop,), daemon=True, name="prachi-handoff").start()
+    # Pipeline guardian (docs/PIPELINE_GUARDIAN.md): checks every 15 min; the thread returns at once unless GUARDIAN_ENABLED=1
+    threading.Thread(target=guardian.loop, args=(stop,), daemon=True, name="pipeline-guardian").start()
     # Read-only inventory of the live data (docs/DATA_LOCATIONS.md), once a minute after start-up
     report_timer = threading.Timer(60, data_report.run_safely)
     report_timer.daemon = True
@@ -2631,6 +2633,20 @@ def get_monitor_status():
     except Exception as e:
         log.exception("Error fetching monitor status")
         raise HTTPException(500, f"Error fetching monitor status: {str(e)}")
+
+
+@app.get("/api/guardian/incidents", dependencies=[Depends(allow("admin", "ops"))])
+def guardian_incidents(status: str = "open", limit: int = 100):
+    """Pipeline guardian incidents (read-only): status open | resolved | all."""
+    if status not in ("open", "resolved", "all"):
+        raise HTTPException(400, "status must be open, resolved or all")
+    return {"incidents": guardian.incidents(status, min(max(limit, 1), 500)), "guardian": guardian.status()}
+
+
+@app.get("/api/guardian/proposals", dependencies=[Depends(allow("admin", "ops"))])
+def guardian_proposals(status: str | None = None, limit: int = 100):
+    """Gated actions the guardian proposed (never executed by it): waiting_approval, ... (read-only)."""
+    return {"proposals": guardian.proposals(status, min(max(limit, 1), 500))}
 
 
 @app.get("/api/monitor/autogmap/stats", dependencies=[Depends(allow("admin", "ops"))])
