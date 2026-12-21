@@ -19,7 +19,7 @@ key. Code: `app/assistant/core.py` (`chain()`, `_chain_step`, `_openai_step`), t
 - `gemini-2.5-flash` is no longer available to new users (404), so the chain uses 3.5 Flash / Flash-Lite.
 - A brain that is rate-limited, down, or writes a broken tool call is skipped (for the limit's reset time) and the
   next one answers that step; the rest of the question stays on the brain that answered. Short per-minute waits
-  (up to 15 s, `ASSISTANT_RATE_WAIT`) are waited out first: a short wait beats a weaker model.
+  are not waited out (`ASSISTANT_RATE_WAIT`=0 since 21 Dec, the owner's rule: any free limit -> the next model at once).
 - Each answer records which brain gave it (`assistant_messages.model`, and `brain` in the reply).
 - `ASSISTANT_GROQ_API_KEY`, when set, is used for Groq instead of `GROQ_API_KEY`. It is not in `eko-deploy.toml`'s
   secrets list (a listed but unset secret fails the deploy): add it there and redeploy once it is set.
@@ -53,3 +53,19 @@ ExecStart=/usr/bin/socat TCP4-LISTEN:11435,bind=10.219.0.65,range=10.219.0.64/27
 - Undo: `systemctl --user disable --now sahayak-ollama-forward.service` and delete the file.
 - If eko-deploy ever moves the project to another network, the forwarder fails to bind (it restarts every 10 s and
   logs it) and the chain simply ends at Gemini; set the new gateway in the unit file.
+
+## The Ollama relay (21 Dec, second fix)
+
+No assistant request ever reached Ollama through the forwarder above (Ollama's log shows none from the app), and
+Smriti, on the same host, reaches this Ollama through a pull relay too: containers here likely can't open
+connections to the host. So the app tries the direct route (checked at most once a minute) and otherwise hands the
+step to a **relay**:
+
+- `scripts/assistant_relay.py`, a user systemd service on the host (`sahayak-assistant-relay.service`), long-polls
+  `GET /api/assistant/relay/next` over HTTPS, runs the job on `127.0.0.1:11434`, and posts the answer to
+  `POST /api/assistant/relay/{id}`. Both routes need `ASSISTANT_RELAY_TOKEN` (an eko-deploy secret; on the host in
+  `~/.config/sahayak-relay.env`, mode 0600). No port is opened anywhere.
+- Jobs live in the app's memory and are handed out once; an answer for an unknown job is refused.
+- Every skipped brain is logged (`assistant brain ... skipped: why`), and 20 s after start-up the app logs which
+  brains have keys and whether Ollama is reachable directly or through the relay.
+- When every brain failed, the server's model gets one more try before the "busy" message.
