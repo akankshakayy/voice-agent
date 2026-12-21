@@ -39,6 +39,8 @@ for you, and does setup tasks with your own permissions. It never changes anythi
   **Feedback** (👍/👎 by agent and version, top reasons, newest first).
 
 ## Good to know
-- The assistant runs on Groq on the server. When Groq's free limit is used up, or a live call is using it, it says
-  it is busy; the page buttons keep working.
+- The assistant runs on free models, tried in order: its own Groq model (separate from the voice agent's, so it
+  never takes live calls' quota), another Groq model, Gemini Flash, and last a model on Eko's own server. When it
+  is answering from Eko's own server it says "This may take a minute" and the answer appears when it is ready. Only
+  when every model is unavailable does it say it is busy; the page buttons keep working.
 - Every action is written to the assistant log.
