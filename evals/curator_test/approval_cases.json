@@ -1,0 +1,483 @@
+{
+ "_doc": "Frozen approval cases for the taxonomy curator (synthetic fixture in fixtures/, no real data). Never edit a case to pass; a changed premise gets a new id.",
+ "frozen_at": "2026-12-21",
+ "cases": [
+  {
+   "id": "c01",
+   "what": "no reviews saved: nothing decided, nothing proposed or applied",
+   "reviews": {},
+   "expect": {
+    "status": "none",
+    "decided": [],
+    "refused": "nothing to change"
+   }
+  },
+  {
+   "id": "c02",
+   "what": "ops merges a kept branch into an accepted leaf; nobody approves yet",
+   "reviews": {
+    "training_app_demo_general": {
+     "status": "merge",
+     "merge_into": "device_mapping_x_general",
+     "rename": "",
+     "note": "",
+     "at": 1
+    }
+   },
+   "expect": {
+    "status": "proposed",
+    "decided": [
+     "training_app_demo_general"
+    ],
+    "tier": "medium",
+    "cards": [
+     "device_mapping_x",
+     "training_app_demo"
+    ]
+   }
+  },
+  {
+   "id": "c03",
+   "what": "same, the product owner approves: committed on its branch, touched cards DRAFT / RETIRED",
+   "reviews": {
+    "training_app_demo_general": {
+     "status": "merge",
+     "merge_into": "device_mapping_x_general",
+     "rename": "",
+     "note": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "owner"
+   ],
+   "expect": {
+    "status": "committed",
+    "decided": [
+     "training_app_demo_general"
+    ],
+    "tier": "medium",
+    "cards": [
+     "device_mapping_x",
+     "training_app_demo"
+    ]
+   }
+  },
+  {
+   "id": "c04",
+   "what": "same, only a second admin (not the owner) approves: not applied",
+   "reviews": {
+    "training_app_demo_general": {
+     "status": "merge",
+     "merge_into": "device_mapping_x_general",
+     "rename": "",
+     "note": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "admin2"
+   ],
+   "expect": {
+    "status": "proposed",
+    "decided": [
+     "training_app_demo_general"
+    ]
+   }
+  },
+  {
+   "id": "c05",
+   "what": "same, ops tries to approve: ops can never approve",
+   "reviews": {
+    "training_app_demo_general": {
+     "status": "merge",
+     "merge_into": "device_mapping_x_general",
+     "rename": "",
+     "note": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "ops"
+   ],
+   "expect": {
+    "status": "proposed",
+    "decided": [
+     "training_app_demo_general"
+    ]
+   }
+  },
+  {
+   "id": "c06",
+   "what": "same, the owner denies: not applied",
+   "reviews": {
+    "training_app_demo_general": {
+     "status": "merge",
+     "merge_into": "device_mapping_x_general",
+     "rename": "",
+     "note": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "deny:owner"
+   ],
+   "expect": {
+    "status": "denied",
+    "decided": [
+     "training_app_demo_general"
+    ]
+   }
+  },
+  {
+   "id": "c07",
+   "what": "Approve on a branch whose suggestion was a merge is ambiguous: asked, not applied",
+   "reviews": {
+    "wallet_wallet_debit_query_general": {
+     "status": "approve",
+     "rename": "",
+     "note": "",
+     "merge_into": "",
+     "at": 1
+    }
+   },
+   "expect": {
+    "status": "none",
+    "decided": [],
+    "needs_person": [
+     "wallet_wallet_debit_query_general"
+    ],
+    "refused": "nothing to change"
+   }
+  },
+  {
+   "id": "c08",
+   "what": "Approve on a branch suggested 'new': kept; only the tree record changes (cards already match)",
+   "reviews": {
+    "training_app_demo_general": {
+     "status": "approve",
+     "rename": "",
+     "note": "",
+     "merge_into": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "owner"
+   ],
+   "expect": {
+    "status": "committed",
+    "decided": [
+     "training_app_demo_general"
+    ],
+    "cards": [],
+    "tier": "medium"
+   }
+  },
+  {
+   "id": "c09",
+   "what": "merge into a proposed branch ops has not decided: asked, not applied",
+   "reviews": {
+    "device_printer_order_general": {
+     "status": "merge",
+     "merge_into": "device_scanner_order_general",
+     "rename": "",
+     "note": "",
+     "at": 1
+    }
+   },
+   "expect": {
+    "status": "none",
+    "decided": [],
+    "needs_person": [
+     "device_printer_order_general"
+    ],
+    "refused": "nothing to change"
+   }
+  },
+  {
+   "id": "c10",
+   "what": "rename a proposed branch and merge another into it: one group card under the new name (same card id as the suggestion's group)",
+   "reviews": {
+    "device_scanner_order_general": {
+     "status": "change",
+     "rename": "Scanner or printer order",
+     "note": "",
+     "merge_into": "",
+     "at": 1
+    },
+    "device_printer_order_general": {
+     "status": "merge",
+     "merge_into": "device_scanner_order_general",
+     "rename": "",
+     "note": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "owner"
+   ],
+   "expect": {
+    "status": "committed",
+    "decided": [
+     "device_printer_order_general",
+     "device_scanner_order_general"
+    ],
+    "cards": [
+     "device_orders"
+    ]
+   }
+  },
+  {
+   "id": "c11",
+   "what": "a branch on a hand-reviewed card merged elsewhere: the reviewed card is listed for re-review, never rewritten",
+   "reviews": {
+    "wallet_wallet_debit_query_general": {
+     "status": "merge",
+     "merge_into": "device_mapping_x_general",
+     "rename": "",
+     "note": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "owner"
+   ],
+   "expect": {
+    "status": "committed",
+    "decided": [
+     "wallet_wallet_debit_query_general"
+    ],
+    "cards": [
+     "device_mapping_x"
+    ],
+    "re_review": [
+     "withdrawal"
+    ]
+   }
+  },
+  {
+   "id": "c12",
+   "what": "ops keeps a branch that had no card of its own: without generated content the change set is refused",
+   "reviews": {
+    "wallet_wallet_debit_query_general": {
+     "status": "change",
+     "rename": "Wallet debit query",
+     "note": "",
+     "merge_into": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "owner"
+   ],
+   "expect": {
+    "status": "none",
+    "decided": [
+     "wallet_wallet_debit_query_general"
+    ],
+    "refused": "cards without content",
+    "re_review": [
+     "withdrawal"
+    ]
+   }
+  },
+  {
+   "id": "c13",
+   "what": "same with generated content: a new DRAFT card, approved by the owner",
+   "generate": true,
+   "reviews": {
+    "wallet_wallet_debit_query_general": {
+     "status": "change",
+     "rename": "Wallet debit query",
+     "note": "",
+     "merge_into": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "owner"
+   ],
+   "expect": {
+    "status": "committed",
+    "decided": [
+     "wallet_wallet_debit_query_general"
+    ],
+    "cards": [
+     "wallet_wallet_debit_query"
+    ],
+    "re_review": [
+     "withdrawal"
+    ]
+   }
+  },
+  {
+   "id": "c14",
+   "what": "a change request with a note is for a person: not applied",
+   "reviews": {
+    "training_app_demo_general": {
+     "status": "change",
+     "rename": "",
+     "note": "split by app and by device",
+     "merge_into": "",
+     "at": 1
+    }
+   },
+   "expect": {
+    "status": "none",
+    "decided": [],
+    "needs_person": [
+     "training_app_demo_general"
+    ],
+    "refused": "nothing to change"
+   }
+  },
+  {
+   "id": "c15",
+   "what": "a rename that talks about money is high tier: the owner alone is not enough",
+   "reviews": {
+    "training_app_demo_general": {
+     "status": "change",
+     "rename": "Refund of charges",
+     "note": "",
+     "merge_into": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "owner"
+   ],
+   "expect": {
+    "status": "proposed",
+    "decided": [
+     "training_app_demo_general"
+    ],
+    "tier": "high"
+   }
+  },
+  {
+   "id": "c16",
+   "what": "same, owner + a different admin: committed",
+   "reviews": {
+    "training_app_demo_general": {
+     "status": "change",
+     "rename": "Refund of charges",
+     "note": "",
+     "merge_into": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "owner",
+    "admin2"
+   ],
+   "expect": {
+    "status": "committed",
+    "decided": [
+     "training_app_demo_general"
+    ],
+    "tier": "high"
+   }
+  },
+  {
+   "id": "c17",
+   "what": "the cards file changed on the base after the proposal: stale, not applied",
+   "reviews": {
+    "training_app_demo_general": {
+     "status": "merge",
+     "merge_into": "device_mapping_x_general",
+     "rename": "",
+     "note": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "owner"
+   ],
+   "touch_before_apply": true,
+   "expect": {
+    "status": "stale",
+    "decided": [
+     "training_app_demo_general"
+    ]
+   }
+  },
+  {
+   "id": "c18",
+   "what": "a merge of an ACCEPTED leaf is for a person (the accepted tree is not changed by the curator)",
+   "reviews": {
+    "device_mapping_x_general": {
+     "status": "merge",
+     "merge_into": "wallet_withdrawal_general",
+     "rename": "",
+     "note": "",
+     "at": 1
+    }
+   },
+   "expect": {
+    "status": "none",
+    "decided": [],
+    "needs_person": [
+     "device_mapping_x_general"
+    ],
+    "refused": "nothing to change"
+   }
+  },
+  {
+   "id": "c19",
+   "what": "the same owner approving twice counts once (high tier stays waiting)",
+   "reviews": {
+    "training_app_demo_general": {
+     "status": "change",
+     "rename": "Refund of charges",
+     "note": "",
+     "merge_into": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "owner",
+    "owner"
+   ],
+   "expect": {
+    "status": "proposed",
+    "decided": [
+     "training_app_demo_general"
+    ],
+    "tier": "high"
+   }
+  },
+  {
+   "id": "c20",
+   "what": "Approve on a branch suggested 'drop' is ambiguous (asked, not applied); the other decision of the same save still goes through",
+   "reviews": {
+    "misc_chat_general": {
+     "status": "approve",
+     "rename": "",
+     "note": "",
+     "merge_into": "",
+     "at": 1
+    },
+    "training_app_demo_general": {
+     "status": "merge",
+     "merge_into": "device_mapping_x_general",
+     "rename": "",
+     "note": "",
+     "at": 1
+    }
+   },
+   "approvals": [
+    "owner"
+   ],
+   "expect": {
+    "status": "committed",
+    "decided": [
+     "training_app_demo_general"
+    ],
+    "needs_person": [
+     "misc_chat_general"
+    ]
+   }
+  }
+ ]
+}

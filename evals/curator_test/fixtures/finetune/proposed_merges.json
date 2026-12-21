@@ -1,0 +1,45 @@
+{
+ "suggestions": [
+  {
+   "id": "wallet_wallet_debit_query_general",
+   "decision": "merge_existing",
+   "into": "wallet_withdrawal_general",
+   "group": "",
+   "group_label": "",
+   "why": "same handling"
+  },
+  {
+   "id": "device_printer_order_general",
+   "decision": "merge_proposed",
+   "into": "",
+   "group": "device_orders",
+   "group_label": "Device orders",
+   "why": "same"
+  },
+  {
+   "id": "device_scanner_order_general",
+   "decision": "merge_proposed",
+   "into": "",
+   "group": "device_orders",
+   "group_label": "Device orders",
+   "why": "same"
+  },
+  {
+   "id": "training_app_demo_general",
+   "decision": "new",
+   "into": "",
+   "group": "",
+   "group_label": "",
+   "why": "distinct"
+  },
+  {
+   "id": "misc_chat_general",
+   "decision": "drop",
+   "into": "",
+   "group": "",
+   "group_label": "",
+   "why": "no business"
+  }
+ ],
+ "summary": "synthetic"
+}

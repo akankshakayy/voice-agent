@@ -1,0 +1,138 @@
+{
+ "device_mapping_x": {
+  "id": "device_mapping_x",
+  "status": "DRAFT",
+  "use_case": "device",
+  "use_case_label": "Device",
+  "label": "Device mapping",
+  "calls": 2,
+  "instances": 2,
+  "low_data": true,
+  "direction": "unknown",
+  "leaves": [
+   "device_mapping_x_general"
+  ],
+  "proposed_leaves": [],
+  "not_for_agent": "",
+  "title": "Device mapping",
+  "summary": "Synthetic card",
+  "csp_says": [
+   "synthetic phrase"
+  ],
+  "details": [
+   {
+    "key": "device_id",
+    "label": "Device",
+    "required": true,
+    "ask_hi": "कौन सा device है?",
+    "ask_en": "Which device?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "A ticket is raised for the team.",
+  "agent_does": [],
+  "handover": [],
+  "never_say": [
+   "a time"
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "synthetic",
+  "_model": "fixture",
+  "_generated": "2027-01-01",
+  "_input_hash": "x"
+ },
+ "device_orders": {
+  "id": "device_orders",
+  "status": "DRAFT",
+  "use_case": "device",
+  "use_case_label": "Device",
+  "label": "Device orders",
+  "calls": 3,
+  "instances": 3,
+  "low_data": true,
+  "direction": "unknown",
+  "leaves": [],
+  "proposed_leaves": [
+   "device_printer_order_general",
+   "device_scanner_order_general"
+  ],
+  "not_for_agent": "",
+  "title": "Device orders",
+  "summary": "Synthetic card",
+  "csp_says": [
+   "synthetic phrase"
+  ],
+  "details": [
+   {
+    "key": "device_id",
+    "label": "Device",
+    "required": true,
+    "ask_hi": "कौन सा device है?",
+    "ask_en": "Which device?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "A ticket is raised for the team.",
+  "agent_does": [],
+  "handover": [],
+  "never_say": [
+   "a time"
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "synthetic",
+  "_model": "fixture",
+  "_generated": "2027-01-01",
+  "_input_hash": "x"
+ },
+ "training_app_demo": {
+  "id": "training_app_demo",
+  "status": "DRAFT",
+  "use_case": "training",
+  "use_case_label": "Training",
+  "label": "App demo",
+  "calls": 2,
+  "instances": 2,
+  "low_data": true,
+  "direction": "unknown",
+  "leaves": [],
+  "proposed_leaves": [
+   "training_app_demo_general"
+  ],
+  "not_for_agent": "",
+  "title": "App demo",
+  "summary": "Synthetic card",
+  "csp_says": [
+   "synthetic phrase"
+  ],
+  "details": [
+   {
+    "key": "device_id",
+    "label": "Device",
+    "required": true,
+    "ask_hi": "कौन सा device है?",
+    "ask_en": "Which device?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "A ticket is raised for the team.",
+  "agent_does": [],
+  "handover": [],
+  "never_say": [
+   "a time"
+  ],
+  "outbound": {
+   "applies": false,
+   "opening_hi": null
+  },
+  "data_note": "synthetic",
+  "_model": "fixture",
+  "_generated": "2027-01-01",
+  "_input_hash": "x"
+ }
+}
