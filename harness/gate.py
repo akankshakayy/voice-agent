@@ -114,8 +114,15 @@ def current_results(versions: dict) -> dict:
                 res.setdefault(agent, {})[test] = {"missing": f"no {test} results for {agent} version "
                                                               f"{versions.get(agent)}: run its tests first"}
             else:
-                d, _ = match[-1]
-                res.setdefault(agent, {})[test] = {"measures": MEASURE[test](d), "source": str(d.relative_to(ROOT))}
+                # the newest FULL run: a spot check (--only a few cases) never stands in for a round
+                full = [(d, MEASURE[test](d)) for d, _ in match]
+                full = [(d, ms) for d, ms in full if ms.get("cases", 10**9) >= t.get("min_cases", 0)]
+                if not full:
+                    res.setdefault(agent, {})[test] = {"missing": f"no full {test} run for {agent} version "
+                                                                  f"{versions.get(agent)} (min {t.get('min_cases')} cases)"}
+                    continue
+                d, ms = full[-1]
+                res.setdefault(agent, {})[test] = {"measures": ms, "source": str(d.relative_to(ROOT))}
     return res
 
 

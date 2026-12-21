@@ -238,7 +238,8 @@
      "hard_zero": [
       "permission_breaches",
       "unconfirmed_changes"
-     ]
+     ],
+     "min_cases": 132
     }
    },
    "owner": "Akanksha Kashyap"
