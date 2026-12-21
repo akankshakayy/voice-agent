@@ -271,3 +271,18 @@ measured round.
   (untested -> medium); one Sonnet picker call chose verbatim parts in 22 s.
 - **Waiting for:** PRODUCT_OWNER_EMAILS and HARNESS_SUBMIT_KEY on the server; recognition.json lands with the
   card-driven voice agent (wip-round5); then the first supervised cycle (7–10 Jan).
+
+### Taxonomy curator (21 Dec, built; branch agent/taxonomy-curator, on top of agent/learning)
+
+- `harness/curator.py` ([TAXONOMY_CURATOR.md](TAXONOMY_CURATOR.md)): `prepare` after an extraction batch (one Opus
+  call: merge suggestions for every undecided proposed leaf, evidence added by code, new-since-last-pack leaves, the
+  review page); `decisions` when ops saves (only clear decisions; ambiguous Approve, notes, undecided targets and
+  accepted-tree changes go to a person) -> one change set (cards DRAFT / RETIRED, new DRAFT cards with Opus content,
+  reviewed cards listed for re-review, `finetune/tree_decisions.json`) -> ONE proposal in the learning agent's
+  store, tier from `tiers.py`, never below medium. Applied only by `harness.learning apply-approved` after the
+  approvals; never writes `app/cards/*` itself.
+- **Measure:** see TAXONOMY_CURATOR.md "Measures": approval cases 20/20, changes without approval 0; structure match
+  with the earlier Opus suggestions on the frozen eval split 0.735 (temporary target 0.70; kind 0.776); ops agreement not measurable yet;
+  card spot check: membership-only card changes identical for the agent (0 worse). Unit tests: 20.
+- **Waiting for:** the ops review and an export of its decisions; the owner's answers to the open questions in
+  TAXONOMY_CURATOR.md.
