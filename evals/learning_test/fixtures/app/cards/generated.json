@@ -1,0 +1,20 @@
+{
+ "device_setup": {
+  "id": "device_setup",
+  "status": "DRAFT",
+  "title": "Device setup help",
+  "details": [
+   {
+    "key": "device",
+    "label": "Device",
+    "required": true,
+    "ask_hi": "कौन सा device है?",
+    "ask_en": "Which device is it?"
+   }
+  ],
+  "end_step": "create_ticket",
+  "end_note": "Raise a device ticket.",
+  "handover": [],
+  "never_say": []
+ }
+}
