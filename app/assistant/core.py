@@ -24,14 +24,16 @@ from . import actions as A
 from . import helpdocs
 from . import tools as T
 
+import logging
+log = logging.getLogger("eko.assistant")
 MAX_STEPS = 5
 HISTORY = 8               # earlier messages of this conversation the model sees
 GROQ_DEFAULT = "qwen/qwen3.8-27b"
 CHAIN_DEFAULT = f"groq:{GROQ_DEFAULT},groq:openai/gpt-oss-20b,gemini:gemini-3.5-flash,gemini:gemini-3.5-flash-lite,ollama:gpt-oss:20b"
 OLLAMA_PORT = 11435          # the host's forwarder on this container network's gateway (never 0.0.0.0)
 _DOWN: dict[str, float] = {}  # "prov:model" -> skip until (epoch s)
-BUSY = ("The Sahayak assistant is busy right now ({why}). Try again in about {mins} min. "
-        "Everything on the page still works as usual.")
+BUSY = ("Sorry, all of the assistant's free AI models are busy right now ({why}). Please try again in a "
+        "few minutes. Everything on the page still works as usual.")
 
 
 def chain() -> list[str]:
@@ -75,16 +77,24 @@ def status() -> dict:
     return {"chain": chain(), "skipped_until": {k: round(v) for k, v in _DOWN.items() if v > now},
             "answers_today_by_brain": {r["model"]: r["n"] for r in rows},
             "groq_key": "ASSISTANT_GROQ_API_KEY" if os.environ.get("ASSISTANT_GROQ_API_KEY") else "GROQ_API_KEY",
-            "ollama": ollama_url(), "ollama_reachable": _ollama_up()}
+            "ollama": ollama_url(), "ollama_reachable": _ollama_up(), "ollama_relay_up": relay_up()}
+
+
+_OLLAMA_UP = {"t": 0.0, "v": False}
 
 
 def _ollama_up() -> bool:
+    """Is the host's Ollama reachable directly (checked at most once a minute)?"""
     import urllib.request
+    if time.time() - _OLLAMA_UP["t"] < 60:
+        return _OLLAMA_UP["v"]
     try:
         urllib.request.urlopen(ollama_url() + "/api/version", timeout=2).read()
-        return True
+        v = True
     except Exception:  # noqa: BLE001
-        return False
+        v = False
+    _OLLAMA_UP.update(t=time.time(), v=v)
+    return v
 
 
 def version() -> str:
@@ -230,12 +240,61 @@ def _client(prov: str):
 
 
 GEMINI_SKIP_SIG = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+# The Ollama relay (docs/ASSISTANT_BRAIN.md): when the container can't reach the host's Ollama directly, a small
+# service on the host long-polls /api/assistant/relay/next over HTTPS, runs the job on the loopback-only Ollama and
+# posts the answer back. No port is opened. Jobs live in memory (one worker process).
+RELAY: dict = {}          # id -> {"body", "done": Event, "result", "taken": ts|None, "t"}
+RELAY_SEEN = {"t": 0.0}   # last time the relay asked for work (it is "up" when seen in the last 2 min)
+
+
+def relay_up() -> bool:
+    return time.time() - RELAY_SEEN["t"] < 120
+
+
+def relay_next(wait: float = 25.0) -> dict | None:
+    """For the relay: the oldest job nobody has taken (long-polls up to `wait` s)."""
+    RELAY_SEEN["t"] = time.time()
+    end = time.time() + wait
+    while True:
+        for jid, j in sorted(RELAY.items(), key=lambda kv: kv[1]["t"]):
+            if not j["taken"] and not j["done"].is_set():
+                j["taken"] = time.time()
+                return {"id": jid, "body": j["body"]}
+        if time.time() >= end:
+            return None
+        time.sleep(0.3)
+        RELAY_SEEN["t"] = time.time()
+
+
+def relay_done(jid: str, result: dict) -> bool:
+    j = RELAY.get(jid)
+    if not j:
+        return False
+    j["result"] = result
+    j["done"].set()
+    return True
+
+
+def _relay_call(body: dict, timeout: float = 900) -> dict:
+    import threading
+    import uuid as _u
+    jid = _u.uuid4().hex[:16]
+    j = RELAY[jid] = {"body": body, "done": threading.Event(), "result": None, "taken": None, "t": time.time()}
+    try:
+        if not j["done"].wait(timeout):
+            raise Busy("ollama (via the relay) took too long", 5)
+        r = j["result"] or {}
+        if r.get("error"):
+            raise Busy(f"ollama (via the relay): {str(r['error'])[:120]}", 5)
+        return r
+    finally:
+        RELAY.pop(jid, None)
 _WARMED = {"t": 0.0}
 
 
 def _warm_ollama():
     """Load the server's backup model ahead of need (a cold load takes minutes), at most every 30 min."""
-    if time.time() - _WARMED["t"] < 1800 or "ollama:" not in ",".join(chain()):
+    if time.time() - _WARMED["t"] < 1800 or "ollama:" not in ",".join(chain()) or not _ollama_up():
         return
     _WARMED["t"] = time.time()
     import threading
@@ -254,6 +313,17 @@ def _warm_ollama():
 
 def _openai_step(prov: str, model: str, messages: list, role: str, no_tools: bool = False) -> dict:
     from openai import APIConnectionError, APIStatusError, APITimeoutError, RateLimitError
+    if prov == "ollama" and not _ollama_up():
+        if not relay_up():
+            raise Busy("ollama is not reachable (no direct route, relay not running)", 2)
+        body = {"model": model, "messages": _plain(messages), "temperature": 0.2, "max_tokens": 800,
+                **({} if no_tools else {"tools": T.openai_tools(role), "tool_choice": "auto"})}
+        m = (_relay_call(body).get("choices") or [{}])[0].get("message") or {}
+        calls = [{"id": c.get("id") or f"c{k}", "name": c["function"]["name"],
+                  "args": json.loads(c["function"].get("arguments") or "{}") if isinstance(
+                      c["function"].get("arguments"), str) else (c["function"].get("arguments") or {}),
+                  "extra": None} for k, c in enumerate(m.get("tool_calls") or [])]
+        return {"say": m.get("content") or "", "calls": calls}
     client = _client(prov)
     if client is None:
         raise Busy(f"{prov} has no key on this server", 60)
@@ -266,7 +336,7 @@ def _openai_step(prov: str, model: str, messages: list, role: str, no_tools: boo
         messages = [{k: v for k, v in m.items() if k != "tool_calls"} | (
             {"tool_calls": [c if c.get("extra_content") else {**c, "extra_content": GEMINI_SKIP_SIG}
                             for c in m["tool_calls"]]} if m.get("tool_calls") else {}) for m in messages]
-    max_wait = float(os.environ.get("ASSISTANT_RATE_WAIT", "15"))   # a short per-minute wait beats a weaker model
+    max_wait = float(os.environ.get("ASSISTANT_RATE_WAIT", "0"))   # 0: any free limit -> the next model at once (21 Dec)
     for attempt in range(3):
         try:
             kw = {} if no_tools else {"tools": T.openai_tools(role), "tool_choice": "auto"}
@@ -280,7 +350,7 @@ def _openai_step(prov: str, model: str, messages: list, role: str, no_tools: boo
                 time.sleep(wait + 0.5)
                 continue
             raise Busy(f"{prov}'s free daily limit is used up" if daily else f"{prov}'s free per-minute limit",
-                   60 if daily else max(1, round(wait / 60)))
+                   max(5, min(240, round(wait / 60))) if daily else max(1, round(wait / 60)))
         except (APIConnectionError, APITimeoutError):
             raise Busy(f"{prov} is not answering", 5)
         except APIStatusError as e:
@@ -295,6 +365,13 @@ def _openai_step(prov: str, model: str, messages: list, role: str, no_tools: boo
     calls = [{"id": c.id, "name": c.function.name, "args": json.loads(c.function.arguments or "{}"),
               "extra": (c.model_extra or {}).get("extra_content")} for c in (m.tool_calls or [])]
     return {"say": m.content or "", "calls": calls}
+
+
+def _plain(messages: list) -> list:
+    """Messages without Gemini's extra fields (for Ollama via the relay)."""
+    return [{k: v for k, v in m.items() if k != "tool_calls"} | (
+        {"tool_calls": [{k: v for k, v in c.items() if k != "extra_content"} for c in m["tool_calls"]]}
+        if m.get("tool_calls") else {}) for m in messages]
 
 
 def _chain_step(brains: list[str], at: int, messages: list, role: str, on_slow=None,
@@ -312,11 +389,29 @@ def _chain_step(brains: list[str], at: int, messages: list, role: str, on_slow=N
             return _openai_step(prov, model, messages, role, no_tools), i
         except Busy as e:
             last = e
+            log.warning("assistant brain %s skipped: %s (for %s min)", b, e.why, e.mins)
             if e.mins:
                 _DOWN[b] = time.time() + e.mins * 60
             if prov != "ollama" and e.mins >= 60:
                 _warm_ollama()
+    # every brain failed: the server's own model is always there (slow, never rate-limited): one more try
+    ol = next((j for j in range(at, len(brains)) if brains[j].startswith("ollama:")), None)
+    if ol is not None and last is not None and not last.why.startswith("ollama"):
+        if on_slow:
+            on_slow()
+        try:
+            return _openai_step("ollama", brains[ol].split(":", 1)[1], messages, role, no_tools), ol
+        except Busy as e:
+            log.warning("assistant brain %s failed on the last try: %s", brains[ol], e.why)
+            last = e
     raise last or Busy("no brain is configured", 5)
+
+
+def log_health():
+    """At start-up: which brains have keys and whether the server's Ollama answers (for eko-deploy logs)."""
+    keys = {p: bool(_client(p)) for p in ("groq", "gemini")}
+    log.warning("assistant brains: chain=%s keys=%s ollama=%s direct=%s relay=%s", ",".join(chain()), keys,
+                ollama_url(), _ollama_up(), relay_up())
 
 
 def _cli_step(model: str, system: str, convo: list) -> dict:
