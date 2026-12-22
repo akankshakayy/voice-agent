@@ -154,7 +154,8 @@ PUBLIC_PATHS = {"/login", "/signup", "/forgot", "/reset", "/verify-email", "/fav
                 "/api/auth/signup", "/api/auth/forgot", "/api/auth/reset", "/api/auth/verify", "/api/auth/options",
                 "/api/auth/verify/send", "/api/auth/google/start", "/api/auth/google/callback", "/healthz"}
 PUBLIC_PREFIXES = ("/static/", "/api/prachi/recordings/")   # Prachi's audio links carry their own signature  # All admin APIs require auth via @allow("admin") decorator
-DEVICE_PATHS = {"/api/uploader/ping", "/api/uploader/recordings", "/api/uploader/consent"}   # the uploader app: upload token, not a login
+DEVICE_PATHS = {"/api/uploader/ping", "/api/uploader/recordings", "/api/uploader/consent",
+                "/api/proposals/submit"}   # the learning agent's bridge: its own narrow key (HARNESS_SUBMIT_KEY)   # the uploader app: upload token, not a login
 STAFF = ("admin", "ops")                       # full access to calls, dashboards and metrics
 PAGE_ROLES = {"/": ("admin", "ops", "rm"), "/call": STAFF, "/ops": STAFF, "/harness": STAFF, "/rm": ("admin", "ops", "rm"),
               "/users": ("admin",), "/recordings": ("admin", "ops", "rm"), "/account": ("admin", "ops", "rm", "pending"),
@@ -2819,9 +2820,92 @@ def feedback_summary(days: float = 30):
 
 
 @app.get("/api/feedback", dependencies=[Depends(allow(*STAFF))])
-def feedback_list(limit: int = 100, rating: int | None = None, agent: str | None = None):
+def feedback_list(limit: int = 100, rating: int | None = None, agent: str | None = None, context: int = 0):
+    """context=1: admins' feedback on assistant answers also carries the question, answer and citations (for the
+    learning agent's weekly cycle, docs/LEARNING_AGENT.md)."""
     from . import feedback
-    return feedback.recent(min(limit, 500), rating, agent)
+    return feedback.recent(min(limit, 500), rating, agent, context=bool(context))
+
+
+# ------------------------------------------------------------------ learning agent proposals (docs/LEARNING_AGENT.md)
+class ProposalDecision(BaseModel):
+    note: str = ""
+
+
+def _no_assistant(request: Request):
+    """Proposals are approved by a person on /harness, never through the Sahayak assistant."""
+    if request.headers.get("x-assistant-action"):
+        raise HTTPException(403, "Proposals are approved on /harness, not through the assistant")
+
+
+@app.get("/api/proposals", dependencies=[Depends(allow(*STAFF))])
+def proposals_list(status: str | None = None, limit: int = 200):
+    from .learning import store
+    return store.listing(status, min(limit, 500))
+
+
+@app.get("/api/proposals/status", dependencies=[Depends(allow(*STAFF))])
+def proposals_status(request: Request):
+    from .learning import store
+    return {"clean_cycles": store.clean_cycles(), "owner_set": bool(store.owner_emails()),
+            "you_are_owner": store.is_owner(request.state.user)}
+
+
+@app.get("/api/proposals/{pid}", dependencies=[Depends(allow(*STAFF))])
+def proposal_get(pid: int):
+    from .learning import store
+    p = store.get(pid)
+    if not p:
+        raise HTTPException(404, "proposal not found")
+    p["changes_json"] = [{"path": c["path"], "before_sha": c.get("before_sha")} for c in p["changes_json"] or []]
+    return p
+
+
+def _decide(fn, pid: int, body: ProposalDecision, request: Request):
+    from .learning import store
+    try:
+        return fn(pid, request.state.user, body.note)
+    except store.ProposalError as e:
+        raise HTTPException(e.status, str(e))
+
+
+@app.post("/api/proposals/{pid}/approve", dependencies=[Depends(_no_assistant)])
+def proposal_approve(pid: int, body: ProposalDecision, request: Request, _=Depends(allow("admin"))):
+    from .learning import store
+    return _decide(store.approve, pid, body, request)
+
+
+@app.post("/api/proposals/{pid}/deny", dependencies=[Depends(_no_assistant)])
+def proposal_deny(pid: int, body: ProposalDecision, request: Request, _=Depends(allow("admin"))):
+    from .learning import store
+    return _decide(store.deny, pid, body, request)
+
+
+@app.post("/api/proposals/{pid}/rollback", dependencies=[Depends(_no_assistant)])
+def proposal_rollback(pid: int, body: ProposalDecision, request: Request, _=Depends(allow("admin"))):
+    from .learning import store
+    return _decide(store.request_rollback, pid, body, request)
+
+
+class ProposalSubmit(BaseModel):
+    proposals: list[dict]
+
+
+@app.post("/api/proposals/submit")
+def proposals_submit(body: ProposalSubmit, request: Request):
+    """The laptop bridge's narrow key (HARNESS_SUBMIT_KEY): it can submit proposals and report what it did, nothing
+    else; never approve. Unset key = the route is closed."""
+    import hmac
+    from .learning import store
+    want = os.environ.get("HARNESS_SUBMIT_KEY", "")
+    got = request.headers.get("x-harness-key", "")
+    if not want:
+        raise HTTPException(503, "HARNESS_SUBMIT_KEY is not set on this server")
+    if not hmac.compare_digest(want, got):
+        raise HTTPException(401, "wrong harness key")
+    r = store.submit(body.proposals)
+    log.info("harness submit: %s proposals from the bridge (%s)", len(body.proposals), r)
+    return r
 
 
 # ------------------------------------------------------------------ Sahayak assistant (docs/ASSISTANT_FEEDBACK_LEARNING.md)

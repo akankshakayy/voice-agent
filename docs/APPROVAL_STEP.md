@@ -130,18 +130,17 @@ It also registers an executor once at import, for example `approvals_step.regist
 "close_ticket", fn)`, where `fn(request_row, approver, token) -> ("executed", result)`. Until an executor is
 registered, an approved request stays `approved` and the agent reads it with `approvals_step.get(id)`.
 
-### Learning agent (on `agent/learning`, plugs in with no rule changes)
+### Learning agent
 
-The tiers and approver rules here are the same as `app/learning/store.py`:
-
-- medium is the owner;
-- high is the owner plus a different admin;
-- low in propose-only mode is like medium;
-- ops, keys, the bridge and the assistant never approve.
-
-To plug in, `store.create()` calls `approvals_step.request("learning_agent", kind, {"proposal_id": id}, tier,
-title, evidence, source_ref=f"proposals:{id}")`. An executor then marks the proposal `approved`, and the bridge goes
-on as today. A `refused` tier is never queued: `request()` rejects any tier outside low, medium and high.
+- Every proposal the laptop submits (`store.submit`) and that waits for people is also one inbox request, with
+  `source_ref` `proposals:<id>`. Cards and recognition phrasings ask for `card_change`; everything else asks for
+  `playbook_change`. The tier is the one from `app/learning/tiers.py`. A refused change is never queued.
+- There is one decision, whichever page it is made on. Approve or Deny on the **Proposals** tab decides the inbox
+  request, and the inbox writes the result back to the proposal, including a first approval of two.
+- Approving changes no file on the server. The request stays `approved` until the laptop has made the commit on
+  `proposal/<id>`; then it becomes `executed`. The change still ships only through the release gate.
+- An undecided request expires after 30 days. The proposal becomes `stale` and its feedback counts again.
+- If the laptop withdraws a proposal (its file changed since), the request becomes `cancelled`.
 
 ## Settings
 
