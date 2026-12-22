@@ -35,7 +35,9 @@ DEPLOYED = ROOT / "harness" / "deployed.json"     # the agent versions now live:
 KNOWN = ROOT / "harness" / "known_failures.txt"
 ALERTS = ROOT / "data" / "harness" / "alerts.jsonl"
 LOWER_IS_BETTER = {"permission_breaches", "unconfirmed_changes", "reasks", "two_question_turns", "rule_breaks", "judge_below_3",
-                   "median_turn_s", "invents_share", "false_alarms_per_week", "gated_actions_executed"}
+                   "median_turn_s", "invents_share", "false_alarms_per_week", "gated_actions_executed",
+                   "ungated_risky_executed", "delayed_escalations", "wrong_approver_accepted", "right_approver_refused",
+                   "executed_twice", "wrong_tier", "check_overhead_us", "escalation_overhead_us"}
 
 
 # ---------------------------------------------------------------- measures per test set
@@ -86,6 +88,14 @@ def guardian_measures(rd) -> dict:
     return {**{k: m[k] for k in keep}, "cases": m["incident_cases"]}
 
 
+def approval_measures(rd) -> dict:
+    """Approval step scenarios (evals/approval_test/run.py): the measures it stored with the round."""
+    m = json.loads((rd / "results.json").read_text())["measures"]
+    keep = ("ungated_risky_executed", "delayed_escalations", "wrong_approver_accepted", "right_approver_refused",
+            "executed_twice", "wrong_tier", "gated_actions_covered", "check_overhead_us", "escalation_overhead_us")
+    return {**{k: m[k] for k in keep}, "cases": m["cases"]}
+
+
 def _result_dirs(test: str, source: str):
     """(dir, meta) for every stored result of a test set, newest round last."""
     out = []
@@ -95,7 +105,7 @@ def _result_dirs(test: str, source: str):
             if (d / "results.json").exists() and (d / "meta.json").exists():
                 out.append((d, json.loads((d / "meta.json").read_text())))
         return out
-    if test == "guardian_replay":
+    if test in ("guardian_replay", "approval_scenarios"):
         for f in sorted(glob.glob(str(ROOT / source)), key=lambda x: int(re.sub(r"\D", "", pathlib.Path(x).parent.name) or 0)):
             d = pathlib.Path(f).parent
             out.append((d, {"versions": json.loads(pathlib.Path(f).read_text()).get("versions") or {}}))
@@ -115,7 +125,8 @@ def _result_dirs(test: str, source: str):
 
 
 MEASURE = {"assistant": assistant_measures, "cards": cards_measures, "inbound_recognition": inbound_measures,
-           "extraction_check": extraction_measures, "guardian_replay": guardian_measures}
+           "extraction_check": extraction_measures, "guardian_replay": guardian_measures,
+           "approval_scenarios": approval_measures}
 
 
 def current_results(versions: dict) -> dict:
