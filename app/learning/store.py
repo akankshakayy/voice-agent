@@ -185,7 +185,7 @@ def _release_feedback(pid: int):
 # ------------------------------------------------------------------ the approvals inbox (app/approvals_step.py)
 
 INBOX_EXPIRE_S = 30 * 86400     # four weekly cycles; then the proposal is stale and its feedback counts again
-CARD_KINDS = ("card_wording", "new_card", "recognition_phrasing")
+CARD_KINDS = ("card_wording", "new_card", "recognition_phrasing", "taxonomy_change")   # last: the taxonomy curator (laptop)
 
 
 def _ref(pid: int) -> str:
