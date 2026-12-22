@@ -205,6 +205,8 @@ carry are the verbatim phrasings that would go into `recognition.json` (in git) 
 - Ported alone, without main's card-driven voice agent: no `app/cards/`, no `calls.card_id`. Until that release the
   cycle proposes misheard hints, skill edits and assistant help-doc edits; card and phrasing proposals start with it.
 - Proposals wait in the one approvals inbox ([APPROVAL_STEP.md](APPROVAL_STEP.md), "Learning agent").
+- The taxonomy curator is not on the live line: it runs only on the laptop and needs the cards (`app/cards`,
+  `finetune/build_cards.py`). The server already takes its proposals (`taxonomy_change` waits as `card_change`).
 - Fixed: `sync` sends the laptop's status before it fetches decisions, and the server accepted `proposed` for a
   proposal already approved or denied, so the next sync undid the decision. The server now accepts only the moves in
   `store.BRIDGE_MOVES`.
