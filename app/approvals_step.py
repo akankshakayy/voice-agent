@@ -160,6 +160,22 @@ def get(rid: int) -> dict | None:
     return _row(db.q("SELECT * FROM approval_requests WHERE id=?", (rid,), one=True))
 
 
+def by_ref(source_ref: str) -> dict | None:
+    ensure_schema()
+    return _row(db.q("SELECT * FROM approval_requests WHERE source_ref=?", (source_ref,), one=True))
+
+
+def close_ref(source_ref: str, status: str, note: str = ""):
+    """The agent itself ended it: executed (it did an approved action) or cancelled (it withdrew the request). Never
+    an approval: 'executed' is taken only from 'approved'."""
+    if status not in ("executed", "cancelled"):
+        raise ApprovalError(400, f"an agent can't set a request to {status}")
+    r = by_ref(source_ref)
+    if r and _claim(r["id"], ("approved",) if status == "executed" else ("waiting", "approved"), status,
+                    **({"executed_at": time.time()} if status == "executed" else {"note": note[:500]})):
+        _event(r["id"], status, {"agent": r["agent"]}, "system", note)
+
+
 def events(rid: int) -> list[dict]:
     ensure_schema()
     return db.q("SELECT at, event, by_name, by_email, via, note FROM approval_events WHERE request_id=? ORDER BY id",
@@ -318,6 +334,7 @@ def approve(rid: int, user: dict, via: str = "page", note: str = "", token: str 
                 raise ApprovalError(409, "Someone decided this a moment ago")
         else:
             db.update("approval_requests", rid, approvals_json=apps)
+            _on_closed(get(rid), "waiting", user)      # 1 of 2: the agent's own table shows it too
         _event(rid, "approved" + ("" if done else f" ({len(apps)} of {r['needed']})"), user, via, note, at=now)
     return _execute(rid, user, token) if done else get(rid)
 
@@ -393,14 +410,20 @@ def listing(status: str | None = None, limit: int = 200) -> list[dict]:
 
 
 def _on_closed(r: dict | None, status: str, user: dict | None):
-    """Tell the agent's own table how it ended (denied / expired / approved without an executor)."""
+    """Tell the agent's own table how it stands (denied / expired / approved without an executor / waiting for the
+    second approval)."""
     if not r:
         return
     ref = r.get("source_ref") or ""
     if ref.startswith("guardian_proposals:"):
+        if status == "waiting":
+            return
         db.x("UPDATE guardian_proposals SET status=?, decided_at=?, decided_by=? WHERE id=? AND status='waiting_approval'",
              (status, time.time(), (user or {}).get("name") or (user or {}).get("email") or "system",
               int(ref.split(":")[1])))
+    elif ref.startswith("proposals:"):
+        from .learning import store
+        store.from_inbox(int(ref.split(":")[1]), r, status, user)
     elif ref.startswith("assistant_actions:") and status == "expired":
         from .assistant import actions as A
         aid = int(ref.split(":")[1])
