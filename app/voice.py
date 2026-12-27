@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 
 import numpy as np
@@ -96,7 +97,7 @@ def _sarvam_hear(wav: bytes, code: str) -> str:
 
 
 async def hear(pcm: bytes, lang: str) -> tuple[str, str]:
-    """(text, engine): Sarvam; if it takes over 1.2 s, Groq Whisper runs too and the first answer wins."""
+    """(text, engine): Sarvam; if it takes over 0.8 s, Groq Whisper runs too and the first answer wins."""
     from .telephony import wav_bytes
     wav, code = wav_bytes(pcm), {"en": "en-IN", "ask": "auto"}.get(lang, "hi-IN")
     jobs = []
@@ -111,7 +112,7 @@ async def hear(pcm: bytes, lang: str) -> tuple[str, str]:
         if jobs:
             name, fn = jobs.pop(0)
             running[asyncio.ensure_future(asyncio.to_thread(fn))] = name
-        done, _ = await asyncio.wait(running, timeout=1.2 if jobs else 12, return_when=asyncio.FIRST_COMPLETED)
+        done, _ = await asyncio.wait(running, timeout=0.8 if jobs else 12, return_when=asyncio.FIRST_COMPLETED)
         for t in done:
             name = running.pop(t)
             if t.exception() is None:
@@ -164,10 +165,52 @@ def _trim(pcm: bytes) -> bytes:
     return pcm[a * 2:b * 2]
 
 
+class OfflineVoice(bytes):
+    """Audio from this machine's own robotic voice: better than silence, never kept for later."""
+
+
+_espeak = None
+_espeak_lock = threading.Lock()
+
+
+def _offline_voice(text: str, lang: str) -> bytes:
+    """espeak-ng (comes with Ubuntu's screen reader): no network. Raises when it is not installed."""
+    global _espeak
+    import ctypes as C
+    from .telephony import wav_bytes
+    with _espeak_lock:
+        if _espeak is None:
+            lib = C.CDLL("libespeak-ng.so.1")
+            rate = lib.espeak_Initialize(2, 200, None, 0)        # 2: hand the samples over, play nothing
+            if rate <= 0:
+                raise RuntimeError("espeak-ng could not start")
+            _espeak = (lib, rate)
+        lib, rate = _espeak
+        out = []
+
+        def got(wav, n, events):
+            if wav and n > 0:
+                out.append(C.string_at(wav, n * 2))
+            return 0
+        cb = C.CFUNCTYPE(C.c_int, C.c_void_p, C.c_int, C.c_void_p)(got)
+        lib.espeak_SetSynthCallback(cb)
+        if lib.espeak_SetVoiceByName(b"en" if lang == "en" else b"hi"):
+            raise RuntimeError("espeak-ng has no Hindi voice")
+        lib.espeak_SetParameter(1, 150, 0)                       # words per minute
+        raw = text.encode()
+        lib.espeak_Synth(C.c_char_p(raw), C.c_size_t(len(raw) + 1), 0, 1, 0, 1, None, None)
+        lib.espeak_Synchronize()
+    if not out:
+        raise RuntimeError("espeak-ng made no sound")
+    return OfflineVoice(wav_bytes(b"".join(out), rate))
+
+
 async def _first_voice(text: str, lang: str, name: str) -> bytes:
-    """Edge; no answer after 1.8 s: Edge again as well; after 3.5 s: Sarvam's voice as well. The first one wins."""
+    """Edge; no answer after 1.8 s: Edge again as well; after 3.5 s: Sarvam's voice as well;
+    after 5 s: this machine's own voice, so the caller never waits in silence. The first one wins."""
     plan = [(0.0, lambda: tts._make(text, name)), (1.8, lambda: tts._make(text, name)),
-            (3.5, lambda: asyncio.to_thread(_sarvam_voice, text, lang))]
+            (3.5, lambda: asyncio.to_thread(_sarvam_voice, text, lang)),
+            (5.0, lambda: asyncio.to_thread(_offline_voice, text, lang))]
     t0, running, err = time.time(), set(), None
     try:
         while plan or running:
@@ -202,9 +245,10 @@ async def voice_of(text: str, lang: str, keep: bool = False) -> bytes:
     try:
         audio = await (tts._make(text, key[0]) if keep else _first_voice(text, lang, key[0]))
         pcm = _trim(await _decode(audio))
-        if len(_pcm) > 600:
-            _pcm.pop(next(iter(_pcm)))
-        _pcm[key] = pcm
+        if not isinstance(audio, OfflineVoice):
+            if len(_pcm) > 600:
+                _pcm.pop(next(iter(_pcm)))
+            _pcm[key] = pcm
         if keep:
             os.makedirs(CACHE, exist_ok=True)
             with open(_cache_file(key), "wb") as fh:

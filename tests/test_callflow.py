@@ -234,10 +234,20 @@ def test_follow_up_questions_never_open_a_second_ticket(call, monkeypatch):
     first = call.say("हाँ सही है")["ticket"]["ticket_no"]
     for line in ("पैसा वापस कैसे आएगा, customer को क्या बोलूँ?", "मेरा 25000 का withdrawal कल से अटका है, कब आएगा?"):
         r = call.say(line)
-        assert not r.get("ticket") and "ticket number" in r["reply"] and "और कुछ मदद" in r["reply"]
+        assert not r.get("ticket") and ("ticket number" in r["reply"] or "जल्दी call" in r["reply"]) and r["reply"].endswith("?")
     rows = db.q("SELECT ticket_no, summary FROM tickets WHERE call_id=?", (call.row()["id"],))
     assert [x["ticket_no"] for x in rows] == [first] and "customer को क्या बोलूँ" in rows[0]["summary"]
     assert call.say("नहीं जी, अब कुछ नहीं चाहिए, बस यही एक बात थी, आपका बहुत धन्यवाद")["ended"]
+
+
+def test_pressing_a_third_time_ends_politely(call, monkeypatch):
+    call.start()
+    brain(monkeypatch, W, W, W, W)
+    call.say("25000 का withdrawal कल सुबह 11 बजे से नहीं आया, wallet से कट गया")
+    call.say("हाँ सही है")
+    r = [call.say("पैसा कब आएगा, customer को क्या बोलूँ?") for _ in range(3)]
+    assert len({x["reply"] for x in r}) == 3 and [x["ended"] for x in r] == [False, False, True]
+    assert "Call back soon" in call.row()["open_items_json"] and call.row()["outcome"] == "ticket_raised"
 
 
 def test_yes_with_details_takes_the_other_topic(call):

@@ -226,3 +226,18 @@ def test_a_long_monologue_is_heard_whole(rig):
         await play(v, 1.5)
         assert turns == [("turn", "पहला हिस्सा बहुत लंबा था दूसरा हिस्सा पूरा हुआ")]
     run(go())
+
+
+def test_offline_voice_speaks_when_every_service_is_down(monkeypatch):
+    try:
+        voice._offline_voice("नमस्ते जी", "hi")
+    except (OSError, RuntimeError):
+        pytest.skip("espeak-ng is not on this machine")
+
+    async def down(*a):
+        raise OSError("no network")
+    monkeypatch.setattr(voice.tts, "_make", down)
+    monkeypatch.setattr(voice, "_sarvam_voice", lambda *a: (_ for _ in ()).throw(OSError("no network")))
+    text = "आपका ticket raise हो गया है, यह offline आवाज़ है।"
+    pcm = asyncio.run(voice.voice_of(text, "hi"))
+    assert len(pcm) > voice.RATE * 2 and (("hi-IN-SwaraNeural", text) not in voice._pcm)

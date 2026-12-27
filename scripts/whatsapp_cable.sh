@@ -7,7 +7,7 @@
 # The laptop's default speaker and microphone are never changed.
 set -euo pipefail
 IDS="$(cd "$(dirname "$0")/.." && pwd)/data/run/whatsapp_cable.ids"
-APPS="${CABLE_APPS:-firefox|chrome|chromium|whatsapp}"
+APPS="${CABLE_APPS:-firefox|chrome|chromium|brave|whatsapp}"
 mkdir -p "$(dirname "$IDS")"
 
 exists() { pactl list short sinks | grep -qw eko_agent; }

@@ -129,7 +129,7 @@ def use_cases() -> list[dict]:
 
 
 def actor(case):
-    lead = [YES, case["opening"]]
+    lead, lead_end = [YES, case["opening"]], []
     facts = "\n".join(f"- {k}: {v}" for k, v in case["facts"].items())
 
     def nxt(convo):
@@ -142,7 +142,12 @@ def actor(case):
         t = _cli_text(ACTOR, f"Your situation: {case.get('extra', '')}\nYour behaviour: {case['behaviour']}\nFacts:\n{facts}\n\n"
                              f"Conversation so far:\n{talk}\n\nYour next words:")
         t = (t.splitlines() or ["END"])[0].strip().strip('"')
-        return None if t.upper().startswith("END") else t
+        if t.upper().startswith("END"):              # hanging up without a word on "anything else?" is not what is tested
+            if re.search("कुछ मदद|anything else|कोई और काम", talk.splitlines()[-1]) and not lead_end:
+                lead_end.append(1)
+                return BYE
+            return None
+        return t
     return nxt
 
 

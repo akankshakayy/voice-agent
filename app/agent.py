@@ -572,6 +572,16 @@ def _still_on(call, ts, said):
         row = db.q("SELECT id, summary FROM tickets WHERE ticket_no=?", (t["no"],), one=True)
         db.update("tickets", row["id"], summary=f"{row['summary']} Also said: {said[:200]}"[:1500])
         db.x("INSERT INTO ticket_events(ticket_id,ts,actor,action,note) VALUES(?,?,?,?,?)", (row["id"], ts, "agent", "note", said[:300]))
+        f["pressed"] = f.get("pressed", 0) + 1           # the same answer never comes twice
+        if f["pressed"] >= 2:
+            _add_open_item(cid, f"Call back soon: the CSP asked {f['pressed']} times about ticket {t['no']}")
+        if f["pressed"] >= 3:
+            callflow.put(cid, f)
+            return _flow_end(_call(cid), ts, i18n.t("still_close", lang, rm=_rm_first(call)), f.get("outcome") or "ticket_raised")
+        if f["pressed"] == 2:
+            f["phase"] = "more"
+            callflow.put(cid, f)
+            return _flow_say(call, ts, None, i18n.t("still_urgent", lang, rm=_rm_first(call)))
         reply = i18n.t("still_ticket", lang, no=_speak(t["no"]), rm=_rm_first(call))
     else:
         _add_open_item(cid, f"CSP also said: {said[:150]}")
