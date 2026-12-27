@@ -122,6 +122,18 @@ def _sarvam_hear(file: tuple[str, bytes, str], code: str) -> str:
     return (sarvam._check(r, "live transcription").get("transcript") or "").strip()
 
 
+def open_line():
+    """Connect to the speech service before the first sentence needs it (a new connection costs 0.2 to 1 s)."""
+    global _http
+    import httpx
+    try:
+        if _http is None:
+            _http = httpx.Client(timeout=httpx.Timeout(8, connect=3), limits=httpx.Limits(keepalive_expiry=120))
+        _http.get("https://api.sarvam.ai/")
+    except Exception as e:
+        log.warning("Speech service not reached before the call: %s", type(e).__name__)
+
+
 async def hear(pcm: bytes, lang: str, backup: bool = True) -> tuple[str, str]:
     """(text, engine): Sarvam; no answer in 1.2 s: Sarvam once more; 1.2 s later Groq Whisper too. The first answer wins.
     Groq's free tier is 100 requests a day: never for listening in (backup=False) or for tests (VOICE_STT_BACKUP=0)."""
@@ -776,6 +788,8 @@ class VoiceCall:
     def start(self, greeting: str):
         self.said_done = ""
         self.say(greeting, kind="greeting")
+        if self.hear is hear:
+            asyncio.ensure_future(asyncio.to_thread(open_line))
         asyncio.ensure_future(self._prepare_phrases())
 
     async def _prepare_phrases(self):

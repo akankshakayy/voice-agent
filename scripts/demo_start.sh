@@ -23,6 +23,14 @@ def timed(fn):
     except Exception as e: return None, time.time() - t, repr(e)[:120]
 show("test CSP TST01004 is in the database", bool(db.q("SELECT 1 FROM csps WHERE csp_code='TST01004' AND source='synthetic'")))
 show("voice detector", type(voice.make_vad()).__name__ == "SileroVad", "(otherwise loudness is used)")
+mic = subprocess.run(["pactl", "get-source-mute", "@DEFAULT_SOURCE@"], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}).stdout
+show("microphone is on (Plan B needs it)", "no" in mic.lower(), "" if "no" in mic.lower() else "MUTED: switch it on in Settings > Sound")
+try:
+    n = asyncio.run(voice.warm())
+    left = asyncio.run(voice.warm())
+    show("fixed phrases and card questions are saved as audio", not left, f"{n - left} made now" + (f", {left} still missing: run check again" if left else ""))
+except Exception as e:
+    show("fixed phrases and card questions are saved as audio", False, repr(e)[:100])
 show("disk space", shutil.disk_usage(".").free > 2e9, f"{shutil.disk_usage('.').free / 1e9:.0f} GB free")
 r, s, e = timed(lambda: subprocess.run(["claude", "-p", "Say ok", "--model", "haiku"], capture_output=True, text=True, timeout=40, cwd="/tmp"))
 show("brain (Claude CLI)", bool(r and r.returncode == 0 and r.stdout.strip()), e or f"{s:.1f} s including start-up")

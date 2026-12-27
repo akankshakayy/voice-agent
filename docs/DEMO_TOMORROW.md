@@ -8,7 +8,8 @@ Test CSPs only. Call only your own second phone or a colleague who has agreed. N
 | # | Do this | You should see |
 |---|---|---|
 | 1 | **Do not use the Wi-Fi of 27 Dec** (up to 37% of packets lost to the router itself). Use a phone hotspot by USB cable, or a LAN cable. Turn Wi-Fi off. | `ping -c 20 8.8.8.8`: 0% loss, average under 100 ms |
-| 2 | Plug in the charger. Close other heavy apps (VS Code's Java and Gradle too). Plug in earphones. | |
+| 2 | **Unmute the laptop's microphone** (Settings > Sound > Input). It was muted on 27 Dec; Plan B cannot work without it. | the check in step 4 says "microphone is on" |
+| 2b | Plug in the charger. Close other heavy apps (VS Code's Java and Gradle too). Plug in earphones. | |
 | 3 | `cd ~/eko-rm-voice-agent && git switch demo-call` | |
 | 4 | `scripts/demo_start.sh check` | every line **OK**, then "Ready." |
 | 5 | `scripts/demo_start.sh run` (leave the window open) | "Open http://localhost:8000/call" |
@@ -27,7 +28,8 @@ Test CSPs only. Call only your own second phone or a colleague who has agreed. N
 ## 3. Plan B: phone on loudspeaker (needs no setup)
 
 Call from your phone (WhatsApp or normal), loudspeaker on, phone next to the laptop's microphone, earphones **unplugged**.
-Console: Line = **Live: this computer's mic and speaker**, then **Start call**. Quiet room; the caller should let the agent finish its sentences.
+Console: Line = **Live: this computer's mic and speaker**, then **Start call**. Quiet room; laptop volume about 60%.
+The agent recognises its own voice in the microphone and ignores it. To interrupt it here, say a few words (a short sound will not stop it).
 
 ## 4. Is the agent hearing correctly?
 
