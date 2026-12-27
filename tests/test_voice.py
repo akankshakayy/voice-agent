@@ -241,3 +241,12 @@ def test_offline_voice_speaks_when_every_service_is_down(monkeypatch):
     text = "आपका ticket raise हो गया है, यह offline आवाज़ है।"
     pcm = asyncio.run(voice.voice_of(text, "hi"))
     assert len(pcm) > voice.RATE * 2 and (("hi-IN-SwaraNeural", text) not in voice._pcm)
+
+
+def test_speech_is_sent_small_and_rm_is_understood(monkeypatch):
+    sent = []
+    monkeypatch.setattr(voice.sarvam, "available", lambda: True)
+    monkeypatch.setattr(voice, "_sarvam_hear", lambda file, code: sent.append(file) or " मुझे अपने RN से बात करनी है ")
+    pcm = (3000 * np.sin(np.arange(voice.RATE * 3) / 8)).astype("<i2").tobytes()
+    assert asyncio.run(voice.hear(pcm, "hi")) == ("मुझे अपने RM से बात करनी है", "sarvam")
+    assert sent[0][0].endswith(".ogg") and len(sent[0][1]) < len(pcm) / 5
