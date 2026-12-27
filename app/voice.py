@@ -143,6 +143,8 @@ async def hear(pcm: bytes, lang: str, backup: bool = True) -> tuple[str, str]:
         for t in done:
             name = running.pop(t)
             if t.exception() is None:
+                for late in running:                     # a slower copy may still fail: nobody needs to hear about it
+                    late.add_done_callback(lambda f: f.cancelled() or f.exception())
                 return _fix_words((t.result() or "").strip()), name
             err = t.exception()
             log.warning("%s transcription failed: %s", name, err)
@@ -438,6 +440,8 @@ class VoiceCall:
         if self.n_blocks % 8 == 0:                       # 4 times a second: what the agent hears, for the page's meter
             self._emit({"type": "level", "level": round(self.peak, 4), "speech": bool(loud), "agent": self.speaking()})
             self.peak = 0.0
+        if loud and self._is_echo(x):
+            loud = False
         if self.hush > 0:                                # the caller is still saying the secret
             self._mute(len(self.caller_audio) - len(block))
             self.hush = HUSH_MS if loud else self.hush - BLOCK_MS
@@ -471,11 +475,11 @@ class VoiceCall:
         n = sum(self.voiced >= x for x in PEEK_MS)
         if PEEK and n and self.voiced - BLOCK_MS < PEEK_MS[n - 1]:
             self.peeks.append((self.seg_no, asyncio.ensure_future(self.listen_in(bytes(self.seg), self.lang))))
-        if rms > 0.004:
+        if rms > 0.004 and not self.speaking():          # over the agent it may be an echo: says nothing about the caller
             self.levels.append(rms)
         if self.speaking() and not self.ending:
             if self.echo:
-                pass                                     # may be the agent's own voice: only words stop it now
+                pass                                     # may be the agent's own voice: only words stop it (_check_peeks)
             elif self.voiced >= tt.SURE_MS:
                 await self.interrupt()
             elif self.voiced >= tt.BARGE_MS:
@@ -573,6 +577,32 @@ class VoiceCall:
             if callflow.sharing(self.call_id, said):
                 await self._stop_secret(said)
                 return
+            now = t.result()[0]
+            if self.echo and self.speaking() and len(tt.words(now)) >= 3 and not self._own_voice(now) and not tt.is_backchannel(now):
+                await self.interrupt()
+
+    def _is_echo(self, x: np.ndarray) -> bool:
+        """The microphone picks up the agent's own voice from a loudspeaker (phone or laptop on the table): the last
+        0.4 s of sound match what was played up to 0.6 s ago, and nothing as loud as the caller is left over."""
+        n, back = int(0.4 * RATE), int(0.6 * RATE)
+        ref = np.frombuffer(bytes(self.agent_audio[-(n + back) * 2:]), dtype="<i2").astype(np.float32) / 32768
+        mic = np.frombuffer(bytes(self.caller_audio[-n * 2:]), dtype="<i2").astype(np.float32) / 32768
+        if len(ref) < n + BLOCK or len(mic) < n or float(np.abs(ref).max()) < 0.01:
+            return False
+        size = 1 << int(np.ceil(np.log2(len(ref) + n)))
+        match = np.fft.irfft(np.fft.rfft(ref, size) * np.conj(np.fft.rfft(mic, size)), size)[:len(ref) - n + 1]
+        power = np.concatenate(([0.0], np.cumsum(ref.astype(np.float64) ** 2)))
+        played = np.sqrt(np.maximum(power[n:] - power[:-n], 1e-6))[:len(match)]
+        rho = float(np.max(np.abs(match) / played) / (float(np.linalg.norm(mic)) + 1e-9))
+        if rho < 0.3:
+            return False
+        left = float(np.sqrt(np.mean(x ** 2))) * float(np.sqrt(max(0.0, 1 - rho ** 2)))
+        if len(self.levels) >= 8 and left > 0.5 * float(np.median(self.levels)):
+            return False                                 # somebody is talking over it
+        if not self.echo:
+            self.echo = True
+            self._emit({"type": "own_voice", "text": "(loudspeaker echo)"})
+        return True
 
     def _own_voice(self, text: str) -> bool:
         """What was heard is the agent's own last words, out of the loudspeaker and back in through the microphone."""
@@ -702,6 +732,7 @@ class VoiceCall:
             text = _LEADING_ACK.sub("", text)            # "जी।" was already said
         self.said_done = ""
         if self.timing:
+            self.timing["by"] = (res.get("turn") or {}).get("engine") or "app"      # card / app: no brain needed
             self.timing["turn_ms"] = round((self.clock - self.timing["stop"]) * 1000)
         if text:
             self.say(text)

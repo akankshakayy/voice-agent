@@ -70,6 +70,7 @@ def rig(monkeypatch):
     monkeypatch.setattr(agent, "give_up", lambda cid, why: turns.append(("gave up", why)) or
                         {"reply": "नमस्ते।", "ended": True, "call": {"lang": "hi"}})
     monkeypatch.setattr(voice, "METRICS", "/dev/null")
+    monkeypatch.setattr(voice.VoiceCall, "_is_echo", lambda self, x: False)     # these flat test sounds all look alike
     line = Line()
     v = voice.VoiceCall(line, 1, vad=lambda x: float(np.abs(x).max()) > 0.05, hear_fn=hear, voice_fn=speak)
     return v, line, said, turns
@@ -324,10 +325,33 @@ def test_the_agent_ignores_its_own_voice(secret_rig):
     async def go():
         v.say("समझ गई जी। आपका पैसा कब कटा था बताइए मुझे अभी? और कितने रुपये का withdrawal था वह भी बताइए।")
         await play(v, 0.4)
-        said.extend(["आपका पैसा कब कटा था", "और कितने रुपये का withdrawal"])
+        said.extend(["आपका पैसा कब कटा था", "आपका पैसा कब कटा था बताइए मुझे"])
         await play(v, 0.6, True)
         await play(v, 0.5)
         assert v.echo and "own_voice" in line.kinds() and v.speaking() and not turns
         await play(v, 1.5, True)                         # long echo no longer cuts the agent off either
         assert "interrupted" not in line.kinds()
+    run(go())
+
+
+def test_loudspeaker_echo_is_told_apart_from_a_caller_talking_over_it():
+    rng = np.random.default_rng(3)
+
+    def speech(n, seed):                                 # noise with a voice-like rhythm
+        x = np.convolve(np.random.default_rng(seed).normal(0, 1, n), np.ones(6) / 6, "same")
+        return x * (0.5 + 0.5 * np.sin(np.arange(n) / voice.RATE * 25)) * 0.1 / x.std()
+    n, late = voice.RATE * 2, int(0.18 * voice.RATE)
+    agent_says, caller = speech(n, 1), speech(n, 2)
+    echo = 0.5 * np.concatenate((np.zeros(late), agent_says[:-late])) + rng.normal(0, 0.001, n)
+    pcm = lambda x: bytearray((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())  # noqa: E731
+
+    async def go():
+        v = voice.VoiceCall(Line(), 1, vad=lambda x: True)
+        v.levels.extend([0.08] * 10)
+        v.agent_audio = pcm(agent_says)
+        for mic, want in ((echo, True), (echo + caller, False), (caller, False)):
+            v.caller_audio = pcm(mic)
+            assert v._is_echo(mic[-voice.BLOCK:].astype(np.float32)) is want
+        v.agent_audio, v.caller_audio = pcm(np.zeros(n)), pcm(caller)
+        assert not v._is_echo(caller[-voice.BLOCK:].astype(np.float32))      # the agent is silent: never echo
     run(go())

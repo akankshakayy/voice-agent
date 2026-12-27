@@ -54,6 +54,9 @@
   },
   "slab_target_rm_review": {
    "not_when": "the caller is the CSP talking about their OWN slab, target or enrolments (slab_reminder). Only for a bank official or Eko colleague asking about the RM's slab"
+  },
+  "rm_support_follow_group_for_updates": {
+   "not_when": "the CSP has the link that was sent to them and it shows nothing or no status: they are following up on something already sent or requested = pending_followup. This card is only for a message, circular or link that never reached them"
   }
  },
  "splits": [
