@@ -96,7 +96,8 @@ async def _small(wav: bytes) -> tuple[str, bytes, str]:
 
 
 def _fix_words(text: str) -> str:
-    """"RM" is often written down as "RN" or "आर एन"; nobody on these calls means anything else."""
+    """"RM" is often written down as "RN" or "आर एन", "OTP" as "OTT"; nobody on these calls means anything else."""
+    text = re.sub(r"(?<![A-Za-z])(OTT|OTB|O\.T\.P\.?)(?![A-Za-z])", "OTP", text)
     return re.sub(r"(?<![A-Za-z])RN(?![A-Za-z])|(?<![\u0900-\u097F])(आर ?एन|आरएम|आर एम)(?![\u0900-\u097F])", "RM", text)
 
 

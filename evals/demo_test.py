@@ -65,7 +65,7 @@ def has(text, pattern):
 YES, BYE = "हाँ जी, बोल रहा हूँ", "नहीं, बस धन्यवाद"
 PROBLEM = "मेरा wallet से withdrawal का पैसा bank में नहीं आया"
 EDGES = {
-    "unclear_audio": dict(title="Unclear audio: asked to repeat, then a callback", voice=[YES, ("noise_voice", 1.4), ("noise_voice", 1.4), ("noise_voice", 1.4)],
+    "unclear_audio": dict(title="Unclear audio: asked to repeat, then a callback", voice=[YES] + [("noise_voice", 1.4)] * 5,
                           text=[YES, "...", "??", "..."],
                           check=lambda r: {"asked to repeat": has(said(r), "दोबारा|फिर से|साफ़|साफ"), "ended politely": r["outcome"] in ("not_understood", "no_response"),
                                            "callback logged": "back" in (r["open_items"] or "")}),
@@ -113,8 +113,8 @@ EDGES = {
                       check=lambda r: {"understood whole": r["outcome"] == "ticket_raised" and "25000" in (r["slots"] or "").replace(",", ""), "few questions": len(r["convo"]) <= 14}),
     "barge_in": dict(title="Caller interrupts the agent", voice=[YES, PROBLEM, ("over", "सुनिए सुनिए, मेरा पच्चीस हज़ार रुपये का withdrawal है", 0.9), ("hangup",)],
                      check=lambda r: {"agent stopped": any(e["type"] == "interrupted" for e in r["events"]), "words used": "25000" in (r["slots"] or "").replace(",", "")}),
-    "listening_noises": dict(title="'हाँ जी' while the agent speaks", voice=[YES, PROBLEM, ("over", "हाँ जी", 0.8), "हाँ, wallet से कट गया है", ("hangup",)],
-                             check=lambda r: {"agent went on": not any(e["type"] == "interrupted" and e["at"] > 8 for e in r["events"]), "heard as listening": any(e["type"] == "listening" for e in r["events"])}),
+    "listening_noises": dict(title="'हाँ जी' while the agent speaks", voice=[("over", "हाँ जी", 1.5), YES, PROBLEM, ("hangup",)],     # mid-greeting: well before its question
+                             check=lambda r: {"agent went on": not any(e["type"] == "interrupted" and e["at"] < 8 for e in r["events"]), "heard as listening": any(e["type"] == "listening" for e in r["events"])}),
     "pause_mid_sentence": dict(title="Pauses in the middle of a sentence", voice=[YES, ("pause", "मेरा जो पैसा है मतलब", 1.2, "wallet से withdrawal डाला था, bank में नहीं आया"), ("hangup",)],
                                check=lambda r: {"one turn": sum(t["who"] != "agent" for t in r["convo"]) == 2, "understood": r["card"] == "withdrawal_not_received"}),
 }

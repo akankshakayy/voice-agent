@@ -35,7 +35,7 @@ async def caller_voice(text: str) -> bytes:
         if text in _audio:
             break
         try:
-            raw = await asyncio.wait_for(tts._make(text, CALLER_VOICE["m"]), 15)
+            raw = await asyncio.wait_for(tts._make(text, CALLER_VOICE["m"]) if i % 2 == 0 else asyncio.to_thread(voice._sarvam_voice, text, "hi"), 15)
             _audio[text] = voice._trim(await voice._decode(raw))
             os.makedirs(os.path.dirname(f), exist_ok=True)
             with open(f, "wb") as fh:
