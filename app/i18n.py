@@ -82,6 +82,8 @@ PHRASES = {
     "reference": {"hi": "Reference number {no}।", "en": "Reference number {no}."},
     "escalated": {"hi": "मैंने आपकी बात {rm} जी तक पहुँचा दी है, वे आपसे बात करेंगे। Reference number {no}। धन्यवाद!",
                   "en": "I have passed this to {rm}, who will get back to you. Reference number {no}. Thank you!"},
+    "off_tree_ask": {"hi": "अच्छा जी। थोड़ा और बताइए, यह किस चीज़ के बारे में है?",
+                     "en": "I see. Could you tell me a little more about what this is regarding?"},
     "off_tree": {"hi": "समझ गई जी। मैंने आपकी बात आपके शब्दों में नोट कर ली है, आपके RM इसे देखेंगे।",
                  "en": "I see. I have noted this in your words, and your RM will look into it."},
     "ack_ok": {"hi": "ठीक है जी।", "en": "Okay."},

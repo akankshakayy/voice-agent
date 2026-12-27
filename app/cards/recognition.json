@@ -29,7 +29,7 @@
    "not_when": "the CSP only asks how much is left or how to finish it (slab_reminder)"
   },
   "slab_target_csp_inactive": {
-   "not_when": "the shop was open and the CSP is just behind (slab_reminder)"
+   "not_when": "the shop is open and customers are few (slab_reminder). Only when the shop was closed for an emergency"
   },
   "account_enrolment_process_account_opening_failing": {
    "not_when": "the CSP is talking about the slab/scheme target and mentions accounts only as the reason it is behind (slab_reminder)"
@@ -51,6 +51,9 @@
   },
   "unable_to_log_in": {
    "not_when": "the CSP is logged in and stuck on a step or screen (rm_support_guidance)"
+  },
+  "slab_target_rm_review": {
+   "not_when": "the caller is the CSP talking about their OWN slab, target or enrolments (slab_reminder). Only for a bank official or Eko colleague asking about the RM's slab"
   }
  },
  "splits": [

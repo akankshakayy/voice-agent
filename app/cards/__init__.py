@@ -4,6 +4,7 @@
   DRAFT until a person reviews it, RETIRED when its node left the tree.
 - reviewed.json: hand-reviewed cards (docs/USE_CASE_CARDS.md); each covers the nodes it lists and wins for them.
 - slots.json: the shared detail keys.
+- playbook.json: per card, what to say, what to look up (app/lookups.py) and which facts are approved.
 - recognition.json: hand-kept, for telling cards apart (survives regenerating generated.json): per card, extra real
   CSP phrasings (TRAIN calls only) and a "not this card when..." line; per confusable pair, one short question that
   splits them. Merged into each card as card["recognition"].
@@ -55,6 +56,12 @@ def load() -> dict:
             for n in nodes:
                 cards.pop(n, None)
                 node_to_card[n] = cid
+        for cid, p in (_load_file("playbook.json").get("cards") or {}).items():
+            if cid in cards:
+                cards[cid].update({k: p.get(k) or [] for k in ("say", "look_up", "approved_facts")})
+                cards[cid]["speak_first"] = p.get("speak_first") or ""
+                if p.get("agent_handles"):
+                    cards[cid].update(not_for_agent="", how=p.get("how") or "")
         rec = _load_file("recognition.json")
         for cid, r in (rec.get("cards") or {}).items():
             if cid in cards:
@@ -96,8 +103,8 @@ def next_detail(card: dict, slots: dict, skipped: set | None = None) -> dict | N
 
 
 def guidance(card: dict) -> list[str]:
-    """Facts the agent may tell the CSP: only from REVIEWED cards."""
-    return list(card.get("agent_does") or []) if card.get("status") == "REVIEWED" else []
+    """Facts the agent may tell the CSP: from REVIEWED cards, or approved one by one in playbook.json."""
+    return list(card.get("agent_does") or []) if card.get("status") == "REVIEWED" else list(card.get("approved_facts") or [])
 
 
 _EX = {"mtime": None, "data": {}}

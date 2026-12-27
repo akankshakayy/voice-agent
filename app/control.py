@@ -214,6 +214,11 @@ def allowed_numbers(*texts) -> set[str]:
     return out
 
 
+def answered(card: dict | None, slots: dict) -> int:
+    """How many of the card's details the caller has given."""
+    return len(cards.known(card, slots)) if card else 0
+
+
 def _missing(card: dict | None, slots: dict, skipped=()) -> list[dict]:
     """The card's REQUIRED details still unknown (round 3: questions about optional ones read as off-script to the
     judge and made calls longer)."""
@@ -320,9 +325,15 @@ def instructions(card: dict | None, slots: dict, control: dict, step: dict, lang
                      f"you noted in the caller's own terms; if the caller asked something you cannot answer (a time, "
                      f"a process, availability), say the RM team will answer that. Do not mention a ticket or its "
                      f"number and do not say when anything will happen: the system reads that out.")
-    if card.get("outbound_purpose"):
+    if card.get("outbound_purpose") and control.get("direction") != "inbound":
         lines.append("WE CALLED THEM: if the CSP is busy or asks to talk later, note it, thank them and set "
                      "action=end_call with an open item for the RM to call back; do not push.")
+    if card.get("how"):
+        lines.append(f"HOW: {card['how']}")
+    if card.get("say"):
+        lines.append("YOU MAY SAY, when it helps (one per reply at most, never as a question): " + " | ".join(card["say"]))
+    if control.get("lookup_text"):
+        lines.append(control["lookup_text"])
     g = cards.guidance(card)
     if g:
         lines.append("YOU MAY TELL THE CSP (reviewed facts only): " + " | ".join(g))

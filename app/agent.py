@@ -11,7 +11,7 @@ import threading
 import time
 from datetime import datetime, timezone, timedelta
 
-from . import cards, control, db, i18n, integrations, llm_engine, spoken, telemetry
+from . import cards, control, db, i18n, integrations, llm_engine, lookups, spoken, telemetry
 from .seed import csp_by_phone
 import logging
 log = logging.getLogger("eko.agent")
@@ -227,6 +227,13 @@ def _control_turn(call, d, state, eng, heard, text, lang):
     ctl = json.loads(call.get("control_json") or "{}")
     card = cards.get(call.get("card_id"))
     uc = d.get("use_case") or "unknown"
+    ref = _ticket_ref(heard)
+    if ref and (not card or not control.answered(card, d.get("slots") or {})):
+        # "ticket number 782341 ka kya hua": a request already with Eko, never collected again as a new problem
+        uc = next((c for c, x in cards.load().items() if any(y["key"] == "ticket_ref" and y.get("required")
+                                                              for y in cards.details(x))), uc)
+        d.setdefault("slots", {})
+        d["slots"] = {**(d["slots"] or {}), "ticket_ref": ref}
     if uc in cards.load() and (not card or uc != card["id"]):
         card = cards.get(uc)
         ctl = {"history": list(ctl.get("history") or []) + ([call["card_id"]] if call.get("card_id") else [])}
@@ -247,6 +254,14 @@ def _control_turn(call, d, state, eng, heard, text, lang):
         if control.placeholder(v) and not asked.get(k) and not str((call.get("slots") or {}).get(k) or "").strip():
             slots.pop(k)
     if not card and uc == "off_tree" and d.get("action") != "escalate":
+        if not ctl.get("off_tree_asked"):            # one clarifying question before giving up on the cards
+            ctl["off_tree_asked"] = True
+            d["action"] = "continue"
+            if len(control.questions(d.get("reply", ""))) != 1 or control.problems(d["reply"], {}, None, slots, _allowed_numbers(call, state, heard)):
+                d["reply"] = i18n.t("off_tree_ask", lang)
+            db.update("calls", call["id"], control_json=ctl)
+            d["slots"] = slots
+            return d
         # A topic in no card: noted in the CSP's words, a general ticket for the RM, queued for extraction
         slots.setdefault("issue_detail", text[:300])
         _queue_off_tree(call, text)
@@ -268,6 +283,11 @@ def _control_turn(call, d, state, eng, heard, text, lang):
             slots.pop(k)
     ctl = control.note_asked(ctl, slots, card, None)
     step = control.plan(card, slots, ctl)
+    found = {k: v for k, v in lookups.run(call, card).items() if k not in (ctl.get("spoken") or [])}
+    first = lookups.LOOKUPS[card["speak_first"]][0] if card and card.get("speak_first") else None
+    opening = found.pop(first, "") if first and call.get("direction") != "outbound" else ""
+    ctl["lookup_text"] = lookups.instructions(found)
+    ctl["direction"] = call.get("direction")
     if d.get("action") == "escalate" and (d.get("sentiment") == "angry" or _has(text, HUMAN_REQUEST + ANGER + FRAUD)
                                           or (card or {}).get("end_step") == "escalate"):
         step = {"end": "escalate"}                   # a hand-over with evidence (anger, a person asked, fraud) wins
@@ -308,6 +328,14 @@ def _control_turn(call, d, state, eng, heard, text, lang):
             d["control"]["fallback"] = [f"retry failed: {type(e).__name__}"]
             d["reply"] = control.fallback(step, lang, i18n.t("ack_ok", lang) if "ask" in step
                                           else i18n.t("noted_close", lang))
+    said = [t for t in found if t in lookups.TOKEN.findall(d.get("reply", ""))]
+    if opening:                                      # the figures come right after the acknowledgement
+        head, _, rest = d.get("reply", "").partition("।" if lang != "en" else ".")
+        d["reply"] = f"{head}{'।' if lang != 'en' else '.'} {opening} {rest.strip()}".strip()
+        said.append(first)
+    ctl["spoken"] = list(ctl.get("spoken") or []) + said
+    d["reply"] = lookups.fill(d.get("reply", ""), found)   # the app's own figures and statuses go in last
+    ctl.pop("lookup_text", None)
     if "ask" in step and d["action"] == "continue":
         ctl = control.note_asked(ctl, slots, card, step["ask"]["key"])
     d["slots"] = slots
@@ -318,6 +346,21 @@ def _control_turn(call, d, state, eng, heard, text, lang):
         d["summary"] = f"{d.get('summary') or ''} Also raised: {'; '.join(others)}.".strip()
     db.update("calls", call["id"], card_id=card["id"] if card else call.get("card_id"), control_json=ctl)
     return d
+
+
+_TICKET_REF = re.compile(r"(?:ticket|complaint|request|टिकट|शिकायत|कंप्लेंट|रिक्वेस्ट)[^\d।?!]{0,30}?((?:EKO|TKT)?[-\s]?\d[\d\s-]{2,12}\d)", re.I)
+# an amount or a transaction ID close by is not a ticket number ("25000 की request", "transaction ID 4829")
+_NOT_REF = re.compile(r"(रुपये|रुपए|rupay|rupee|₹|amount|transaction|utr|limit|withdrawal|top.?up)[^।?!]{0,25}$", re.I)
+
+
+def _ticket_ref(text: str) -> str | None:
+    """The number of an existing ticket or complaint the caller quotes, else None."""
+    m = _TICKET_REF.search(text or "")
+    if not m or not re.search(r"number|नंबर|no\.?|EKO|TKT", m.group(0), re.I) or _NOT_REF.search(text[:m.start(1)][m.start(0):]):
+        return None
+    if re.match(r"\s*(रुपये|रुपए|rupay|rupee|हज़ार|हजार|का withdrawal)", text[m.end():], re.I):
+        return None
+    return re.sub(r"\s", "", m.group(1)).strip("-")
 
 
 def _queue_off_tree(call, text):
@@ -396,7 +439,10 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
     if use_cards:
         card0, control0 = cards.get(call.get("card_id")), json.loads(call.get("control_json") or "{}")
         control0.setdefault("identified", bool(call.get("csp_id")))
+        control0["direction"] = call.get("direction")
         step0 = control.plan(card0, call["slots"] or {}, control0)
+        control0["lookup_text"] = lookups.instructions(
+            {k: v for k, v in lookups.run(call, card0).items() if k not in (control0.get("spoken") or [])})
         state["control_text"] = control.instructions(card0, call["slots"] or {}, control0, step0, lang)
         state["examples_text"] = _examples_text(card0)
     try:

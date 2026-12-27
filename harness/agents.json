@@ -10,7 +10,7 @@
    "permissions": "writes calls, tickets and open items of the calling CSP only",
    "never_gated": ["escalate"],
    "gated": ["close_ticket", "downgrade_ticket", "settlement_account_change", "outbound_call_list"],
-   "files": ["app/agent.py", "app/control.py", "app/llm_engine.py", "app/rules_engine.py", "app/i18n.py", "app/taxonomy.py", "app/spoken.py", "app/cards/__init__.py", "app/cards/generated.json", "app/cards/reviewed.json", "app/cards/slots.json"],
+   "files": ["app/agent.py", "app/control.py", "app/llm_engine.py", "app/rules_engine.py", "app/i18n.py", "app/taxonomy.py", "app/spoken.py", "app/cards/__init__.py", "app/cards/generated.json", "app/cards/reviewed.json", "app/cards/slots.json", "app/cards/recognition.json", "app/cards/playbook.json", "app/lookups.py"],
    "tests": {
     "cards": {
      "source": "data/cards_tests/round*/scored.json",

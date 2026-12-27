@@ -1,0 +1,538 @@
+{
+ "_doc": "Per use case: what to say, what to look up, facts awaiting approval. finetune/build_response_playbook.py",
+ "cards": {
+  "slab_target_rm_review": {
+   "say": [
+    "Write down the caller's scheme priorities exactly as given, for example to focus on SBY, APY and JJBY when accounts are not being opened, and pass them to the RM."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [],
+   "agent_handles": true,
+   "how": "Take the message: who is calling, which month and which schemes; the RM answers. Give no figures."
+  },
+  "slab_target_csp_inactive": {
+   "say": [
+    "Tell the CSP kindly that it is no problem and that their family comes first.",
+    "Tell the CSP that the RM team will follow up after the shop reopens to plan the enrolments."
+   ],
+   "look_up": [
+    "open_ticket",
+    "slab_status"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "wallet_settlement_balance_report_unavailable": {
+   "say": [
+    "Ask the CSP to send a screenshot of the blank or error screen on WhatsApp to their RM.",
+    "If the report does open later, the CSP can share the e-wallet balance or transaction details as a screenshot on WhatsApp."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "customer_txn_failure_responsibility_dispute": {
+   "say": [
+    "Reassure the CSP that Eko will help look into the transaction and they are not left alone with the customer.",
+    "If the deposit slip is available, ask the CSP to keep a copy safe for the RM team."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Say the customer can also register a complaint at their own bank branch, and Eko will help further if that does not resolve it."
+   ]
+  },
+  "device_terminal_tablet_setup": {
+   "say": [
+    "Say that whether a particular or market-bought tablet will work has to be confirmed by the RM team first.",
+    "Suggest the CSP wait for the RM team's confirmation before buying a tablet."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Explain that the tablet-based system runs only on a tablet, so a tablet has to be bought."
+   ]
+  },
+  "account_enrolment_process_slip_reprint": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Explain that the new portal has no option to reprint an old enrolment slip, unlike the old portal.",
+    "Explain that a slip can be printed only at the time of the enrolment, not days later from the portal.",
+    "Tell the CSP to get the enrolment slip or record from the bank branch or RBO, where it is available as an Excel or PDF report."
+   ]
+  },
+  "account_enrolment_process_account_opening_failing": {
+   "say": [
+    "If possible, the CSP should keep a screenshot of the error for the RM team."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "If the mobile OTP does not arrive, it can come late, so the CSP can try again after a while.",
+    "While account opening is blocked, the CSP can still do other scheme enrolments such as APY, SBY and JJBY."
+   ]
+  },
+  "service_access_deactivation_reactivation": {
+   "say": [
+    "If the RM team has already reopened the service, ask the CSP to restart the app and try logging in again."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Terminals blocked for unpaid dues are reopened only after the retailer clears the dues.",
+    "Reopening a stopped ID may depend on the ID being used for transactions; the RM team confirms the exact condition."
+   ]
+  },
+  "onboarding_compliance_new_csp_enquiry": {
+   "say": [
+    "Explain that whether a CSP point is available depends on the location, and the onboarding team confirms it.",
+    "Explain that the onboarding contact will share the full process, documents and costs on WhatsApp."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "onboarding_compliance_id_creation": {
+   "say": [
+    "Tell the CSP that the RM team will call them to connect and set up the ID once the request details are shared."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "rm_support_guidance": {
+   "say": [
+    "For a login or link problem, suggest opening the link once in a different Chrome browser and checking or changing the internet connection.",
+    "Assure the CSP that one ticket with one owner will be raised, so they do not have to send the issue to two places."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "rm_support_meeting_announcement": {
+   "say": [
+    "Tell the CSP the meeting or training steps are explained in the group, so they should keep checking the group.",
+    "Ask the CSP to make sure all their staff join the bank training."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "If the app has the RM team's leave notice, pass on which requests are still handled during the leave as listed there, and suggest sending pending technical or settlement work before the leave starts."
+   ],
+   "agent_handles": true,
+   "how": "Take the question or the commitment to attend. Give no date, time or link the app does not hold."
+  },
+  "rm_support_loan_lead": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Explain that the loan lead starts showing in the Eko system only after it is approved."
+   ]
+  },
+  "rm_support_availability_complaint": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "commission_and_report_queries": {
+   "say": [
+    "Ask the CSP to send the statement request or a copy of their report on WhatsApp so the RM team can check it.",
+    "Tell the CSP the RM team will compare their report with Eko's data before replying."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "low_activity_follow_up": {
+   "say": [
+    "Encourage the CSP to restart work gradually, a few transactions at a time.",
+    "Ask the CSP to share screenshots or a report of the transactions they do on WhatsApp.",
+    "If the CSP's own agents are inactive, ask the CSP to call those agents and get them working again."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "account_enrolment_process_scheme_enrolment_failing": {
+   "say": [
+    "Ask the CSP to send a screenshot of the error on WhatsApp to their RM directly, not in the group.",
+    "Suggest that the next time they try an enrolment, they keep the customer with them and WhatsApp the RM directly, so the RM can guide them live."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "device_order_and_installation": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Passbook printer installation can be done remotely by the RM team, who will contact the CSP to set it up.",
+    "Once the ordered printer arrives, the CSP should upload the device details as the RM team guides."
+   ]
+  },
+  "device_terminal_terminal_subscription_expired": {
+   "say": [
+    "If the CSP has two terminals, confirm which one is expired so only that one is sent for renewal."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Explain that terminal extension or reset is done by Eko's back-end team, so the request is sent to them with the terminal ID and error details."
+   ]
+  },
+  "account_enrolment_process_enrolment_without_customer_consent": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "If asked, the agent may say that Eko asks for schemes to be explained to the customer and done only with the customer's consent, without suggesting the CSP did anything wrong."
+   ]
+  },
+  "csp_disputes_slab": {
+   "say": [],
+   "look_up": [
+    "open_ticket",
+    "slab_status"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Reaching the slab brings the CSP extra income, so the RM team will look at it with them."
+   ],
+   "speak_first": "slab_status"
+  },
+  "unable_to_log_in": {
+   "say": [
+    "If a fix was already applied on an earlier ticket, ask the CSP to try logging in once more",
+    "If login still fails, the CSP can send the error screenshot to the RM so it can be checked",
+    "Ask whether anyone from the tech team has already contacted the CSP about the open ticket"
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "wallet_settlement_unexplained_wallet_deduction": {
+   "say": [
+    "Ask which month the deduction happened in so the RM team can check that whole month's wallet entries (from the 1st to the month end).",
+    "If the CSP wants a report, note the format they want (for example Excel) in the ticket."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "marketing_material_banner_customisation": {
+   "say": [
+    "Explain that the banner will be edited to add the CSP's name and shop details.",
+    "Tell the CSP the RM team will send the banner file along with written instructions on what to add."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "wallet_debit_dispute": {
+   "say": [
+    "Ask the CSP to send the transaction report or a screenshot on WhatsApp so the team can match it.",
+    "For a balance mismatch, ask the CSP to also send their own calculation sheet or the closing-balance report they are comparing."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "To understand a deduction, the CSP can check the holding balance of the day before the deduction together with the transaction report."
+   ]
+  },
+  "territory_conflict_another_agent_placed_near_the_csp": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "wallet_settlement_settlement_otp_not_received": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "credit_facility_credit_limit_enquiry": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Credit is not given while the CSP's ID is not active or running, so the ID must be working first."
+   ]
+  },
+  "loan_application_help": {
+   "say": [
+    "If the CSP has a screenshot of the error, ask them to share it on WhatsApp with the RM team, as real RMs asked for the error."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "csp_certificate_and_company_documents": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Every CSP gets a verification link on WhatsApp. Open it, check that the name spelling, email ID and mobile number are correct, upload a photo and submit.",
+    "After the verification link is submitted, the certificate, ID card and appointment letter come through a notification link, and the certificate also comes on the registered email.",
+    "Download the certificate from the link or email, print it and display it at the CSP shop. The same documents can be shown to the bank branch.",
+    "If a document needs a sign and stamp, the CSP should contact their distributor about it and then update the RM."
+   ]
+  },
+  "service_access_login_block_warning_for_missed_biometric_login": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Explain that the fingerprint (biometric) login has to be done once a week.",
+    "Explain that the login reminder message keeps showing on the screen until the fingerprint login is done.",
+    "Explain that the fingerprint login is asked of the CSP because the ID and all its work run in the CSP's name."
+   ]
+  },
+  "biometric_scanner_issue": {
+   "say": [
+    "Ask the CSP to shut down and fully restart the system, then try the fingerprint again.",
+    "Ask the CSP to unplug the scanner, connect it again properly and place the finger correctly before retrying."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "For a 'blacklisted device' error, the CSP can also contact the scanner maker's support (for example Morpho) with the device serial number to get the device fixed."
+   ]
+  },
+  "onboarding_compliance_id_transfer_to_another_person": {
+   "say": [
+    "Ask the CSP to upload their own KYC documents through the link Eko sent."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Tell the CSP that consent or an NOC from the current ID holder is needed for the transfer."
+   ]
+  },
+  "blocked_for_missed_slab": {
+   "say": [],
+   "look_up": [
+    "open_ticket",
+    "slab_status"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "Explain that the service is reactivated only after PMJJBY/PMSBY/APY enrolments are done and proof is shared.",
+    "Explain that the RM team sends the activation request by email with the CSP's screenshot attached.",
+    "Ask that the screenshot or report be dated today, because an older one is not accepted.",
+    "Encourage the CSP to complete a few enrolments today and share the proof."
+   ]
+  },
+  "rm_support_follow_group_for_updates": {
+   "say": [
+    "Tell the CSP that updates, links and circulars are posted in the Eko WhatsApp group for all CSPs.",
+    "Ask the CSP to check the group for the link first, and give them a moment to look while on the call.",
+    "Encourage the CSP to stay active in the group and check it regularly for updates."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "rm_support_csp_complaint_about_rm_treatment": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "csp_profile_update": {
+   "say": [
+    "If the CSP says someone else (for example a family member) runs the centre, take that person's contact number as well so the RM team has the right number on record.",
+    "If a location update was already made from the backend, note what the CSP sees in the app and add it to the ticket so the RM team can verify it is reflecting."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "bank_portal_details_form": {
+   "say": [
+    "If the form will not submit because of weak internet, restart the system, make sure the net is working, then try again."
+   ],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": [
+    "The PAN update is done by the CSP on their own portal, using the PAN update option.",
+    "Every field in the Additional Details section is mandatory, including CSP location type (rural/semi-urban/urban/metro) and village name.",
+    "The latitude and longitude in the form must match the GPS camera photo taken at the actual centre, not from home."
+   ]
+  },
+  "account_opening_status_check": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "withdrawal_not_received": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "aeps_debited_not_received": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "topup_not_credited": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "settlement_wrong_account": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "withdrawal_limit": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "transactions_blocked": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "login_locked": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "device_mapping": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "pending_followup": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  },
+  "slab_reminder": {
+   "say": [],
+   "look_up": [
+    "open_ticket",
+    "slab_status"
+   ],
+   "approved_facts": [],
+   "held_facts": [],
+   "speak_first": "slab_status"
+  },
+  "documents_reminder": {
+   "say": [],
+   "look_up": [
+    "open_ticket"
+   ],
+   "approved_facts": [],
+   "held_facts": []
+  }
+ }
+}
