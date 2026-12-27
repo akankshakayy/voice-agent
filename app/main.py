@@ -1408,6 +1408,17 @@ async def knowlarity_stream(ws: WebSocket, key: str):
     await telephony.KnowlarityCall(ws, token=ws.query_params.get("o")).run()
 
 
+@app.websocket("/telephony/twilio/{key}")
+async def twilio_stream(ws: WebSocket, key: str):
+    # The secret in the address is this socket's first check; app/twilio_line.py then checks the call is one we placed
+    from . import twilio_line
+    if not twilio_line.key_ok(key):
+        await ws.close(code=1008)
+        return
+    await ws.accept()
+    await twilio_line.serve(ws)
+
+
 @app.websocket("/api/voice/{call_id}")
 async def voice_stream(ws: WebSocket, call_id: int):
     """The live conversation of a console call (app/voice.py). The sign-in middleware covers HTTP only, so the same
