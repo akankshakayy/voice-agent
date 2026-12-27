@@ -617,12 +617,12 @@ class VoiceCall:
             self._emit({"type": "own_voice", "text": "(loudspeaker echo)"})
         return True
 
-    def _own_voice(self, text: str) -> bool:
+    def _own_voice(self, text: str, over: bool = False) -> bool:
         """What was heard is the agent's own last words, out of the loudspeaker and back in through the microphone."""
         w = tt.words(text)
         said = {x for at, s in self.spoken if self.clock - at < 12 for x in tt.words(s)}
-        if len(w) < 3:
-            return False
+        if len(w) < 3:                                   # "नमस्ते जी" while it is saying just that
+            return self.echo and over and bool(w) and all(x in said for x in w)
         if self.echo:                                    # already known to come back: a misheard copy counts too
             said = {x.replace("ँ", "ं") for x in said}
             same = lambda x: x in said or len(x) > 3 and bool(difflib.get_close_matches(x, said, 1, 0.66))  # noqa: E731
@@ -697,7 +697,7 @@ class VoiceCall:
         if self.ending:                                  # "धन्यवाद" over the goodbye: the goodbye is still said in full
             self.pieces.remove(p)
             return
-        if text and p["over"] > 0 and self._own_voice(text):
+        if text and (p["over"] > 0 or self.echo) and self._own_voice(text, p["over"] > self._yes_counts_from()):
             self.echo = True
             self.pieces.remove(p)
             self._go_on()
