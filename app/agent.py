@@ -251,7 +251,10 @@ def _control_turn(call, d, state, eng, heard, text, lang):
         d["slots"] = {**(d["slots"] or {}), "ticket_ref": ref}
     if uc in cards.load() and (not card or uc != card["id"]):
         card = cards.get(uc)
-        ctl = {"history": list(ctl.get("history") or []) + ([call["card_id"]] if call.get("card_id") else [])}
+        old, both = call.get("card_id"), dict(ctl.get("seen_other") or {})
+        ctl = {"history": list(ctl.get("history") or []) + ([old] if old else [])}
+        if callflow.on(call) and old and uc in both:     # the caller raised both and chose this one: the first is offered later
+            ctl["seen_other"] = {**{k: n for k, n in both.items() if k != uc}, old: 1}
     # Another use case is queued only once the brain has named it on two turns (one mention was often a false topic
     # switch: loops and duplicate tickets in round 1)
     seen = dict(ctl.get("seen_other") or {})
@@ -410,6 +413,10 @@ def _brain_input(call, text, lang) -> tuple[dict, str]:
         if callflow.get(call).get("correcting"):
             state["control_text"] += ("\nCORRECTION: you read the details back and the caller says something is wrong. "
                                       "Put the corrected values into slots (replace the old ones).")
+        if (done := callflow.get(call).get("topics")) and not card0:
+            state["control_text"] += "\nALREADY SETTLED ON THIS CALL: " + "; ".join(
+                f"{c} (ticket {_speak(t['no'])})" if t["no"] else c for c, t in done.items()) + \
+                ". If the caller is still talking or asking about one of these, use_case = that one, not a new problem."
         state["examples_text"] = _examples_text(card0)
     return state, heard
 
@@ -434,7 +441,7 @@ def prepare_turn(call_id, text, on_reply=None):
             return
         text = step["text"] if step else callflow.mask(text)[0]
         if step and step.get("do") == "new_topic":
-            call = {**call, "card_id": None, "control_json": None, "slots": {}, "intent": None}
+            call = {**call, "card_id": step.get("card"), "control_json": None, "slots": {}, "intent": None}
         if _has(text, HUMAN_REQUEST) or not call["csp_id"] and _csp_code(text):
             return
     call["lang"] = lang
@@ -557,10 +564,30 @@ def _flow_finish(call, ts, action, reply, d):
     return _settle(call, ts, action, reply, d)
 
 
+def _still_on(call, ts, said):
+    """The caller goes on about a problem already settled on this call: added to its ticket, never a second ticket."""
+    cid, lang, f, card = call["id"], call.get("lang"), callflow.get(call), call["card_id"]
+    t = f["topics"][card]
+    if t["no"]:
+        row = db.q("SELECT id, summary FROM tickets WHERE ticket_no=?", (t["no"],), one=True)
+        db.update("tickets", row["id"], summary=f"{row['summary']} Also said: {said[:200]}"[:1500])
+        db.x("INSERT INTO ticket_events(ticket_id,ts,actor,action,note) VALUES(?,?,?,?,?)", (row["id"], ts, "agent", "note", said[:300]))
+        reply = i18n.t("still_ticket", lang, no=_speak(t["no"]), rm=_rm_first(call))
+    else:
+        _add_open_item(cid, f"CSP also said: {said[:150]}")
+        reply = i18n.t("still_noted", lang, rm=_rm_first(call))
+    f["phase"] = "more"
+    callflow.put(cid, f)
+    return _flow_say(call, ts, None, f"{reply} {i18n.t('anything_else', lang)}")
+
+
 def _settle(call, ts, action, reply, d):
     """Do the end step, tell the caller what happens next, and ask if there is anything else. The call stays open."""
     cid, lang, f = call["id"], call.get("lang"), callflow.get(call)
     rm, ticket = _rm_first(call), None
+    topics = dict(f.get("topics") or {})
+    if (topics.get(call.get("card_id")) or {}).get("no") and action in ("create_ticket", "escalate") and d.get("sentiment") != "angry":
+        return _still_on(call, ts, d.get("summary") or "")
     if action in ("create_ticket", "escalate"):
         ticket = _create_ticket(call, ts, escalated=action == "escalate", reason=d.get("escalation_reason"), summary=d.get("summary"))
         integrations.ticket_created(ticket["id"])
@@ -584,6 +611,8 @@ def _settle(call, ts, action, reply, d):
     order = ["escalated", "ticket_raised", "resolved_by_agent", "info_only"]
     f["outcome"] = min([x for x in (f.get("outcome"), outcome) if x], key=order.index)
     f["done"] = list(f.get("done") or []) + [call.get("card_id")]
+    if call.get("card_id") and call["card_id"] != "off_tree" and action != "resolved_by_agent":
+        f["topics"] = {**topics, call["card_id"]: {"no": ticket["ticket_no"] if ticket else ""}}
     if ticket:
         f["tickets"] = list(f.get("tickets") or []) + [ticket["ticket_no"]]
         db.update("calls", cid, ticket_id=ticket["id"])
@@ -691,6 +720,8 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
         said = text = callflow.mask(text)[0]
         if step and step.get("do") == "new_topic":
             _reset_topic(call)
+            if step.get("card"):
+                db.update("calls", call_id, card_id=step["card"])
             call, text = _call(call_id), step["text"]
         elif step and "do" in step:
             return _flow_step(call, ts, said, step, lang, stt_confidence)
@@ -757,7 +788,7 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
               language=d.get("language"), sentiment=d.get("sentiment"), slots_json=d.get("slots") or {},
               summary=d.get("summary") or call["summary"],
               open_items_json=d.get("open_items") if d.get("open_items") is not None else call["open_items"])
-    call = _call(call_id)
+    fresh, call = not call.get("card_id"), _call(call_id)
 
     # What answered this turn, for the console: the call's brain, or "rules" when it fell back
     info = {"engine": d["engine"], "model": d.get("model"), "brain": call.get("engine"), "error": error,
@@ -767,6 +798,10 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
         res["turn"] = info
         return res
     db.update("calls", call_id, misunderstood_streak=0)
+    if full and fresh and call.get("card_id") in (callflow.get(call).get("topics") or {}) and d.get("sentiment") != "angry":
+        res = _still_on(call, ts, text)                  # more about a problem that already has its ticket
+        res["turn"] = info
+        return res
 
     action = d.get("action", "continue")
     mandatory = CATEGORIES.get(d.get("intent"), {}).get("always_escalate") and \

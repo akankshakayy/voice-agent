@@ -114,6 +114,17 @@ def last_question(call_id: int) -> str:
     return qs[-1].strip() if qs else ""
 
 
+_MORE_TO_SAY = re.compile(r"\?|लेकिन|मगर|पर पहले|एक और|क्या |कब|कैसे|कितन|क्यों|कौन|बता|\b(but|what|when|how|why|which|one more|lekin|kab|kaise|kitn|kyu|bata)", re.I)
+
+
+def finished(text: str) -> bool:
+    """"नहीं जी, अब कुछ नहीं चाहिए, बस यही दो बातें थीं, धन्यवाद": nothing more is wanted, however long the sentence."""
+    if len(text.split()) <= 7:
+        return no(text) or bool(NOTHING_ELSE.search(text))
+    return bool(re.match(r"[\s,।.]*((जी|ठीक है|अच्छा|ok|okay|ji|theek hai)[\s,।.]+)*(नहीं|नही|बस|no\b|nahi|nothing|bas\b|कुछ नहीं)", text, re.I)
+                and NOTHING_ELSE.search(text) and not _MORE_TO_SAY.search(text))
+
+
 def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
     """What the app answers itself. Returns {"reply", "do": continue|rm|callback|end|identify|settle, ...}, or
     {"text": ...} to pass a changed line on to the cards, or None. dry=True changes nothing (app/agent.prepare_turn)."""
@@ -208,8 +219,9 @@ def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
     if phase in ("more", "other_topic"):
         if phase == "other_topic" and yes(text) and len(text.split()) <= 5:
             return {"do": "topic", "card": f.get("other"), "reply": ""}
-        short = len(text.split()) <= 7
-        if (no(text) and short) or (NOTHING_ELSE.search(text) and short) or (phase == "more" and tt_back(text) and not yes(text)):
+        if phase == "other_topic" and _LEAD_YES.match(text) and not no(text):
+            return {"do": "new_topic", "card": f.get("other"), "text": _LEAD_YES.sub("", text) or text}   # yes, and the details at once
+        if finished(text) or (phase == "more" and tt_back(text) and not yes(text)):
             return {"do": "goodbye", "reply": ""}
         if yes(text) and len(text.split()) <= 4:
             return say(t("tell_me"))

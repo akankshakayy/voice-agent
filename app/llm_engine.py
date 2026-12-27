@@ -241,6 +241,8 @@ def _language_rules(lang: str | None) -> str:
 LIVE_CALL = """- LIVE PHONE CALL. Reply = the short acknowledgement, then at most one short sentence only if it helps (sympathy, or
   an answer you are allowed to give), then the NEXT question copied WORD FOR WORD from CALL STATE. Do not repeat what the
   caller said, do not say what you noted: the system reads the details back at the end.
+- TWO PROBLEMS: when the caller raised more than one and the last message is about the other one (naming it, or giving its
+  details), set use_case to THAT one now and put the earlier one in other_use_cases. The caller chooses which goes first.
 - Answer JSON with only: reply, understood, use_case, action, sentiment, slots (only NEW or CHANGED details, in the
   caller's own words), and when they apply: other_use_cases, escalation_reason, intent ("fraud_report" for fraud only),
   open_items (only a new commitment or document), summary (only when action is not continue). Leave every other key out.
@@ -736,6 +738,10 @@ def _json_out(text: str) -> dict:
     return json.loads(body, strict=False)
 
 
+class SessionEnded(RuntimeError):
+    """The CLI process is gone (not slow): a fresh one can answer the same turn."""
+
+
 class CliSession:
     """One long-running `claude -p` (stream-json in and out) for one call: Claude Code starts once, while the
     greeting plays, and every turn after that is one model request (about 1 s instead of 6-15 s)."""
@@ -760,8 +766,10 @@ class CliSession:
             self.lines.put(line)
         self.lines.put(None)
 
+    closed = False
+
     def alive(self) -> bool:
-        return self.proc.poll() is None
+        return not self.closed and self.proc.poll() is None
 
     def ask(self, text: str, timeout: float = float(os.environ.get("CLAUDE_CLI_TIMEOUT", "20")), on_reply=None) -> str:
         """on_reply(text): called as soon as the answer's "reply" field is complete, before the rest is written."""
@@ -769,6 +777,8 @@ class CliSession:
         sofar = ""
         with self.lock:
             self.used = time.time()
+            if not self.alive():                       # closed while this turn waited for the lock
+                raise SessionEnded("Claude CLI session ended")
             self.proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": text}}) + "\n")
             self.proc.stdin.flush()
             end = time.time() + timeout
@@ -779,7 +789,7 @@ class CliSession:
                     self.close()
                     raise TimeoutError(f"Claude CLI gave no answer in {timeout:.0f} s")
                 if line is None:
-                    raise RuntimeError("Claude CLI session ended")
+                    raise SessionEnded("Claude CLI session ended")
                 try:
                     m = json.loads(line)
                 except ValueError:
@@ -798,6 +808,7 @@ class CliSession:
                     return m.get("result") or ""
 
     def close(self):
+        self.closed = True
         try:
             self.proc.stdin.close()
         except Exception:
@@ -882,7 +893,7 @@ class ClaudeCodeEngine:
         import subprocess
         messages = _build_messages(state, user_text)
         msg_str = json.dumps(messages, ensure_ascii=False)
-        t0 = time.perf_counter()
+        t0, out_text = time.perf_counter(), ""
         try:
             if self.mode == "session" and state.get("id"):
                 fixed, turn_part = _system_prompt(state, split=True)
@@ -894,7 +905,12 @@ class ClaudeCodeEngine:
                 text = (f"{turn_part}\nTRANSCRIPT SO FAR (authoritative; ignore earlier messages in this session):\n"
                         f"{msg_str}\n\nReply to the caller's last message as JSON.")
                 sess = _session_for(state["id"], system, self.model)
-                out_text = sess.ask(text, on_reply=on_reply)
+                try:
+                    out_text = sess.ask(text, on_reply=on_reply)
+                except (SessionEnded, BrokenPipeError):
+                    log.warning("Claude CLI session was gone, starting a new one")
+                    sess = _session_for(state["id"], system, self.model)
+                    out_text = sess.ask(text, on_reply=on_reply)
                 model = self.model
                 try:
                     _json_out(out_text)

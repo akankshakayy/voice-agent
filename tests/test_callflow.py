@@ -222,3 +222,49 @@ def test_a_prepared_answer_is_used_once_and_only_for_the_same_words(call, monkey
     agent.prepare_turn(cid, "कल से")
     call.say("कल से फँसा है जी")
     assert n[-1] == "कल से फँसा है जी"
+
+
+W = {"use_case": "withdrawal_not_received", "slots": {"wallet_debited": "हाँ", "amount": "25000", "request_time": "कल सुबह 11 बजे"}}
+
+
+def test_follow_up_questions_never_open_a_second_ticket(call, monkeypatch):
+    call.start()
+    brain(monkeypatch, W, {"use_case": "withdrawal_not_received", "slots": {}, "reply": "समझ गई जी। कितने रुपये थे?"}, W)
+    call.say("25000 का withdrawal कल सुबह 11 बजे से नहीं आया, wallet से कट गया")
+    first = call.say("हाँ सही है")["ticket"]["ticket_no"]
+    for line in ("पैसा वापस कैसे आएगा, customer को क्या बोलूँ?", "मेरा 25000 का withdrawal कल से अटका है, कब आएगा?"):
+        r = call.say(line)
+        assert not r.get("ticket") and "ticket number" in r["reply"] and "और कुछ मदद" in r["reply"]
+    rows = db.q("SELECT ticket_no, summary FROM tickets WHERE call_id=?", (call.row()["id"],))
+    assert [x["ticket_no"] for x in rows] == [first] and "customer को क्या बोलूँ" in rows[0]["summary"]
+    assert call.say("नहीं जी, अब कुछ नहीं चाहिए, बस यही एक बात थी, आपका बहुत धन्यवाद")["ended"]
+
+
+def test_yes_with_details_takes_the_other_topic(call):
+    c = {"direction": "inbound", "id": 0, "csp_id": None, "turn_count": 9, "flow_json": json.dumps({"phase": "other_topic", "other": "login_locked"})}
+    s = callflow.before(c, "हाँ जी, ठीक है। लेकिन पहले मेरा login खुलवा दीजिए, password lock है", "hi", dry=True)
+    assert s["do"] == "new_topic" and s["card"] == "login_locked" and "login" in s["text"]
+
+
+@pytest.mark.parametrize("text,done", [("नहीं जी, अब कुछ नहीं चाहिए। बस यही दो बातें थीं, धन्यवाद जी", True), ("बस धन्यवाद", True), ("नहीं", True),
+                                       ("नहीं जी, और कुछ नहीं चाहिए, लेकिन पहले वाला ticket number फिर से बोलिए", False),
+                                       ("मेरा printer भी नहीं चल रहा है कल शाम से", False)])
+def test_when_the_caller_has_nothing_more(text, done):
+    assert callflow.finished(text) is done
+
+
+def test_a_dead_brain_session_is_replaced(monkeypatch):
+    from app import llm_engine as e
+
+    class S:
+        def __init__(self, dead):
+            self.dead = dead
+
+        def ask(self, text, on_reply=None, timeout=0):
+            if self.dead:
+                raise e.SessionEnded("gone")
+            return '{"reply": "ठीक है जी।", "understood": true, "action": "continue"}'
+    pool = [S(True), S(False)]
+    monkeypatch.setattr(e, "_session_for", lambda *a: pool.pop(0))
+    monkeypatch.setattr(e, "_system_prompt", lambda s, split=False: ("a", "b"))
+    assert e.ClaudeCodeEngine(mode="session").decide({"id": 1, "slots": {}}, "हाँ")["reply"].startswith("ठीक है जी")
