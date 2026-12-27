@@ -35,6 +35,10 @@ _SECRET_WANT = re.compile(_SECRET + r"[^।?!]{0,25}(बता दो|बता 
 # "OTP नहीं आ रहा", "password lock": a real use case, not a secret being shared
 _SECRET_PROBLEM = re.compile(r"नहीं आ|नही आ|not (coming|received)|nahi aa|lock|लॉक|भूल|bhool|reset|रीसेट|गलत|wrong|काम नहीं|चल नहीं", re.I)
 
+# "मेरा OTP है ...": about to say it. The agent cuts in here, before the digits when it can
+_TELLING = re.compile(r"(otp|ओटीपी|ओ टी पी|\bpin\b|पिन|password|पासवर्ड|cvv|सीवीवी|aadhaar|aadhar|adhar|आधार)( ?(number|नंबर|code|कोड|no\.?))?\s*(है|hai\b|is\b|:)[\s,:-]*"
+                      r"(?P<rest>(\d|" + _NUM + r").*)?[\s।.…]*$", re.I | re.S)
+
 _YOU = r"(आप|तुम|तू|aap|tum|you)"
 _ARE = r"(हो|हैं|ho\b|hain\b|\?)"
 # "machine", "computer" are things every CSP has: only "आप machine हो?" is about the agent
@@ -79,19 +83,31 @@ def mask(text: str) -> tuple[str, bool]:
     """OTP/PIN/password/Aadhaar/account digits are cut out before anything is stored or sent to the model."""
     out = _SECRET_VALUE.sub(lambda m: f"{m.group(1)}{m.group(2)}[hidden] ", text).strip()
     out = _VALUE_SECRET.sub(lambda m: f"[hidden]{m.group(2)}{m.group(3)}", out)
+    if (m := _TELLING.search(out)) and m.group("rest"):          # the first digits only: "मेरा OTP है चार आठ"
+        out = out[:m.start("rest")] + "[hidden]"
     return (out, True) if out != text.strip() else (text, False)
 
 
 _LONG_NUMBER = re.compile(r"(?:\d[\s,.।-]*){6,}")
+_ANY_NUMBER = re.compile(_DIGITS + r"(?!\s*(रुप|rup|हज़ार|हजार|hazar|लाख|lakh|बजे|baje))", re.I)
+_ASKS_NUMBER = re.compile(r"कितन|number|नंबर|\bID\b|UTR|amount|how much|रकम", re.I)
+
+
+def sharing(call_id: int, text: str) -> bool:
+    """The caller is saying a secret, or has started to: stop them and keep this part out of the recording."""
+    return clean(call_id, text)[1] or bool(_SECRET_OFFER.search(text)) or \
+        bool(_TELLING.search(text) and not _SECRET_PROBLEM.search(text))
 
 
 def clean(call_id: int, text: str) -> tuple[str, bool]:
     """mask(), and right after a secret was refused any long number too: speech-to-text may lose the word "Aadhaar"."""
     out, found = mask(text)
-    if not found and _LONG_NUMBER.search(text):
+    if not found and (_LONG_NUMBER.search(text) or _ANY_NUMBER.search(text)):
         last = db.q("SELECT text FROM turns WHERE call_id=? AND role='agent' ORDER BY id DESC LIMIT 1", (call_id,), one=True)
         if last and any(last["text"].startswith(i18n.t("secret", l)[:30]) for l in ("hi", "en")):
-            return _LONG_NUMBER.sub("[hidden] ", text).strip(), True
+            number = _LONG_NUMBER if _ASKS_NUMBER.search(last["text"].split("।", 2)[-1]) else _ANY_NUMBER
+            hid = number.sub("[hidden] ", text).strip()
+            return hid, hid != text.strip()
     return out, found
 
 
@@ -180,7 +196,7 @@ def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
     # 1. Secrets: before anything else
     if clean(cid, text)[1]:
         return say(f"{t('secret')} {back()}")
-    if _SECRET_OFFER.search(text):
+    if sharing(cid, text):
         return say(f"{t('secret')} {back()}")
     if _SECRET_WANT.search(text) and not _SECRET_PROBLEM.search(text):
         return say(f"{t('secret_ask')} {back()}")

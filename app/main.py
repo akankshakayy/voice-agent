@@ -861,6 +861,9 @@ async def upload_call_recording(call_id: int, request: Request, audio: UploadFil
         raise HTTPException(413, "recording too large")
     ext = "ogg" if "ogg" in (audio.content_type or "") else "webm"
     path = os.path.join(_call_audio_dir(), f"call-{call_id}.{ext}")
+    if db.q("SELECT 1 FROM turns WHERE call_id=? AND role='csp' AND text LIKE '%[hidden]%'", (call_id,), one=True):
+        # the browser's own recording (old mode) has the secret in it: never written to disk
+        return {"ok": True, "bytes": 0, "had_recording": bool(c["recording_path"]), "dropped": "a secret was said"}
     with open(path, "wb") as f:
         f.write(data)
     db.update("calls", call_id, recording_path=os.path.basename(path))

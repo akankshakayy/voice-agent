@@ -217,8 +217,9 @@ def test_a_cough_is_ignored(rig):
     run(go())
 
 
-def test_a_long_monologue_is_heard_whole(rig):
+def test_a_long_monologue_is_heard_whole(rig, monkeypatch):
     v, line, said, turns = rig
+    monkeypatch.setattr(voice, "PEEK", False)            # the fake ears hand out one text per listen
 
     async def go():
         said.extend(["पहला हिस्सा बहुत लंबा था", "दूसरा हिस्सा पूरा हुआ"])
@@ -251,3 +252,82 @@ def test_speech_is_sent_small_and_rm_is_understood(monkeypatch):
     assert asyncio.run(voice.hear(pcm, "hi")) == ("मुझे अपने RM से बात करनी है", "sarvam")
     assert voice._fix_words("मेरा OTT बता दीजिए") == "मेरा OTP बता दीजिए"
     assert sent[0][0].endswith(".ogg") and len(sent[0][1]) < len(pcm) / 5
+
+
+# ---------------------------------------------------------------- secrets never reach the recording
+@pytest.fixture
+def secret_rig(rig, monkeypatch):
+    from app import callflow
+    monkeypatch.setattr(callflow, "clean", lambda cid, text: callflow.mask(text))
+    return rig
+
+
+def loud_seconds(v, a, b):
+    x = np.frombuffer(bytes(v.caller_audio), dtype="<i2")[int(a * voice.RATE):int(b * voice.RATE)]
+    return float((np.abs(x) > 0).mean())
+
+
+def test_an_otp_is_stopped_while_it_is_being_said_and_is_silence_in_the_recording(secret_rig):
+    v, line, said, turns = secret_rig
+
+    async def go():
+        said.extend(["मेरा पैसा नहीं आया", "मेरा OTP है चार आठ"])
+        await play(v, 1.0, True)
+        await play(v, 6.0)                               # an ordinary turn first: it stays in the recording
+        start = v.clock
+        await play(v, 3.5, True)                         # goes on and on: the peek at 1.3 s spots it
+        assert "secret_stopped" in line.kinds() and v.clock - start < 3.7
+        assert turns[-1][0] == "turn"
+        await play(v, 1.0, True)                         # still reading digits over the agent
+        await play(v, 2.0)
+        assert loud_seconds(v, 0, 1.0) > 0.9 and loud_seconds(v, start - 0.1, v.clock) == 0
+        said.append("मेरा withdrawal नहीं आया")
+        again = v.clock
+        await play(v, 1.0, True)
+        await play(v, 1.5)
+        assert turns[-1] == ("turn", "मेरा withdrawal नहीं आया") and loud_seconds(v, again, again + 0.9) > 0.9
+    run(go())
+
+
+def test_a_short_otp_is_muted_and_so_is_speech_nobody_could_transcribe(secret_rig):
+    v, line, said, turns = secret_rig
+
+    async def go():
+        said.append("OTP 482913")
+        await play(v, 1.0, True)
+        await play(v, 6.0)
+        assert "secret_stopped" in line.kinds() and loud_seconds(v, 0, v.clock) == 0
+
+        async def broken(pcm, lang):
+            raise RuntimeError("no network")
+        v.hear, at = broken, v.clock
+        await play(v, 1.0, True)
+        await play(v, 0.6)
+        assert loud_seconds(v, at, v.clock) == 0
+    run(go())
+
+
+def test_a_call_dropped_in_the_middle_of_a_word_keeps_nothing_of_it(secret_rig, monkeypatch):
+    v, line, said, turns = secret_rig
+    monkeypatch.setattr(v, "_wrap_up", lambda: None)
+
+    async def go():
+        await play(v, 0.8, True)
+        await v.close()
+        assert loud_seconds(v, 0, 0.8) == 0
+    run(go())
+
+
+def test_the_agent_ignores_its_own_voice(secret_rig):
+    v, line, said, turns = secret_rig
+
+    async def go():
+        v.say("समझ गई जी। आपका पैसा कब कटा था बताइए मुझे अभी? और कितने रुपये का withdrawal था वह भी बताइए।")
+        await play(v, 0.4)
+        said.extend(["आपका पैसा कब कटा था", "और कितने रुपये का withdrawal"])
+        await play(v, 0.6, True)
+        await play(v, 0.5)
+        assert v.echo and "own_voice" in line.kinds() and v.speaking() and not turns
+        await play(v, 1.5, True)                         # long echo no longer cuts the agent off either
+        assert "interrupted" not in line.kinds()
+    run(go())

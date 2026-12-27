@@ -188,4 +188,4 @@ def setup():
     """Scratch database, warm sessions. Call before importing anything that opens the database."""
     from dotenv import load_dotenv
     load_dotenv()
-    os.environ.update(CLAUDE_CLI_SPARE="1", CLAUDE_CLI_TIMEOUT="9", CALL_NOTES_LLM="0", TTS_WARM="0", RECORDINGS_PAUSE="1")
+    os.environ.update(CLAUDE_CLI_SPARE="1", CLAUDE_CLI_TIMEOUT="9", CALL_NOTES_LLM="0", VOICE_STT_BACKUP="0", TTS_WARM="0", RECORDINGS_PAUSE="1")

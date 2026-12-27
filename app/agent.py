@@ -437,6 +437,51 @@ def _brain_input(call, text, lang) -> tuple[dict, str]:
     return state, heard
 
 
+_ECHO_WORDS = set("wallet वॉलेट वालेट से का की के को है हैं था थी थे गया गई गए हो चुका चुकी रहा रही तो भी जी जी हाँ हां sir madam सर मैडम "
+                  "पैसा पैसे paisa se ka ki ke hai tha gaya gayi ho ji haan han yes it was has been the from my".split())
+_AMOUNT_WORDS = set("रुपये रुपए रूपये रुपया rupaye rupees rs ₹ का की के था थी थे है जी हाँ हां ji haan ka tha hai it was withdrawal top-up".split())
+_TIME_WORDS = set("आज कल परसों सुबह दोपहर शाम रात बजे को के करीब लगभग तारीख ही में था जी हाँ हां सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार "
+                  "जनवरी फरवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर aaj kal parso subah dopahar shaam raat baje ko ke karib "
+                  "today yesterday morning afternoon evening night at in the am pm o'clock around about".split())
+
+
+def _plain_answer(call, text, heard, lang) -> dict | None:
+    """A plain answer to the card's own question ("हाँ", "पच्चीस हज़ार", "कल सुबह 11 बजे") needs no brain: the card
+    says what comes next, and that line's audio is ready. Anything with one more word than expected goes to the brain."""
+    f, card = callflow.get(call), cards.get(call.get("card_id"))
+    if not callflow.on(call) or not card or not call.get("csp_id") or f.get("correcting") or (f.get("phase") or "request") != "request":
+        return None
+    asked = json.loads(call.get("control_json") or "{}")
+    last = db.q("SELECT text FROM turns WHERE call_id=? AND role='agent' ORDER BY id DESC LIMIT 1", (call["id"],), one=True)
+    ask = f"ask_{'en' if lang == 'en' else 'hi'}"
+    det = next((x for x in cards.details(card) if x.get(ask) and last and last["text"].strip().endswith(x[ask].strip())), None)
+    if not det or (call["slots"] or {}).get(det["key"]) or not (asked.get("asked") or {}).get(det["key"]):
+        return None
+    q, words = det[ask], re.findall(r"[^\s,।.?!]+", heard.lower())
+    nums = [w for w in words if re.fullmatch(r"₹?\d+", w)]
+    if not words or len(words) > 8:
+        return None
+    value, key = None, det["key"].lower()
+    from . import turntaking
+    if turntaking.yes_no_question(q):
+        if callflow.yes(heard) and re.match(r"\s*(हाँ|हां|जी|हाजी|हांजी|haan|han|ji|yes|सही)", heard, re.I) and not nums and \
+                all(w in _ECHO_WORDS or callflow.YES.fullmatch(w) or w in set(re.findall(r"[^\s,।.?!]+", q.lower())) - {"नहीं", "या"} for w in words):
+            value = "yes"
+    elif re.search(r"amount|रुपये|रुपए|rupee", f"{key} {q}", re.I) and re.search(r"कितन|amount|how much", q, re.I):
+        if len(nums) == 1 and all(w in _AMOUNT_WORDS or w in nums for w in words) and len(nums[0].strip("₹")) >= 2:
+            value = nums[0].strip("₹")
+    elif re.search(r"time|date|when|day", key) and re.search(r"कब|किस दिन|कितने बजे|when|which day|what time", q, re.I):
+        rest = [w for w in words if w not in _TIME_WORDS and not re.fullmatch(r"\d{1,2}(:\d\d)?", w)]
+        if not rest and any(w not in ("जी", "हाँ", "हां", "था", "को", "के", "ही", "में") for w in words):
+            value = text.strip(" ।.")
+    if value is None:
+        return None
+    return {"understood": True, "intent": call.get("intent"), "intent_confidence": call.get("intent_confidence") or 0.9,
+            "use_case": card["id"], "other_use_cases": [], "slots": {**(call["slots"] or {}), det["key"]: value}, "action": "continue",
+            "reply": i18n.t("ack_ok", lang), "sentiment": call.get("sentiment") or "neutral", "language": lang,
+            "summary": call.get("summary"), "engine": "card", "model": None, "latency_ms": 0}
+
+
 # ---- answers prepared while the caller is still pausing (app/voice.py); nothing on the call changes until handle_turn
 _prepared: dict = {}
 _prep_no: dict = {}                  # the latest preparation per call: an older, slower one must not replace it
@@ -461,6 +506,8 @@ def prepare_turn(call_id, text, on_reply=None):
         if _has(text, HUMAN_REQUEST) or not call["csp_id"] and _csp_code(text):
             return
     call["lang"] = lang
+    if _plain_answer(call, text, spoken.normalize(text), lang):
+        return
     state, heard = _brain_input(call, text, lang)
     eng = _engine(call.get("engine"))
     try:
@@ -812,7 +859,8 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
     use_cards = llm_engine.cards_on()
     state, heard = _brain_input(call, text, lang)
     try:
-        d = _take_prepared(call_id, turn_count, heard) or eng.decide(state, heard)
+        d = (_plain_answer(call, text, heard, lang) if use_cards else None) or \
+            _take_prepared(call_id, turn_count, heard) or eng.decide(state, heard)
         if d.get("action", "continue") == "continue" and not str(d.get("reply") or "").strip():
             # An empty reply would be dead air on the call (seen once in 92 test calls): treat it as a failed turn
             raise ValueError("the brain returned an empty reply")

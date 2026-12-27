@@ -7,6 +7,9 @@ One turn: caller pauses 0.3 s -> the piece is transcribed -> the brain starts at
 nothing) -> the pause has lasted long enough for what was said (app/turntaking.py) -> a short "जी" plays -> the reply.
 If the caller goes on talking before the reply starts, the prepared answer is thrown away and the words are joined.
 
+A caller who starts to say an OTP, PIN, password or Aadhaar number is stopped at once, and that part never reaches the
+recording: it is silence there. So is speech that could not be transcribed, because nobody can tell what was in it.
+
 While the agent speaks: 0.6 s of continuous speech, or shorter words that are not just "हाँ/हम्म/जी", stop it at once.
 """
 import asyncio
@@ -30,8 +33,12 @@ BLOCK_MS = BLOCK * 1000 / RATE                 # 32 ms
 SEGMENT_PAUSE_MS = 300                         # a pause this long: transcribe what we have
 SILENCE_S = float(os.environ.get("VOICE_SILENCE_S", "5"))
 HOLD_S = 30.0
+EARLY_MS = 130                                 # transcription starts after this pause already; talking on throws it away
+PEEK_MS = (1300, 2600, 4200, 6000, 8500, 11500, 15000, 19000)   # listen in on long speech: is it a secret?
+HUSH_MS = 800                                  # after a secret: silence this long before listening again
 TRIES = 2                                      # "can you hear me?" this often, then goodbye
 FILLER_AFTER_S = 3.5
+PEEK = os.environ.get("VOICE_PEEK", "1") == "1"
 MODEL = os.path.join(ROOT, "data", "models", "silero_vad.onnx")
 METRICS = os.path.join(ROOT, "data", "logs", "voice_turns.jsonl")
 ACK = {"hi": ["जी।", "अच्छा जी।"], "en": ["Okay.", "I see."]}
@@ -115,14 +122,15 @@ def _sarvam_hear(file: tuple[str, bytes, str], code: str) -> str:
     return (sarvam._check(r, "live transcription").get("transcript") or "").strip()
 
 
-async def hear(pcm: bytes, lang: str) -> tuple[str, str]:
-    """(text, engine): Sarvam; if it takes over 0.8 s, Groq Whisper runs too and the first answer wins."""
+async def hear(pcm: bytes, lang: str, backup: bool = True) -> tuple[str, str]:
+    """(text, engine): Sarvam; no answer in 1.2 s: Sarvam once more; 1.2 s later Groq Whisper too. The first answer wins.
+    Groq's free tier is 100 requests a day: never for listening in (backup=False) or for tests (VOICE_STT_BACKUP=0)."""
     from .telephony import wav_bytes
     file, code = await _small(wav_bytes(pcm)), {"en": "en-IN", "ask": "auto"}.get(lang, "hi-IN")
     jobs = []
     if sarvam.available():
-        jobs.append(("sarvam", lambda: _sarvam_hear(file, code)))
-    if stt.available():
+        jobs += [("sarvam", lambda: _sarvam_hear(file, code))] * (2 if backup else 1)
+    if stt.available() and (backup and os.environ.get("VOICE_STT_BACKUP", "1") == "1" or not jobs):
         jobs.append(("groq", lambda: stt.transcribe(file[1], file[0], code)))
     if not jobs:
         raise RuntimeError("No speech-to-text configured (SARVAM_API_KEY or GROQ_API_KEY)")
@@ -131,7 +139,7 @@ async def hear(pcm: bytes, lang: str) -> tuple[str, str]:
         if jobs:
             name, fn = jobs.pop(0)
             running[asyncio.ensure_future(asyncio.to_thread(fn))] = name
-        done, _ = await asyncio.wait(running, timeout=0.8 if jobs else 12, return_when=asyncio.FIRST_COMPLETED)
+        done, _ = await asyncio.wait(running, timeout=1.2 if jobs else 12, return_when=asyncio.FIRST_COMPLETED)
         for t in done:
             name = running.pop(t)
             if t.exception() is None:
@@ -309,6 +317,7 @@ class VoiceCall:
     def __init__(self, line, call_id: int, lang: str = "hi", vad=None, hear_fn=None, voice_fn=None):
         self.line, self.call_id, self.lang = line, call_id, lang
         self.vad, self.hear, self.voice = vad or make_vad(), hear_fn or hear, voice_fn or voice_of
+        self.listen_in = hear_fn or (lambda pcm, lang: hear(pcm, lang, backup=False))
         self.buf, self.clock = b"", 0.0
         self.pre = collections.deque(maxlen=10)          # 0.3 s kept from before speech was noticed
         self.in_speech, self.seg, self.voiced, self.quiet = False, bytearray(), 0.0, 0.0
@@ -329,6 +338,13 @@ class VoiceCall:
         self.timing = None
         self.turns: list[dict] = []
         self.monologue_at = None
+        self.early = None                                # transcription started before the pause was long enough
+        self.peeks: list = []                            # transcriptions of speech still going on, only to spot a secret
+        self.seg_no = 0
+        self.hush = 0.0                                  # > 0: a secret is being said; not recorded, not transcribed
+        self.muted_s = 0.0
+        self.echo = False                                # the agent has heard itself: loudspeaker and mic in one room
+        self.spoken: collections.deque = collections.deque(maxlen=8)    # (when, sentence) the agent said last
 
     # ---- the agent's voice
     def speaking(self) -> bool:
@@ -361,6 +377,8 @@ class VoiceCall:
                     continue
                 s["pcm"] = s["task"].result()
                 self._first_sound(s["kind"])
+            if s["pos"] == 0:
+                self.spoken.append([self.clock, s["text"]])
             chunk = s["pcm"][s["pos"]:s["pos"] + need - len(got)]
             s["pos"] += len(chunk)
             got += chunk
@@ -420,7 +438,12 @@ class VoiceCall:
         if self.n_blocks % 8 == 0:                       # 4 times a second: what the agent hears, for the page's meter
             self._emit({"type": "level", "level": round(self.peak, 4), "speech": bool(loud), "agent": self.speaking()})
             self.peak = 0.0
-        if loud:
+        if self.hush > 0:                                # the caller is still saying the secret
+            self._mute(len(self.caller_audio) - len(block))
+            self.hush = HUSH_MS if loud else self.hush - BLOCK_MS
+            self.idle_since = None
+            self.pre.clear()
+        elif loud:
             await self._loud(block, rms)
         else:
             self._soft(block)
@@ -438,15 +461,22 @@ class VoiceCall:
         if not self.in_speech:
             self.in_speech, self.voiced, self.quiet = True, 0.0, 0.0
             self.seg = bytearray(b"".join(self.pre))
+            self.seg_no += 1
             self.over_agent = 2.0 if self._answering() else self._left_s() if self.speaking() else 0.0
         self.seg += block
         self.voiced += BLOCK_MS
         self.quiet, self.last_voice = 0.0, self.clock
+        self.early = None
         self.idle_since = None
+        n = sum(self.voiced >= x for x in PEEK_MS)
+        if PEEK and n and self.voiced - BLOCK_MS < PEEK_MS[n - 1]:
+            self.peeks.append((self.seg_no, asyncio.ensure_future(self.listen_in(bytes(self.seg), self.lang))))
         if rms > 0.004:
             self.levels.append(rms)
         if self.speaking() and not self.ending:
-            if self.voiced >= tt.SURE_MS:
+            if self.echo:
+                pass                                     # may be the agent's own voice: only words stop it now
+            elif self.voiced >= tt.SURE_MS:
                 await self.interrupt()
             elif self.voiced >= tt.BARGE_MS:
                 if not self.held:                        # silence now; the words decide if the agent goes on or gives up
@@ -483,16 +513,72 @@ class VoiceCall:
         self.quiet += BLOCK_MS
         if self.quiet >= SEGMENT_PAUSE_MS:
             self._close_piece()
+        elif self.early is None and self.quiet >= EARLY_MS and self.voiced >= 150:
+            self.early = asyncio.ensure_future(self._hear(bytes(self.seg)))
 
     def _close_piece(self):
-        self.pieces.append({"task": asyncio.ensure_future(self._hear(bytes(self.seg))), "text": None, "voiced": self.voiced,
-                            "over": self.over_agent, "end": self.last_voice})
+        end = len(self.caller_audio)
+        self.pieces.append({"task": self.early or asyncio.ensure_future(self._hear(bytes(self.seg))), "text": None,
+                            "voiced": self.voiced, "over": self.over_agent, "end": self.last_voice,
+                            "audio": (end - len(self.seg), end)})
+        self.early = None
         self.in_speech, self.seg, self.voiced, self.over_agent = False, bytearray(), 0.0, 0.0
 
     async def _hear(self, pcm):
         t = time.time()
         text, engine = await self.hear(pcm, self.lang)
         return text, engine, round((time.time() - t) * 1000)
+
+    # ---- secrets and the recording
+    def _mute(self, a: int, b: int | None = None):
+        """This part of the caller's audio becomes silence, in memory, long before anything is written to disk."""
+        b = len(self.caller_audio) if b is None else min(b, len(self.caller_audio))
+        a = max(0, a - a % 2)
+        if b > a:
+            self.caller_audio[a:b] = bytes(b - a)
+            self.muted_s += (b - a) / (RATE * 2)
+
+    def _open_audio_from(self) -> int:
+        """Where the caller's unfinished turn starts in the recording."""
+        starts = [p["audio"][0] for p in self.pieces if p.get("audio")]
+        if self.in_speech:
+            starts.append(len(self.caller_audio) - len(self.seg))
+        return min(starts, default=len(self.caller_audio))
+
+    async def _stop_secret(self, text: str):
+        """Cut in politely, forget what was said, and record nothing until the caller has gone quiet."""
+        self._mute(self._open_audio_from())
+        self.hush = HUSH_MS if self.in_speech else 1.0
+        self.in_speech, self.seg, self.voiced, self.over_agent = False, bytearray(), 0.0, 0.0
+        self.early, self.peeks, self.pieces = None, [], []
+        self._drop_prep()
+        self.unclear = self.nudges = 0
+        self.timing = None
+        if self.committing:                              # an earlier line is being answered: that answer comes first
+            await asyncio.gather(self.committing, return_exceptions=True)
+        await self.interrupt()
+        self._emit({"type": "caller", "text": callflow.clean(self.call_id, text)[0]})
+        self._emit({"type": "secret_stopped"})
+        self.committing = asyncio.ensure_future(asyncio.to_thread(agent.handle_turn, self.call_id, text))
+
+    async def _check_peeks(self):
+        for peek in list(self.peeks):
+            seg, t = peek
+            if not t.done():
+                continue
+            self.peeks.remove(peek)
+            if t.cancelled() or t.exception() or seg != self.seg_no or not self.in_speech:
+                continue                                 # finished speech is judged by its full transcription
+            said = " ".join([p["text"] for p in self.pieces if p["text"]] + [t.result()[0]]).strip()
+            if callflow.sharing(self.call_id, said):
+                await self._stop_secret(said)
+                return
+
+    def _own_voice(self, text: str) -> bool:
+        """What was heard is the agent's own last words, out of the loudspeaker and back in through the microphone."""
+        w = tt.words(text)
+        said = {x for at, s in self.spoken if self.clock - at < 12 for x in tt.words(s)}
+        return len(w) >= 3 and sum(x in said for x in w) >= 0.75 * len(w)
 
     def _drop_prep(self):
         if self.prep:
@@ -501,8 +587,10 @@ class VoiceCall:
 
     # ---- deciding, on every block
     async def _advance(self):
+        if self.peeks:
+            await self._check_peeks()
         for p in list(self.pieces):
-            if p["text"] is None and p["task"].done():
+            if p in self.pieces and p["text"] is None and p["task"].done():
                 await self._piece_ready(p)
         if self.committing:
             if self.committing.done():
@@ -552,7 +640,21 @@ class VoiceCall:
         except Exception as e:
             p["text"] = ""
             self._emit({"type": "error", "message": str(e)[:200]})
+            if p.get("audio"):
+                self._mute(*p["audio"])                  # nobody knows what was said here: it is not kept
         text = p["text"]
+        if text and p not in self.pieces:
+            return
+        if text and p["over"] > 0 and self._own_voice(text):
+            self.echo = True
+            self.pieces.remove(p)
+            self._go_on()
+            self._emit({"type": "own_voice", "text": text})
+            return
+        joined = " ".join(x["text"] for x in self.pieces if x["text"]).strip()
+        if text and p["engine"] != "typed" and callflow.sharing(self.call_id, joined):
+            await self._stop_secret(joined)
+            return
         if not re.search(r"[A-Za-z0-9\u0900-\u097F]", text):
             text = p["text"] = ""
         if self.speaking() and p["over"] > 0:
@@ -659,6 +761,8 @@ class VoiceCall:
     async def close(self):
         """The line is gone (hung up, dropped, or the agent said goodbye): log the call and keep the recording."""
         self.ended = True
+        if self.in_speech or any(p["text"] is None for p in self.pieces):
+            self._mute(self._open_audio_from())          # cut off before it was understood: could be a secret
         self._drop_prep()
         if self.committing:
             await asyncio.gather(self.committing, return_exceptions=True)
