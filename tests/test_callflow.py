@@ -377,3 +377,24 @@ def test_no_with_a_full_stop():
 
 def test_roman_hindi_turns_an_english_call_back_to_hindi():
     assert i18n.guess_strict("Haan ji, 25. ₹25000 ka tha.") == "hi" and i18n.guess_strict("Yes, the money was deducted from my wallet.") == "en"
+
+
+def test_plain_answers_need_no_brain(call, monkeypatch):
+    call.start()
+    asked = brain(monkeypatch, {"use_case": "withdrawal_not_received", "reply": "समझ गई जी, आपका पैसा bank में नहीं पहुँचा। क्या पैसा वॉलेट से कट गया है?"})
+    r = call.say("मेरा wallet से withdrawal का पैसा bank में नहीं आया")
+    assert r["reply"].endswith("क्या पैसा वॉलेट से कट गया है?") and "पहुँचा" not in r["reply"]      # no waiting for a new sentence
+    for said, key, value in (("हाँ, wallet से कट गया।", "wallet_debited", "yes"), ("₹25,000.", "amount", "25000"), ("कल सुबह 11 बजे।", "request_time", "कल सुबह 11 बजे")):
+        r = call.say(said)
+        c = agent._call(call.row()["id"])
+        assert c["slots"][key] == value and r["turn"]["engine"] == "card", (said, r)
+    assert "क्या यह सही है" in r["reply"]
+
+
+@pytest.mark.parametrize("said", ["हाँ लेकिन customer का पैसा है", "नहीं, अभी नहीं कटा", "हाँ, और login भी नहीं हो रहा", "पता नहीं", "किसका पैसा?"])
+def test_anything_more_than_a_plain_answer_goes_to_the_brain(call, monkeypatch, said):
+    call.start()
+    brain(monkeypatch, {"use_case": "withdrawal_not_received", "reply": "समझ गई जी। क्या पैसा वॉलेट से कट गया है?"})
+    call.say("मेरा wallet से withdrawal का पैसा bank में नहीं आया")
+    c = agent._call(call.row()["id"])
+    assert agent._plain_answer(c, said, agent.spoken.normalize(said), "hi") is None

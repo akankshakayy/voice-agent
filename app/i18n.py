@@ -86,6 +86,7 @@ PHRASES = {
                      "en": "I see. Could you tell me a little more about what this is regarding?"},
     "off_tree": {"hi": "समझ गई जी। मैंने आपकी बात आपके शब्दों में नोट कर ली है, आपके RM इसे देखेंगे।",
                  "en": "I see. I have noted this in your words, and your RM will look into it."},
+    "ack_sorry": {"hi": "परेशानी के लिए माफ़ी चाहती हूँ जी।", "en": "I am sorry for the trouble."},
     "ack_ok": {"hi": "ठीक है जी।", "en": "Okay."},
     "noted_close": {"hi": "ठीक है जी, मैंने सब नोट कर लिया है।", "en": "Okay, I have noted everything."},
     "ticket_noted": {"hi": "इसका ticket number {no} है।", "en": "The ticket number for this is {no}."},

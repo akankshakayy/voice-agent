@@ -236,6 +236,10 @@ def _echo(sentence, heard):
     return len(w) >= 3 and sum(x in said for x in w) >= 0.7 * len(w)
 
 
+_ASKS = re.compile(r"\?|क्या|कब|कैसे|क्यों|कितन|कौन|कहाँ|कहां|बता|समझा|kya|kab|kaise|kyu|kitn|kaun|kahan|bata|what|when|how|why|which|where|tell|can you", re.I)
+_SORRY = re.compile(r"परेशानी|माफ़|माफ|खेद|sorry|trouble", re.I)
+
+
 def _topic_words(card_id) -> set:
     return {w for w in re.findall(r"[a-z]{4,}", ((cards.get(card_id) or {}).get("title") or "").lower())} - {"with", "from", "that", "this", "reached"}
 
@@ -343,6 +347,9 @@ def _control_turn(call, d, state, eng, heard, text, lang):
         qs = control.questions(d["reply"])
         kept = " ".join(x for x in tts_sentences(d["reply"])
                         if not any(q in x or x in q for q in qs) and not _echo(x, heard)).strip()
+        if kept and "{{" not in kept and not _ASKS.search(heard) and not d["control"].get("problems"):
+            # nothing was asked, so this only says the caller's words back: a new sentence takes 1 to 5 s to voice
+            kept = i18n.t("ack_sorry" if _SORRY.search(kept) else "ack_ok", lang)
         d["reply"] = control.fallback(step, lang, kept or i18n.t("ack_ok", lang))
         d["control"]["card_wording"] = True
     if card and "ask" in step and not control.questions(d.get("reply", "")):
@@ -457,6 +464,7 @@ def _plain_answer(call, text, heard, lang) -> dict | None:
     det = next((x for x in cards.details(card) if x.get(ask) and last and last["text"].strip().endswith(x[ask].strip())), None)
     if not det or (call["slots"] or {}).get(det["key"]) or not (asked.get("asked") or {}).get(det["key"]):
         return None
+    heard = re.sub(r"(?<=\d),(?=\d)", "", heard)              # ₹25,000
     q, words = det[ask], re.findall(r"[^\s,।.?!]+", heard.lower())
     nums = [w for w in words if re.fullmatch(r"₹?\d+", w)]
     if not words or len(words) > 8:
