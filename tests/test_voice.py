@@ -355,3 +355,14 @@ def test_loudspeaker_echo_is_told_apart_from_a_caller_talking_over_it():
         v.agent_audio, v.caller_audio = pcm(np.zeros(n)), pcm(caller)
         assert not v._is_echo(caller[-voice.BLOCK:].astype(np.float32))      # the agent is silent: never echo
     run(go())
+
+
+def test_a_misheard_echo_is_still_the_agents_own_voice():
+    async def go():
+        v = voice.VoiceCall(Line(), 1, vad=lambda x: False)
+        v.spoken.append([0.0, "नमस्ते जी, मैं Eko सहायक हूँ, Eko की AI assistant। यह call record की जा सकती है।"])
+        v.echo = True
+        assert v._own_voice("नमस्ते मैं Echo सहायक हूं Echo की")
+        for real in ("मेरा withdrawal का पैसा नहीं आया", "रुकिए पहले मेरी बात सुनिए", "हाँ जी बोल रहा हूँ"):
+            assert not v._own_voice(real), real
+    run(go())

@@ -14,6 +14,7 @@ While the agent speaks: 0.6 s of continuous speech, or shorter words that are no
 """
 import asyncio
 import collections
+import difflib
 import hashlib
 import json
 import logging
@@ -620,7 +621,13 @@ class VoiceCall:
         """What was heard is the agent's own last words, out of the loudspeaker and back in through the microphone."""
         w = tt.words(text)
         said = {x for at, s in self.spoken if self.clock - at < 12 for x in tt.words(s)}
-        return len(w) >= 3 and sum(x in said for x in w) >= 0.75 * len(w)
+        if len(w) < 3:
+            return False
+        if self.echo:                                    # already known to come back: a misheard copy counts too
+            said = {x.replace("ँ", "ं") for x in said}
+            same = lambda x: x in said or len(x) > 3 and bool(difflib.get_close_matches(x, said, 1, 0.66))  # noqa: E731
+            return sum(same(x.replace("ँ", "ं")) for x in w) >= 0.6 * len(w)
+        return sum(x in said for x in w) >= 0.75 * len(w)
 
     def _drop_prep(self):
         if self.prep:
