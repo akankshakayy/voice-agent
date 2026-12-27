@@ -119,7 +119,11 @@ async def call(script, *, direction="inbound", purpose="support", csp="TST01004"
         while not v.ended:
             if next_line and not steps:
                 convo = db.q("SELECT role, text FROM turns WHERE call_id=? ORDER BY id", (cid,))
-                text = await asyncio.to_thread(next_line, convo)     # thinks while the agent is still speaking
+                thinking = asyncio.ensure_future(asyncio.to_thread(next_line, convo))    # starts while the agent is still speaking
+                while not thinking.done():               # a slow test caller is not a silent one (edge:silence tests that)
+                    v.idle_since = None
+                    await asyncio.sleep(0.05)
+                text = thinking.result()
                 if text is None:
                     await wait_agent()
                     break

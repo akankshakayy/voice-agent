@@ -34,6 +34,9 @@ def _load_file(name: str) -> dict:
     return {k: v for k, v in json.loads(p.read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
 
+SAYS = DIR.parents[1] / "data" / "cards" / "recognition_says.json"
+
+
 def load() -> dict:
     """{card id: card}, reloaded when a cards file changes. Reviewed cards replace the generated cards of their nodes."""
     with _lock:
@@ -63,8 +66,15 @@ def load() -> dict:
                 if p.get("agent_handles"):
                     cards[cid].update(not_for_agent="", how=p.get("how") or "")
         rec = _load_file("recognition.json")
+        try:                                             # real CSP words: private data, never in git; may be absent
+            private = json.loads(SAYS.read_text(encoding="utf-8")).get("cards") or {}
+        except OSError:
+            private = {}
         for cid, r in (rec.get("cards") or {}).items():
             if cid in cards:
+                cards[cid]["recognition"] = {**r, **(private.get(cid) or {}), "splits": []}
+        for cid, r in private.items():
+            if cid in cards and "recognition" not in cards[cid]:
                 cards[cid]["recognition"] = {**r, "splits": []}
         for sp in rec.get("splits") or []:
             for cid in _split_cards(sp):

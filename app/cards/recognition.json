@@ -1,10 +1,11 @@
 {
- "_doc": "Hand-kept, for telling cards apart (app/cards/__init__.py merges it into each card as card['recognition']; it survives regenerating generated.json). 'says' = real CSP words from TRAIN-split calls only (instance ids in 'says_from'; the inbound recognition test uses TEST-split calls), verbatim snippets. 'not_when' = when the caller's words point to another card. 'splits' = one short question for cards that sound alike at first, with the answer that means each card. Chosen from the pooled confusion table of inbound rounds 3/5/6/8 (docs/CARDS_ROUNDS.md, 18 Dec 2026). Splits are asked by voice: at most 2 options per question, a second question only for what is left (format: steps, each option -> a card id or the next step's id); asked only when the caller's words have not decided it; an open ticket in the app is offered first (18 Dec review).",
+ "_doc": "The real CSP words ('says') are private: data/cards/recognition_says.json, not in git; the app works without them. Hand-kept, for telling cards apart (app/cards/__init__.py merges it into each card as card['recognition']; it survives regenerating generated.json). 'says' = real CSP words from TRAIN-split calls only (instance ids in 'says_from'; the inbound recognition test uses TEST-split calls), verbatim snippets. 'not_when' = when the caller's words point to another card. 'splits' = one short question for cards that sound alike at first, with the answer that means each card. Chosen from the pooled confusion table of inbound rounds 3/5/6/8 (docs/CARDS_ROUNDS.md, 18 Dec 2026). Splits are asked by voice: at most 2 options per question, a second question only for what is left (format: steps, each option -> a card id or the next step's id); asked only when the caller's words have not decided it; an open ticket in the app is offered first (18 Dec review).",
  "cards": {
   "withdrawal_not_received": {
    "not_when": "the CSP only wants a new limit set up (withdrawal_limit), or it is a customer's AePS money (aeps_debited_not_received). CSPs say 'limit कटी' or 'कटा' for a wallet withdrawal that was processed: limit कटी but money not in the bank = this card"
   },
   "withdrawal_limit": {
+   "says": [],
    "not_when": "the limit or withdrawal was already done ('limit कटी', 'कट गया') and the money has not reached the bank: that is withdrawal_not_received"
   },
   "aeps_debited_not_received": {
@@ -26,12 +27,15 @@
    "not_when": "the CSP disputes the target or a deduction (csp_disputes_slab), or could not work because the shop was closed (slab_target_csp_inactive). Accounts not opening as the REASON the slab is behind = this card; an app error while opening a customer's account = account_enrolment_process_account_opening_failing"
   },
   "csp_disputes_slab": {
+   "says": [],
    "not_when": "the CSP only asks how much is left or how to finish it (slab_reminder)"
   },
   "slab_target_csp_inactive": {
+   "says": [],
    "not_when": "the shop is open and customers are few (slab_reminder). Only when the shop was closed for an emergency"
   },
   "account_enrolment_process_account_opening_failing": {
+   "says": [],
    "not_when": "the CSP is talking about the slab/scheme target and mentions accounts only as the reason it is behind (slab_reminder)"
   },
   "rm_support_availability_complaint": {
@@ -41,6 +45,7 @@
    "not_when": "nobody answers or support is unavailable (rm_support_availability_complaint)"
   },
   "low_activity_follow_up": {
+   "says": [],
    "not_when": "the CSP wants a service or ID closed, blocked or reopened (service_access_deactivation_reactivation); this card is little or no work done lately"
   },
   "service_access_deactivation_reactivation": {
@@ -53,6 +58,7 @@
    "not_when": "the CSP is logged in and stuck on a step or screen (rm_support_guidance)"
   },
   "slab_target_rm_review": {
+   "says": [],
    "not_when": "the caller is the CSP talking about their OWN slab, target or enrolments (slab_reminder). Only for a bank official or Eko colleague asking about the RM's slab"
   },
   "rm_support_follow_group_for_updates": {

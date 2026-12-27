@@ -351,7 +351,14 @@ def test_loudspeaker_echo_is_told_apart_from_a_caller_talking_over_it():
         v.agent_audio = pcm(agent_says)
         for mic, want in ((echo, True), (echo + caller, False), (caller, False)):
             v.caller_audio = pcm(mic)
-            assert v._is_echo(mic[-voice.BLOCK:].astype(np.float32)) is want
+            hits = []
+            for end in range(n - 10 * voice.BLOCK, n + 1, voice.BLOCK):      # as on a call: block after block
+                v.n_blocks += 1
+                v.agent_audio, v.caller_audio = pcm(agent_says[:end]), pcm(mic[:end])
+                hits.append(v._is_echo(mic[end - voice.BLOCK:end].astype(np.float32)))
+            assert hits[-1] is want and (want or sum(hits) <= 5), hits      # a dip in the caller's voice may pass as echo
+            if mic is caller:
+                assert not any(hits)
         v.agent_audio, v.caller_audio = pcm(np.zeros(n)), pcm(caller)
         assert not v._is_echo(caller[-voice.BLOCK:].astype(np.float32))      # the agent is silent: never echo
     run(go())

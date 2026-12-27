@@ -358,6 +358,8 @@ class VoiceCall:
         self.seg_no = 0
         self.hush = 0.0                                  # > 0: a secret is being said; not recorded, not transcribed
         self.muted_s = 0.0
+        self.echo_seen = 0
+        self.n_blocks = 0
         self.echo = False                                # the agent has heard itself: loudspeaker and mic in one room
         self.spoken: collections.deque = collections.deque(maxlen=8)    # (when, sentence) the agent said last
 
@@ -449,12 +451,12 @@ class VoiceCall:
             loud = False                                 # far quieter than the caller: someone in the shop, a TV
         self.caller_audio += block
         self.peak = max(getattr(self, "peak", 0.0), rms)
-        self.n_blocks = getattr(self, "n_blocks", 0) + 1
+        self.n_blocks += 1
+        if loud and self._is_echo(x):
+            loud = False
         if self.n_blocks % 8 == 0:                       # 4 times a second: what the agent hears, for the page's meter
             self._emit({"type": "level", "level": round(self.peak, 4), "speech": bool(loud), "agent": self.speaking()})
             self.peak = 0.0
-        if loud and self._is_echo(x):
-            loud = False
         if self.hush > 0:                                # the caller is still saying the secret
             self._mute(len(self.caller_audio) - len(block))
             self.hush = HUSH_MS if loud else self.hush - BLOCK_MS
@@ -612,7 +614,8 @@ class VoiceCall:
         left = float(np.sqrt(np.mean(x ** 2))) * float(np.sqrt(max(0.0, 1 - rho ** 2)))
         if len(self.levels) >= 8 and left > 0.5 * float(np.median(self.levels)):
             return False                                 # somebody is talking over it
-        if not self.echo:
+        self.echo_seen += 1
+        if not self.echo and self.echo_seen >= 4:        # one look-alike moment between two voices is chance
             self.echo = True
             self._emit({"type": "own_voice", "text": "(loudspeaker echo)"})
         return True
