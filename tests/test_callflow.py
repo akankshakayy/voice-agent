@@ -307,3 +307,18 @@ def test_a_long_thank_you_ends_the_call():
     assert callflow.finished("जी, आपने ठीक से note कर लिया है, अब मैं call का इंतज़ार करूँगी। धन्यवाद जी।")
     assert callflow.finished("ठीक है जी, धन्यवाद। बस इतना ही, और कुछ नहीं चाहिए।")
     assert not callflow.finished("धन्यवाद जी, लेकिन पैसा कब तक आएगा ये बताइए, customer रोज़ पूछता है")
+
+
+@pytest.mark.parametrize("text", ["AePS machine की light blink कर रही है पर finger capture नहीं हो रहा है", "मेरी मशीन खराब है", "computer चल नहीं रहा है",
+                                  "customer का number है 9876500000. Account number तो generate हो गया है",
+                                  "जी, credit limit के बारे में बाद में बात करते हैं, अभी यही देख लीजिए"])
+def test_everyday_words_reach_the_agent_not_a_fixed_answer(text):
+    phase = "more" if "बाद में" in text else "request"
+    c = {"direction": "inbound", "id": 0, "csp_id": None, "turn_count": 3, "flow_json": json.dumps({"phase": phase})}
+    assert (callflow.before(c, text, "hi", dry=True) or {}).get("do") in (None, "new_topic")
+
+
+@pytest.mark.parametrize("text", ["आप robot हो क्या?", "क्या आप मशीन हो?", "आप इंसान हैं या machine?", "are you a human?"])
+def test_robot_question_in_many_words(text):
+    c = {"direction": "inbound", "id": 0, "csp_id": None, "turn_count": 3, "flow_json": json.dumps({"phase": "request"})}
+    assert "AI" in callflow.before(c, text, "hi", dry=True)["reply"]

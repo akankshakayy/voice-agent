@@ -24,7 +24,7 @@ NOTHING_ELSE = re.compile(r"(बस|इतना ही|धन्यवाद|�
 
 _SECRET = r"(otp|ओटीपी|ओ टी पी|\bpin\b|पिन|password|पासवर्ड|cvv|सीवीवी|aadhaar|aadhar|adhar|आधार|debit card|card number|कार्ड नंबर|account number|खाता नंबर|अकाउंट नंबर|account no)"
 _SECRET_VALUE = re.compile(_SECRET + r"([^।?!]{0,30}?)((?:\d[\s-]?){3,}\d?)", re.I)
-_VALUE_SECRET = re.compile(r"((?:\d[\s-]?){4,})([^।?!\d]{0,15})" + _SECRET, re.I)
+_VALUE_SECRET = re.compile(r"((?:\d[\s-]?){4,})([^।.?!\d]{0,15})" + _SECRET, re.I)
 _SECRET_OFFER = re.compile(_SECRET + r"[^।?!]{0,30}(बता दूँ|बता दूं|बताऊँ|बताऊं|बताता हूँ|बताती हूँ|दे दूँ|दे दूं|देता हूँ|देती हूँ|लिख ली|लिखि|नोट कर|ले लो|ले लीजिए|bata du|bataun|bataoon|batau|"
                            r"de du|likh|note kar|le lo|shall i|i.?ll give|i will give|take it)", re.I)
 _SECRET_WANT = re.compile(_SECRET + r"[^।?!]{0,25}(बता दो|बता दीजिए|बताइए|दे दो|दे दीजिए|भेज दो|भेज दीजिए|चाहिए|क्या है|bata do|bata dijiye|bataiye|de do|de dijiye|bhej|"
@@ -32,8 +32,12 @@ _SECRET_WANT = re.compile(_SECRET + r"[^।?!]{0,25}(बता दो|बता 
 # "OTP नहीं आ रहा", "password lock": a real use case, not a secret being shared
 _SECRET_PROBLEM = re.compile(r"नहीं आ|नही आ|not (coming|received)|nahi aa|lock|लॉक|भूल|bhool|reset|रीसेट|गलत|wrong|काम नहीं|चल नहीं", re.I)
 
-_ROBOT = re.compile(r"(robot|रोबोट|रोबट|\bbot\b|बॉट|machine|मशीन|computer|कंप्यूटर|\bAI\b|एआई|ए आई|इंसान|insaan|insan|human|real person|असली आदमी|recorded voice|recording बोल)[^।]{0,30}"
-                    r"(हो|हैं|है|रहे|रही|ho|hain|hai|\?|you)|are you (a |an )?(robot|bot|machine|computer|human|ai|real)", re.I)
+_YOU = r"(आप|तुम|तू|aap|tum|you)"
+_ARE = r"(हो|हैं|ho\b|hain\b|\?)"
+# "machine", "computer" are things every CSP has: only "आप machine हो?" is about the agent
+_ROBOT = re.compile(r"(robot|रोबोट|रोबट|\bbot\b|बॉट|\bAI\b|एआई|ए आई)[^।]{0,20}(हो|हैं|है|रहे|रही|ho|hain|hai|\?)|"
+                    + _YOU + r"[^।?]{0,14}(machine|मशीन|computer|कंप्यूटर|इंसान|insaan|insan|human|असली|recording|recorded)[^।]{0,18}" + _ARE +
+                    r"|are you (a |an )?(robot|bot|machine|computer|human|ai|real)", re.I)
 _ROBOT_NOT = re.compile(r"से बात (कर|कर)|se baat|connect|fingerprint|printer|बायोमेट्रिक|खराब|कनेक्ट|नहीं चल", re.I)
 _BUSY = re.compile(r"(busy|बिज़ी|बिजी|व्यस्त|बाद में (call|कॉल|बात|फोन|फ़ोन)|baad me(in)? (call|baat|phone)|अभी (time|टाइम|समय) नहीं|abhi time nahi|driv(e|ing)|गाड़ी चला|gaadi chala|"
                    r"meeting (में|mein|me)|मीटिंग में|call (me )?(back )?later|call back (me )?later|अभी बात नहीं (कर|हो)|थोड़ी देर बाद (call|कॉल|फोन))", re.I)
@@ -159,7 +163,7 @@ def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
     if out and call["turn_count"] <= 1 and _VOICEMAIL.search(text):
         return {"reply": "", "do": "callback", "outcome": "no_response", "why": "Voicemail or phone not reachable"}
     # 3. "Are you a robot?"
-    if _ROBOT.search(text) and not _ROBOT_NOT.search(text):
+    if _ROBOT.search(text) and not _ROBOT_NOT.search(text) and len(text.split()) <= 14:
         return say(f"{t('robot')} {back()}")
     # 4. Waiting for one particular answer
     if phase == "callback_time":
@@ -179,7 +183,8 @@ def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
         return {"reply": t("person_away"), "do": "callback", "outcome": "callback", "why": f"{name} was not available"} if out else \
             {"text": text}
     # 6. Busy
-    if _BUSY.search(text) and phase != "confirm":
+    settled = phase in ("more", "other_topic") and len(text.split()) > 6     # "credit limit की बात बाद में": not busy now
+    if _BUSY.search(text) and phase != "confirm" and not settled:
         f["phase"] = "callback_time"
         put(cid, f)
         return say(t("ask_callback_time"))
