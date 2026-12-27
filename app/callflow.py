@@ -23,7 +23,10 @@ NOTHING_ELSE = re.compile(r"(बस|इतना ही|धन्यवाद|�
                           r"kuch nahi|nothing|that.?s all|bye|बाय)", re.I)
 
 _SECRET = r"(otp|ओटीपी|ओ टी पी|\bpin\b|पिन|password|पासवर्ड|cvv|सीवीवी|aadhaar|aadhar|adhar|आधार|debit card|card number|कार्ड नंबर|account number|खाता नंबर|अकाउंट नंबर|account no)"
-_SECRET_VALUE = re.compile(_SECRET + r"([^।?!]{0,30}?)((?:\d[\s-]?){3,}\d?)", re.I)
+# Speech-to-text writes a read-out number as "4,82,913", "4566. 6789 1234" or "चार आठ दो नौ"
+_NUM = r"(?:" + "|".join(sorted((re.escape(w) for w, n in spoken.WORDS.items() if n < 100 and w not in ("do", "to")), key=len, reverse=True)) + r")(?![\w\u0900-\u097F])"
+_DIGITS = r"((?:\d[\s,.।-]*){3,}|(?:(?:\d+|" + _NUM + r")[\s,.।-]*){4,})"
+_SECRET_VALUE = re.compile(_SECRET + r"([^।?!]{0,30}?)" + _DIGITS, re.I)
 _VALUE_SECRET = re.compile(r"((?:\d[\s-]?){4,})([^।.?!\d]{0,15})" + _SECRET, re.I)
 _SECRET_OFFER = re.compile(_SECRET + r"[^।?!]{0,30}(बता दूँ|बता दूं|बताऊँ|बताऊं|बताता हूँ|बताती हूँ|दे दूँ|दे दूं|देता हूँ|देती हूँ|लिख ली|लिखि|नोट कर|ले लो|ले लीजिए|bata du|bataun|bataoon|batau|"
                            r"de du|likh|note kar|le lo|shall i|i.?ll give|i will give|take it)", re.I)
@@ -74,9 +77,9 @@ def no(text: str) -> bool:
 
 def mask(text: str) -> tuple[str, bool]:
     """OTP/PIN/password/Aadhaar/account digits are cut out before anything is stored or sent to the model."""
-    out = _SECRET_VALUE.sub(lambda m: f"{m.group(1)}{m.group(2)}[hidden]", text)
+    out = _SECRET_VALUE.sub(lambda m: f"{m.group(1)}{m.group(2)}[hidden] ", text).strip()
     out = _VALUE_SECRET.sub(lambda m: f"[hidden]{m.group(2)}{m.group(3)}", out)
-    return out, out != text
+    return (out, True) if out != text.strip() else (text, False)
 
 
 def greeting(call, csp, lang) -> str:

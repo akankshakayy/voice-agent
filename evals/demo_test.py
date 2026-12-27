@@ -3,7 +3,7 @@
     .venv/bin/python -m evals.demo_test --mode text  --workers 5          # all, typed (the console's text box)
     .venv/bin/python -m evals.demo_test --mode voice --workers 3          # all, spoken (app/voice.py, real time)
     .venv/bin/python -m evals.demo_test --mode voice --only edge:robot login_locked
-    .venv/bin/python -m evals.demo_test --report                          # docs-ready report from the saved runs
+    .venv/bin/python -m evals.demo_test --report                          # docs/DEMO_TEST_REPORT.md + all transcripts in data/demo_tests/
 
 Test CSPs on scratch copies of the database; nobody is called. Runs: data/demo_tests/<mode>/<case>.json (not in git).
 """
@@ -225,13 +225,57 @@ def worker(k, names, mode):
             print("PASS" if r["passed"] else "FAIL", mode, n, [c for c, ok in r["checks"].items() if not ok] or "", r.get("error", ""), flush=True)
 
 
+def report():
+    """Results and the invented edge-case calls go to docs/; use-case calls are built on real call text and stay in data/."""
+    import statistics
+    import time
+    runs = {m: {r["name"]: r for f in sorted((OUT / m).glob("*.json")) for r in [json.loads(f.read_text())]} for m in ("text", "voice")}
+    known = {c["card"] for c in use_cases()} | {f"edge:{e}" for e in EDGES}
+    runs = {m: {n: r for n, r in v.items() if n in known} for m, v in runs.items()}
+    mark = lambda r: "not run" if not r else "pass" if r["passed"] else "**fail**: " + ", ".join(k for k, ok in r["checks"].items() if not ok)  # noqa: E731
+    head = ["# Simulated calls: results", "", f"Made by `python -m evals.demo_test --report` on {time.strftime('%d %b %Y %H:%M')}. One call per use case and per edge case; "
+            "a simulated caller, test CSP only, nobody was called.", "", "| | Typed | Spoken |", "|---|---|---|"]
+    for label, edge in (("Edge cases", True), ("Use cases", False)):
+        cells = []
+        for m in runs:
+            rs = [r for n, r in runs[m].items() if n.startswith("edge:") == edge]
+            cells.append(f"{sum(r['passed'] for r in rs)} of {len(rs)} passed" if rs else "not run")
+        head.append(f"| {label} | {cells[0]} | {cells[1]} |")
+    t = [x for r in runs["voice"].values() for x in r["timing"]]
+    if t:
+        head += ["", f"Response time over {len(t)} spoken turns, from the moment the caller stops:", "", "| | Median | Slowest 10% start at |", "|---|---|---|"]
+        for k, label in (("first_sound_ms", "First sound (often a short \"जी।\")"), ("answer_ms", "The real answer"), ("stt_ms", "of which: hearing")):
+            v = sorted(x[k] for x in t if k in x)
+            head.append(f"| {label} | {statistics.median(v) / 1000:.1f} s | {v[int(.9 * len(v))] / 1000:.1f} s |")
+    edge = ["", "## Edge cases", "", "| Situation | Typed | Spoken |", "|---|---|---|"]
+    edge += [f"| {e['title']} | {'voice only' if not (e.get('text') or e.get('script')) else mark(runs['text'].get('edge:' + k))} | {mark(runs['voice'].get('edge:' + k))} |" for k, e in EDGES.items()]
+    uses = ["", "## Use cases", "", "| Use case | Typed | Spoken |", "|---|---|---|"]
+    uses += [f"| `{c['card']}` | {mark(runs['text'].get(c['card']))} | {mark(runs['voice'].get(c['card']))} |" for c in use_cases()]
+
+    def calls(pick):
+        out = []
+        for m in runs:
+            for n, r in runs[m].items():
+                if pick(n, m):
+                    out += ["", f"### {r['title']} ({'typed' if m == 'text' else 'spoken'}): {mark(r)}", ""]
+                    out += [f"- **{'Agent' if x['who'] == 'agent' else 'Caller'}:** {x['text']}" for x in r["convo"]] + [f"- *Ended as: {r.get('outcome')}*"]
+        return out
+    (ROOT / "docs/DEMO_TEST_REPORT.md").write_text("\n".join(head + edge + uses + ["", "## Edge-case transcripts"] + calls(
+        lambda n, m: n.startswith("edge:") and (m == "voice" or n not in runs["voice"]))) + "\n")
+    (OUT / "transcripts.md").write_text("\n".join(["# All transcripts (built on real call text: not for git)"] + calls(lambda n, m: True)) + "\n")
+    print("\n".join(head))
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--mode", choices=("text", "voice"), default="text")
     p.add_argument("--workers", type=int, default=3)
     p.add_argument("--only", nargs="*")
     p.add_argument("--worker", type=int)
+    p.add_argument("--report", action="store_true")
     a = p.parse_args()
+    if a.report:
+        return report()
     names = a.only or [f"edge:{e}" for e in EDGES] + [c["card"] for c in use_cases()]
     if a.worker is not None:
         return worker(a.worker, names[a.worker::a.workers], a.mode)

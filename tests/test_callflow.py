@@ -322,3 +322,16 @@ def test_everyday_words_reach_the_agent_not_a_fixed_answer(text):
 def test_robot_question_in_many_words(text):
     c = {"direction": "inbound", "id": 0, "csp_id": None, "turn_count": 3, "flow_json": json.dumps({"phase": "request"})}
     assert "AI" in callflow.before(c, text, "hi", dry=True)["reply"]
+
+
+@pytest.mark.parametrize("text,digits", [("मेरा OTP है 4,82,913 लिख लीजिए.", "82|913"), ("मेरा आधार नंबर है 4566. 6789123456.", "4566|6789"),
+                                         ("OTP है चार आठ दो नौ एक तीन", "आठ|नौ"), ("PIN 4 8 2 9 है", "4 8|2 9"), ("मेरा Aadhaar 4567-8912-3456", "4567|8912|3456")])
+def test_secrets_as_speech_to_text_writes_them_are_hidden(text, digits):
+    import re
+    out, found = callflow.mask(text)
+    assert found and not re.search(digits, out)
+
+
+@pytest.mark.parametrize("text", ["मेरा 25,000 का withdrawal कल 11 बजे से नहीं आया", "OTP नहीं आ रहा है, दो बार try किया", "एक दो तीन बार call किया मैंने"])
+def test_ordinary_numbers_are_kept(text):
+    assert callflow.mask(text) == (text, False)

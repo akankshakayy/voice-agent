@@ -21,7 +21,7 @@ import time
 
 import numpy as np
 
-from . import agent, db, i18n, sarvam, stt, tts, turntaking as tt
+from . import agent, callflow, db, i18n, sarvam, stt, tts, turntaking as tt
 
 log = logging.getLogger("eko.voice")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -542,7 +542,7 @@ class VoiceCall:
             self.timing["brain_ms"] = round((self.clock - self.last_voice) * 1000)
             self.pieces, self.prep, self.nudges, self.unclear = [], None, 0, 0
             self.wait_s = HOLD_S if tt.asks_to_hold(text) else SILENCE_S
-            self._emit({"type": "caller", "text": text})
+            self._emit({"type": "caller", "text": callflow.mask(text)[0]})
             self.committing = asyncio.ensure_future(asyncio.to_thread(agent.handle_turn, self.call_id, text))
 
     async def _piece_ready(self, p):
