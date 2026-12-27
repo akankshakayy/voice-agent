@@ -114,8 +114,8 @@ Account security:
   They contain only a link, never CSP data. Set `COOKIE_SECURE=1` over HTTPS and `TRUST_PROXY=1` behind nginx.
 
 **Real CSP data (knowledge base).** Eko's sheets go in `data/kb/inbox/` (git-ignored, never committed: a
-pre-commit hook in `deploy/pre-commit` blocks spreadsheets, databases and recordings; install it with
-`cp deploy/pre-commit .git/hooks/`). `python -m app.kb_import <file>` reads the **Calling Sheet New** and **Slab**
+check on every commit and push blocks data files, phone numbers and secrets; install it with
+`deploy/install-hooks.sh`). `python -m app.kb_import <file>` reads the **Calling Sheet New** and **Slab**
 tabs without changing the file: RMs (with their sheet email and phone), CSPs, and per CSP per month the targets,
 month-to-date PMJDY/PMJJBY/PMSBY/APY counts, slab, transaction count and commission (`csp_monthly`). The same file
 twice changes nothing; CSPs that leave the sheet are marked inactive, not deleted; a number shared by several CSPs

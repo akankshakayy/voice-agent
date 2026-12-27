@@ -11,7 +11,7 @@ evals/candidates.csv
 docs/*.pdf
 docs/*.xlsx
 
-# Real CSP/RM data never goes to git, wherever it is saved (see deploy/pre-commit)
+# Real CSP/RM data never goes to git, wherever it is saved (see deploy/check_commit.py)
 *.xlsx
 *.xls
 *.xlsm
@@ -24,3 +24,46 @@ docs/*.xlsx
 evals/synthetic_cases.csv
 .env.local
 evals/stt_console/audio/
+
+# This repo is PUBLIC: code only (CLAUDE.md)
+/data
+.env.*
+!.env.example
+*.tsv
+*.jsonl
+!harness/releases.jsonl
+!harness/deploys.jsonl
+*.parquet
+*.docx
+*.pdf
+*.log
+logs/
+transcripts/
+recordings/
+exports/
+*.m4a
+*.mp3
+*.wav
+*.amr
+*.ogg
+*.opus
+*.aac
+*.3gp
+*.webm
+*.pcm
+*.flac
+*.mp4
+*.dump
+*.sql
+*.bak
+*.bundle
+*.zip
+*.gz
+*.tgz
+*.7z
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore

@@ -366,3 +366,19 @@ def test_a_misheard_echo_is_still_the_agents_own_voice():
         for real in ("मेरा withdrawal का पैसा नहीं आया", "रुकिए पहले मेरी बात सुनिए", "हाँ जी बोल रहा हूँ"):
             assert not v._own_voice(real), real
     run(go())
+
+
+def test_the_goodbye_is_said_in_full_when_the_caller_says_thanks_over_it(rig, monkeypatch):
+    v, line, said, turns = rig
+    monkeypatch.setattr(agent, "handle_turn", lambda cid, text: turns.append(("turn", text)) or
+                        {"reply": "ठीक है जी। Eko से बात करने के लिए धन्यवाद, आपका दिन शुभ हो।", "ended": True, "call": {"lang": "hi"}})
+
+    async def go():
+        said.extend(["नहीं, और कुछ नहीं चाहिए", "बहुत बहुत धन्यवाद madam"])
+        await play(v, 1.0, True)
+        await play(v, 1.3)
+        await play(v, 0.8, True)
+        await play(v, 6.0)
+        assert "interrupted" not in line.kinds() and v.ended and len(turns) == 1
+        assert v.said_done.endswith("शुभ हो।")
+    run(go())

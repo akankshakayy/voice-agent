@@ -407,7 +407,7 @@ class VoiceCall:
 
     async def interrupt(self):
         """The caller has taken the turn: silence at once; the log keeps only what was really heard."""
-        if not self.out:
+        if not self.out or self.ending:
             return
         cur = self.out[0]
         part = ""
@@ -693,6 +693,9 @@ class VoiceCall:
                 self._mute(*p["audio"])                  # nobody knows what was said here: it is not kept
         text = p["text"]
         if text and p not in self.pieces:
+            return
+        if self.ending:                                  # "धन्यवाद" over the goodbye: the goodbye is still said in full
+            self.pieces.remove(p)
             return
         if text and p["over"] > 0 and self._own_voice(text):
             self.echo = True
