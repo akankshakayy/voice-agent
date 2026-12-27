@@ -1,0 +1,222 @@
+"""The shape of a whole call, and the situations that never go to the model (docs/CALL_FLOW.md).
+
+greeting (AI assistant, may be recorded) -> right person? -> the request (use-case cards, app/agent.py) -> numbers,
+amounts and dates read back -> ticket / note / RM -> "anything else?" -> what happens next -> goodbye.
+
+On for calls started with flow="full" (console, voice line). State lives in calls.flow_json:
+  phase: person | request | confirm | rm_note | offer_rm | callback_time | more | other_topic
+Every caller line first goes through before(): it answers fixed situations itself (secrets, "are you a robot?", busy,
+wrong person, anger, asking for the RM, voicemail) or returns None and the card-driven agent answers.
+"""
+import json
+import re
+
+from . import cards, db, i18n, spoken
+
+_Y = r"(हाँ|हां|हा|जी|haan|han|ha|ji|yes|yeah|yep|ok|okay|ओके|यस|सही|ठीक|बिल्कुल|bilkul|sahi|theek|thik|correct|right|sure|बोल रहा हूँ|बोल रही हूँ|bol raha|bol rahi|speaking)"
+_N = r"(नहीं|नही|ना|nahi|nahin|nai|no|nope|नो|गलत|galat|wrong|not)"
+_END = r"(?![\w\u0900-\u097F])"
+_BEG = r"(?<![\w\u0900-\u097F])"
+YES, NO = re.compile(_BEG + _Y + _END, re.I), re.compile(_BEG + _N + _END, re.I)
+_LEAD_YES = re.compile(r"^[\s,।.]*((हाँ|हां|जी|haan|han|ji|yes|yeah|hello|हेलो|हैलो|नमस्ते|namaste|बोल रहा हूँ|बोल रही हूँ|सही)[\s,।.!]*)+", re.I)
+NOTHING_ELSE = re.compile(r"(बस|इतना ही|धन्यवाद|शुक्रिया|कुछ नहीं|और नहीं|रखता हूँ|रखती हूँ|bas\b|itna hi|dhanyavaad|dhanyawad|shukriya|thank|"
+                          r"kuch nahi|nothing|that.?s all|bye|बाय)", re.I)
+
+_SECRET = r"(otp|ओटीपी|ओ टी पी|\bpin\b|पिन|password|पासवर्ड|cvv|सीवीवी|aadhaar|aadhar|adhar|आधार|debit card|card number|कार्ड नंबर|account number|खाता नंबर|अकाउंट नंबर|account no)"
+_SECRET_VALUE = re.compile(_SECRET + r"([^।?!]{0,30}?)((?:\d[\s-]?){3,}\d?)", re.I)
+_VALUE_SECRET = re.compile(r"((?:\d[\s-]?){4,})([^।?!\d]{0,15})" + _SECRET, re.I)
+_SECRET_OFFER = re.compile(_SECRET + r"[^।?!]{0,30}(बता दूँ|बता दूं|बताऊँ|बताऊं|बताता हूँ|बताती हूँ|दे दूँ|दे दूं|देता हूँ|देती हूँ|लिख ली|लिखि|नोट कर|ले लो|ले लीजिए|bata du|bataun|bataoon|batau|"
+                           r"de du|likh|note kar|le lo|shall i|i.?ll give|i will give|take it)", re.I)
+_SECRET_WANT = re.compile(_SECRET + r"[^।?!]{0,25}(बता दो|बता दीजिए|बताइए|दे दो|दे दीजिए|भेज दो|भेज दीजिए|चाहिए|क्या है|bata do|bata dijiye|bataiye|de do|de dijiye|bhej|"
+                          r"chahiye|kya hai|tell me|give me)|(tell|give|send)[^।?!]{0,15}" + _SECRET, re.I)
+# "OTP नहीं आ रहा", "password lock": a real use case, not a secret being shared
+_SECRET_PROBLEM = re.compile(r"नहीं आ|नही आ|not (coming|received)|nahi aa|lock|लॉक|भूल|bhool|reset|रीसेट|गलत|wrong|काम नहीं|चल नहीं", re.I)
+
+_ROBOT = re.compile(r"(robot|रोबोट|रोबट|\bbot\b|बॉट|machine|मशीन|computer|कंप्यूटर|\bAI\b|एआई|ए आई|इंसान|insaan|insan|human|real person|असली आदमी|recorded voice|recording बोल)[^।]{0,30}"
+                    r"(हो|हैं|है|रहे|रही|ho|hain|hai|\?|you)|are you (a |an )?(robot|bot|machine|computer|human|ai|real)", re.I)
+_ROBOT_NOT = re.compile(r"से बात (कर|कर)|se baat|connect|fingerprint|printer|बायोमेट्रिक|खराब|कनेक्ट|नहीं चल", re.I)
+_BUSY = re.compile(r"(busy|बिज़ी|बिजी|व्यस्त|बाद में (call|कॉल|बात|फोन|फ़ोन)|baad me(in)? (call|baat|phone)|अभी (time|टाइम|समय) नहीं|abhi time nahi|driv(e|ing)|गाड़ी चला|gaadi chala|"
+                   r"meeting (में|mein|me)|मीटिंग में|call (me )?(back )?later|call back (me )?later|अभी बात नहीं (कर|हो)|थोड़ी देर बाद (call|कॉल|फोन))", re.I)
+_WRONG = re.compile(r"(wrong number|रॉन्ग नंबर|रांग नंबर|राँग नंबर|गलत (number|नंबर|जगह)|galat number|मैं (वो|वह) नहीं|ये उनका (number|नंबर) नहीं|यह उनका (number|नंबर) नहीं|"
+                    r"(यहाँ|यहां) (कोई )?[^।]{0,20}नहीं (रहता|रहते|है)|इस नाम का कोई नहीं|कौन .{0,20} मैं नहीं जानता|not (him|her|this person))", re.I)
+_AWAY = re.compile(r"(बाहर (गए|गई|हैं|है)|घर पर नहीं|दुकान पर नहीं|अभी नहीं हैं|नहीं हैं अभी|सो रहे|bahar gaye|not (here|available)|उनका (भाई|बेटा|बेटी|पति|पत्नी|staff)|उनकी (पत्नी|बेटी|बहन|staff))", re.I)
+_ABUSE = re.compile(r"(साला|साले|कमीन|हरामी|हरामज़ाद|कुत्त|चूतिय|भोसड|मादरचोद|बहनचोद|गांड|गधे|बेशर्म|चोर हो|चोर कंपनी|लूट रहे|saala|saale|kamin|harami|kutt[ea]|chuti|bhosd|madarchod|"
+                    r"behenchod|bhenchod|\bbc\b|\bmc\b|fuck|bastard|idiot|shut up|बकवास|bakwas|गुस्सा|बेकार (हो|कंपनी|service|लोग)|दिमाग (खराब|मत)|dimag|तंग आ|tang aa|परेशान कर (रखा|दिया)|"
+                    r"कोई सुनता (ही )?नहीं|fed up|useless|nonsense|rubbish|worst|very angry|शिकायत कर दूँगा|complaint karunga)", re.I)
+_VOICEMAIL = re.compile(r"(voice ?mail|वॉइस ?मेल|वॉयस ?मेल|leave (a |your )?message|after the (tone|beep)|record your message|not reachable|switched off|out of coverage|"
+                        r"person you are (calling|trying)|number you have dialed|dial(l)?ed|संदेश छोड़|बीप के बाद|पहुँच से बाहर|पहुंच से बाहर|स्विच ऑफ|स्विच्ड ऑफ|उत्तर नहीं दे रहे|कवरेज क्षेत्र)", re.I)
+_CORRECT_HINT = re.compile(r"\d")
+
+
+def on(call: dict) -> bool:
+    return bool(call.get("flow_json"))
+
+
+def get(call: dict) -> dict:
+    return json.loads(call.get("flow_json") or "{}")
+
+
+def put(call_id: int, f: dict):
+    db.update("calls", call_id, flow_json=f)
+
+
+def yes(text: str) -> bool:
+    return bool(YES.search(text)) and not NO.search(text)
+
+
+def no(text: str) -> bool:
+    return bool(NO.search(text))
+
+
+def mask(text: str) -> tuple[str, bool]:
+    """OTP/PIN/password/Aadhaar/account digits are cut out before anything is stored or sent to the model."""
+    out = _SECRET_VALUE.sub(lambda m: f"{m.group(1)}{m.group(2)}[hidden]", text)
+    out = _VALUE_SECRET.sub(lambda m: f"[hidden]{m.group(2)}{m.group(3)}", out)
+    return out, out != text
+
+
+def greeting(call, csp, lang) -> str:
+    return i18n.t("flow_greet", lang, name=csp["name"].split()[0]) if csp else i18n.t("flow_greet_unknown", lang)
+
+
+def language(call: dict, text: str, lang: str) -> str:
+    """Follow the caller: a full English sentence on a Hindi call, or Hindi on an English one, switches the call."""
+    en = i18n.guess_strict(text)
+    return en if en and en != lang and lang in ("hi", "en") else lang
+
+
+def readback(card: dict | None, slots: dict, lang: str) -> str:
+    """'रकम 25000 रुपये, समय कल 11 बजे' for the details with a number or a date; '' when there is nothing to confirm."""
+    spec, parts = cards.readback(), []
+    for d in cards.details(card) if card else []:
+        r, v = spec.get(d["key"]), str(slots.get(d["key"]) or "").strip()
+        if not r or not v or v.lower() in ("unclear", "not known", "unknown", "पता नहीं"):
+            continue
+        n = re.sub(r"[^\dA-Za-z]", "", v)
+        if r["kind"] == "digits":
+            if not re.search(r"\d{3}", n):
+                continue
+            v = " ".join(n)
+        elif r["kind"] == "amount":
+            m = re.search(r"\d[\d,]*(?:\.\d+)?", v)
+            if not m:
+                continue
+            v = f"{m.group(0).replace(',', '')} {'rupees' if lang == 'en' else 'रुपये'}"
+        parts.append(f"{r['en' if lang == 'en' else 'hi']} {v}")
+    return ", ".join(parts[:4])
+
+
+def last_question(call_id: int) -> str:
+    """The question the caller still has to answer, to return to after an interruption of the topic."""
+    from . import control
+    rows = db.q("SELECT text FROM turns WHERE call_id=? AND role='agent' ORDER BY id DESC LIMIT 1", (call_id,))
+    qs = control.questions(rows[0]["text"]) if rows else []
+    return qs[-1].strip() if qs else ""
+
+
+def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
+    """What the app answers itself. Returns {"reply", "do": continue|rm|callback|end|identify|settle, ...}, or
+    {"text": ...} to pass a changed line on to the cards, or None. dry=True changes nothing (app/agent.prepare_turn)."""
+    f, cid = get(call), call["id"]
+
+    def put(cid, f):  # noqa: F811 - a dry run must not move the call on
+        if not dry:
+            db.update("calls", cid, flow_json=f)
+    phase = f.get("phase") or "request"
+    t = lambda k, **kw: i18n.t(k, lang, **kw)  # noqa: E731
+    say = lambda reply, **kw: {"reply": reply, "do": "continue", **kw}  # noqa: E731
+    out = call["direction"] == "outbound"
+    name = (db.q("SELECT name FROM csps WHERE id=?", (call["csp_id"],), one=True) or {}).get("name", "").split(" ")[0] if call["csp_id"] else ""
+
+    def back():
+        return last_question(cid) or t("go_on")
+
+    # 1. Secrets: before anything else
+    if mask(text)[1]:
+        return say(f"{t('secret')} {back()}")
+    if _SECRET_OFFER.search(text):
+        return say(f"{t('secret')} {back()}")
+    if _SECRET_WANT.search(text) and not _SECRET_PROBLEM.search(text):
+        return say(f"{t('secret_ask')} {back()}")
+    # 2. Nobody there
+    if out and call["turn_count"] <= 1 and _VOICEMAIL.search(text):
+        return {"reply": "", "do": "callback", "outcome": "no_response", "why": "Voicemail or phone not reachable"}
+    # 3. "Are you a robot?"
+    if _ROBOT.search(text) and not _ROBOT_NOT.search(text):
+        return say(f"{t('robot')} {back()}")
+    # 4. Waiting for one particular answer
+    if phase == "callback_time":
+        when = "" if (no(text) and not re.search(r"\d", text)) or len(text.split()) > 14 else text.strip(" ।.")
+        return {"reply": t("callback_noted", when=when) if when else t("callback_noted_no_time"), "do": "callback",
+                "outcome": "callback", "why": "Caller was busy", "when": when}
+    if phase == "rm_note":
+        return {"do": "rm", "why": "CSP asked to speak to RM", "note": text, "reply": ""}
+    # 5. Wrong person
+    if _WRONG.search(text) or (phase == "person" and no(text) and not yes(text) and len(text.split()) <= 8 and not _AWAY.search(text)):
+        if out:
+            return {"reply": t("wrong_person_out"), "do": "callback", "outcome": "wrong_person", "why": "Wrong person or number"}
+        return {"reply": t("wrong_person_in"), "do": "identify"}
+    if phase == "person" and _AWAY.search(text):
+        f["phase"] = "request"
+        put(cid, f)
+        return {"reply": t("person_away"), "do": "callback", "outcome": "callback", "why": f"{name} was not available"} if out else \
+            {"text": text}
+    # 6. Busy
+    if _BUSY.search(text) and phase != "confirm":
+        f["phase"] = "callback_time"
+        put(cid, f)
+        return say(t("ask_callback_time"))
+    # 7. Anger: calm down and offer the RM once; the second time it goes to the RM
+    if _ABUSE.search(text):
+        if f.get("calmed"):
+            return {"do": "rm", "why": "CSP sounded angry / frustrated", "note": text, "angry": True, "reply": ""}
+        f.update(calmed=True, resume=phase if phase != "person" else "request", phase="offer_rm")
+        put(cid, f)
+        return say(t("calm"))
+    if phase == "offer_rm":
+        f["phase"] = f.pop("resume", "request")
+        put(cid, f)
+        if re.search(r"\brm\b|आरएम|पहुँचा|पहुंचा|pahuncha", text, re.I) or (yes(text) and len(text.split()) <= 5):
+            return {"do": "rm", "why": "CSP sounded angry / frustrated", "note": "", "angry": True, "reply": ""}
+        if len(text.split()) <= 3:
+            return say(t("tell_me"))
+        return {"text": text}
+    # 8. The right person?
+    if phase == "person":
+        f["phase"] = "request"
+        put(cid, f)
+        rest = _LEAD_YES.sub("", text)
+        rest = re.sub(rf"^\s*{re.escape(name)}\s*(जी|ji)?[\s,।.]*(बोल रहा हूँ|बोल रही हूँ|bol raha hu\w*|bol rahi hu\w*|speaking|here)?[\s,।.]*", "", rest, flags=re.I) if name else rest
+        if len(rest.split()) >= 3:
+            return {"text": rest}                         # the caller went straight to the problem
+        from .outbound import opening
+        csp = db.q("SELECT * FROM csps WHERE id=?", (call["csp_id"],), one=True) if call["csp_id"] else None
+        line = opening(call.get("purpose") or "support", csp, lang) if out else ""
+        if out:
+            return say(f"{t('thanks_name', name=name)} {line or t('outbound_support_q')}")
+        return say(t("how_help", name=name))
+    # 9. Read-back answered
+    if phase == "confirm":
+        if (yes(text) or not no(text) and len(text.split()) <= 3) and not (_CORRECT_HINT.search(spoken.normalize(text))):
+            return {"do": "settle", "reply": ""}
+        f["phase"], f["correcting"] = "request", True
+        put(cid, f)
+        if len(text.split()) <= 3 and not _CORRECT_HINT.search(spoken.normalize(text)):
+            return say(t("what_to_correct"))
+        return {"text": text}
+    # 10. Anything else?
+    if phase in ("more", "other_topic"):
+        if phase == "other_topic" and yes(text) and len(text.split()) <= 5:
+            return {"do": "topic", "card": f.get("other"), "reply": ""}
+        short = len(text.split()) <= 7
+        if (no(text) and short) or (NOTHING_ELSE.search(text) and short) or (phase == "more" and tt_back(text) and not yes(text)):
+            return {"do": "goodbye", "reply": ""}
+        if yes(text) and len(text.split()) <= 4:
+            return say(t("tell_me"))
+        return {"do": "new_topic", "text": _LEAD_YES.sub("", text) or text}
+    return None
+
+
+def tt_back(text: str) -> bool:
+    from .turntaking import is_backchannel
+    return is_backchannel(text)

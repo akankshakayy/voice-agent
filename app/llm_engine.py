@@ -8,6 +8,7 @@ import contextvars
 import json
 import logging
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -236,6 +237,16 @@ def _language_rules(lang: str | None) -> str:
             f"Start every reply with exactly one of these short sentences: {' / '.join(ACKS['hi-IN'])}")
 
 
+# Phone calls (app/callflow.py): every word of the answer is waiting time, and the card's own questions are already audio
+LIVE_CALL = """- LIVE PHONE CALL. Reply = the short acknowledgement, then at most one short sentence only if it helps (sympathy, or
+  an answer you are allowed to give), then the NEXT question copied WORD FOR WORD from CALL STATE. Do not repeat what the
+  caller said, do not say what you noted: the system reads the details back at the end.
+- Answer JSON with only: reply, understood, use_case, action, sentiment, slots (only NEW or CHANGED details, in the
+  caller's own words), and when they apply: other_use_cases, escalation_reason, intent ("fraud_report" for fraud only),
+  open_items (only a new commitment or document), summary (only when action is not continue). Leave every other key out.
+"""
+
+
 def _first_name(name: str | None) -> str:
     # Real CSP/RM records stay on our server: the LLM provider only ever sees a first name and the CSP code.
     return (name or "").split()[0] if (name or "").strip() else ""
@@ -363,6 +374,8 @@ If the last message was unclear or garbled, set understood=false and politely as
 - Intent confidence below {INTENT_CONFIDENCE_MIN} means you should ask a clarifying question instead of guessing.
 """
 
+    if state.get("flow_json"):
+        tier_low += LIVE_CALL
     if split:
         return tier_high, f"CALL STATE\n{_language_rules(state.get('lang'))}\n{tier_medium}{tier_low}"
     prompt = tier_high + tier_medium + tier_low
@@ -466,6 +479,10 @@ def _parse(out: dict, state: dict, engine: str, latency: float, tin: int, tout: 
                                                                       "raise कर", "shall i raise", "is that correct")):
         merged["_asked"] = "_confirm"
     intent = out.get("intent", "unknown")
+    live, items = bool(state.get("flow_json")), out.get("open_items")
+    if live and isinstance(items, list):                 # a live call sends only new items: keep the earlier ones
+        old = state.get("open_items") or []
+        items = old + [x for x in items if isinstance(x, dict) and x.get("item") not in [o.get("item") for o in old]]
     return {
         "engine": engine,
         "reply": _ack_first(out.get("reply", "")),
@@ -474,13 +491,13 @@ def _parse(out: dict, state: dict, engine: str, latency: float, tin: int, tout: 
         "intent": intent if intent in INTENTS else "unknown",
         "use_case": str(out.get("use_case") or "unknown"),
         "other_use_cases": [str(x) for x in (out.get("other_use_cases") or []) if x],
-        "intent_confidence": float(out.get("intent_confidence") or 0),
+        "intent_confidence": float(out.get("intent_confidence") or (0.9 if live and out.get("intent") else 0)),
         "slots": merged,
         "sentiment": out.get("sentiment", "neutral"),
         "action": out.get("action", "continue"),
         "escalation_reason": out.get("escalation_reason"),
         "summary": out.get("summary"),
-        "open_items": _clean_items(out.get("open_items"), state.get("open_items")),
+        "open_items": _clean_items(items, state.get("open_items")),
         "latency_ms": round(latency, 1),
         "input_tokens": tin,
         "output_tokens": tout,
@@ -731,7 +748,7 @@ class CliSession:
         self.system, self.model, self.lock = system, model, threading.Lock()
         self.proc = subprocess.Popen(
             ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-             "--model", model, "--system-prompt", system, *_CLI_LEAN],
+             "--include-partial-messages", "--model", model, "--system-prompt", system, *_CLI_LEAN],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1,
             env=_cli_env(), cwd=_CLI_CWD)
         self.lines = queue.Queue()
@@ -746,8 +763,10 @@ class CliSession:
     def alive(self) -> bool:
         return self.proc.poll() is None
 
-    def ask(self, text: str, timeout: float = 20) -> str:
+    def ask(self, text: str, timeout: float = float(os.environ.get("CLAUDE_CLI_TIMEOUT", "20")), on_reply=None) -> str:
+        """on_reply(text): called as soon as the answer's "reply" field is complete, before the rest is written."""
         import queue
+        sofar = ""
         with self.lock:
             self.used = time.time()
             self.proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": text}}) + "\n")
@@ -765,6 +784,14 @@ class CliSession:
                     m = json.loads(line)
                 except ValueError:
                     continue
+                if on_reply and m.get("type") == "stream_event":
+                    sofar += ((m.get("event") or {}).get("delta") or {}).get("text") or ""
+                    if (r := re.search(r'"reply"\s*:\s*("(?:[^"\\]|\\.)*")\s*,', sofar)):
+                        try:
+                            on_reply(json.loads(r.group(1)))
+                        except Exception:
+                            pass
+                        on_reply = None
                 if m.get("type") == "result":
                     if m.get("is_error"):
                         raise RuntimeError(f"Claude CLI error: {str(m.get('result'))[:200]}")
@@ -783,11 +810,16 @@ class CliSession:
 
 _sessions: dict = {}
 _sessions_lock = __import__("threading").Lock()
+SPARE_SESSION = os.environ.get("CLAUDE_CLI_SPARE", "0") == "1"   # voice calls: a second warm session per call
 MAX_SESSIONS = int(os.environ.get("CLAUDE_CLI_SESSIONS", "4"))
 
 
 def _session_for(call_id, system: str, model: str) -> "CliSession":
     with _sessions_lock:
+        s = _sessions.get(call_id)
+        if s and s.alive() and s.lock.locked() and SPARE_SESSION:
+            # still busy with an answer the caller has already talked past: the call's second session takes this one
+            call_id = f"{call_id}b"
         s = _sessions.get(call_id)
         if s and s.alive() and s.system == system and s.model == model:
             return s
@@ -802,9 +834,10 @@ def _session_for(call_id, system: str, model: str) -> "CliSession":
 
 def end_session(call_id):
     with _sessions_lock:
-        s = _sessions.pop(call_id, None)
-    if s:
-        s.close()
+        both = [_sessions.pop(k, None) for k in (call_id, f"{call_id}b")]
+    for s in both:
+        if s:
+            s.close()
 
 
 class ClaudeCodeEngine:
@@ -835,8 +868,17 @@ class ClaudeCodeEngine:
             s.ask("[Warm-up before the call starts. Reply {} only.]", timeout=30)
         except Exception:
             end_session(state["id"])
+        if SPARE_SESSION:
+            with _sessions_lock:
+                b = _sessions[f"{state['id']}b"] = CliSession(s.system, self.model)
+            try:
+                b.ask("[Warm-up before the call starts. Reply {} only.]", timeout=30)
+            except Exception:
+                pass
 
-    def decide(self, state: dict, user_text: str) -> dict:
+    early_reply = True                # decide() takes on_reply
+
+    def decide(self, state: dict, user_text: str, on_reply=None) -> dict:
         import subprocess
         messages = _build_messages(state, user_text)
         msg_str = json.dumps(messages, ensure_ascii=False)
@@ -852,7 +894,7 @@ class ClaudeCodeEngine:
                 text = (f"{turn_part}\nTRANSCRIPT SO FAR (authoritative; ignore earlier messages in this session):\n"
                         f"{msg_str}\n\nReply to the caller's last message as JSON.")
                 sess = _session_for(state["id"], system, self.model)
-                out_text = sess.ask(text)
+                out_text = sess.ask(text, on_reply=on_reply)
                 model = self.model
                 try:
                     _json_out(out_text)

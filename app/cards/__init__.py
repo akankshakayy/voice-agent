@@ -130,6 +130,10 @@ def for_purpose(purpose: str | None) -> str | None:
     return next((cid for cid, c in load().items() if purpose and c.get("outbound_purpose") == purpose), None)
 
 
+def readback() -> dict:
+    return _load_file("readback.json")
+
+
 def _split_cards(sp: dict) -> list[str]:
     """Every card a split question can lead to."""
     return [o["card"] for st in (sp.get("steps") or {}).values() for o in st["options"].values() if o.get("card")]

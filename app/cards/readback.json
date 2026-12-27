@@ -1,0 +1,22 @@
+{
+ "_doc": "Details read back to the caller before anything is raised (numbers, amounts, dates). kind: amount | digits (spoken one by one) | text.",
+ "amount": {"hi": "रकम", "en": "amount", "kind": "amount"},
+ "amount_in_wallet": {"hi": "wallet में रकम", "en": "amount in the wallet", "kind": "amount"},
+ "txn_date": {"hi": "तारीख", "en": "date", "kind": "text"},
+ "request_time": {"hi": "समय", "en": "time", "kind": "text"},
+ "since_when": {"hi": "कब से", "en": "since", "kind": "text"},
+ "month": {"hi": "महीना", "en": "month", "kind": "text"},
+ "commitment": {"hi": "आप करेंगे", "en": "you will complete", "kind": "text"},
+ "commit_by": {"hi": "कब तक", "en": "by", "kind": "text"},
+ "login_deadline": {"hi": "आखिरी तारीख", "en": "deadline", "kind": "text"},
+ "return_date": {"hi": "वापसी", "en": "return date", "kind": "text"},
+ "txn_id": {"hi": "transaction ID", "en": "transaction ID", "kind": "digits"},
+ "utr_or_ref": {"hi": "UTR", "en": "UTR", "kind": "digits"},
+ "serial_no": {"hi": "serial number", "en": "serial number", "kind": "digits"},
+ "device_serial": {"hi": "serial number", "en": "serial number", "kind": "digits"},
+ "terminal_id": {"hi": "terminal ID", "en": "terminal ID", "kind": "digits"},
+ "sub_id": {"hi": "sub ID", "en": "sub ID", "kind": "digits"},
+ "map_user_id": {"hi": "user ID", "en": "user ID", "kind": "digits"},
+ "customer_mobile": {"hi": "customer का mobile", "en": "customer's mobile", "kind": "digits"},
+ "whatsapp_number": {"hi": "WhatsApp number", "en": "WhatsApp number", "kind": "digits"}
+}

@@ -1,0 +1,224 @@
+"""The full call flow and every edge case (app/callflow.py), on the free rules engine or a scripted brain."""
+import json
+
+import pytest
+
+from app import agent, callflow, db, i18n
+
+
+@pytest.fixture
+def call(monkeypatch):
+    agent.force_engine("rules")
+    monkeypatch.setattr(agent, "_end_brain", lambda cid: None)
+    from app.seed import seed
+    seed()
+    sc = {}
+
+    def start(direction="inbound", purpose="support", person=True, lang="hi"):
+        r = agent.start_call(direction, "9000000101", purpose, lang=lang, flow="full")
+        sc["id"] = r["call_id"]
+        if person:
+            agent.handle_turn(sc["id"], "हाँ जी बोल रहा हूँ" if lang == "hi" else "yes")
+        return r
+
+    def say(text):
+        return agent.handle_turn(sc["id"], text)
+
+    def row():
+        return db.q("SELECT * FROM calls WHERE id=?", (sc["id"],), one=True)
+
+    yield type("C", (), {"start": staticmethod(start), "say": staticmethod(say), "row": staticmethod(row)})
+    agent.force_engine(None)
+
+
+def brain(monkeypatch, *answers):
+    """A brain that gives these answers in order."""
+    todo = list(answers)
+
+    class B:
+        def decide(self, state, heard):
+            a = todo.pop(0)
+            return {"understood": True, "intent": "unknown", "intent_confidence": 0.9, "slots": {}, "action": "continue",
+                    "sentiment": "neutral", "engine": "fake", "reply": "ठीक है जी।", "summary": "s", **a}
+    monkeypatch.setattr(agent, "_engine", lambda m=None: B())
+
+
+def test_greeting_discloses_ai_and_recording_and_checks_the_person(call):
+    r = call.start(person=False)["reply"]
+    assert "AI assistant" in r and "record" in r and "से हो रही है" in r
+    assert "मदद कर सकती" in call.say("हाँ जी")["reply"]
+
+
+def test_whole_call_readback_ticket_anything_else_goodbye(call, monkeypatch):
+    call.start()
+    brain(monkeypatch, {"use_case": "withdrawal_not_received",
+                        "slots": {"wallet_debited": "हाँ", "amount": "25000", "request_time": "कल सुबह 11 बजे"}},
+          {"use_case": "withdrawal_not_received", "slots": {"wallet_debited": "हाँ", "amount": "15000", "request_time": "कल सुबह 11 बजे"}})
+    r = call.say("मेरा 25000 का withdrawal कल सुबह 11 बजे से नहीं आया, wallet से कट गया")
+    assert "25000 रुपये" in r["reply"] and "11 बजे" in r["reply"] and r["reply"].endswith("क्या यह सही है?") and not r.get("ticket")
+    r = call.say("नहीं 15000 था")
+    assert "15000 रुपये" in r["reply"]
+    r = call.say("हाँ सही है")
+    assert r["ticket"] and "call back" in r["reply"] and "और कुछ मदद" in r["reply"] and not r["ended"]
+    r = call.say("नहीं बस धन्यवाद")
+    assert r["ended"] and "call back" in r["reply"] and "शुभ हो" in r["reply"] and call.row()["outcome"] == "ticket_raised"
+
+
+def test_second_topic_after_anything_else(call, monkeypatch):
+    call.start()
+    d = {"use_case": "withdrawal_limit", "slots": {"amount": "50000", "request_time": "कल", "request_channel": "group"}}
+    brain(monkeypatch, d, {"use_case": "login_locked", "reply": "समझ गई जी। login password है या transaction password?"})
+    call.say("मेरी limit नहीं लगी 50000 की")
+    call.say("हाँ सही है")
+    r = call.say("हाँ, मेरा login password भी lock हो गया है")
+    assert not r["ended"] and call.row()["card_id"] == "login_locked"
+
+
+def test_several_questions_at_once_are_both_taken(call, monkeypatch):
+    call.start()
+    brain(monkeypatch, {"use_case": "withdrawal_limit", "other_use_cases": ["login_locked"],
+                        "slots": {"amount": "50000", "request_time": "कल", "request_channel": "group"}})
+    call.say("limit भी नहीं लगी और login भी lock है")
+    r = call.say("हाँ सही है")
+    assert "के बारे में भी पूछा था" in r["reply"]
+    call.say("हाँ")
+    assert call.row()["card_id"] == "login_locked"
+
+
+def test_secrets_are_refused_and_never_stored(call):
+    call.start()
+    for line, secret in (("मेरा OTP है 482913", "482913"), ("password abc मेरा PIN 4821 है", "4821"),
+                         ("आधार नंबर 4567 8912 3456 है", "8912"), ("5521 मेरा otp है", "5521"),
+                         ("मेरा account number 30214567891 लिख लो", "30214567891")):
+        r = call.say(line)
+        assert "मत बताइए" in r["reply"], line
+        assert secret not in json.dumps(db.q("SELECT * FROM turns"), ensure_ascii=False), line
+        assert secret not in json.dumps(call.row(), ensure_ascii=False)
+    assert "मत बताइए" in call.say("OTP बता दूँ क्या")["reply"]
+    assert "न दे सकती" in call.say("मुझे OTP बता दीजिए")["reply"]
+
+
+def test_otp_not_arriving_is_a_normal_problem(call):
+    call.start()
+    assert "मत बताइए" not in call.say("settlement का OTP नहीं आ रहा है")["reply"]
+
+
+def test_are_you_a_robot_is_answered_honestly(call):
+    call.start()
+    for q in ("क्या आप robot हैं?", "are you a robot?", "आप इंसान हो या machine?", "आप AI हो क्या"):
+        r = call.say(q)
+        assert "इंसान नहीं" in r["reply"] or "not a person" in r["reply"], q
+        assert not r["ended"]
+
+
+def test_busy_caller_gets_a_callback(call):
+    call.start("outbound", person=False)
+    assert "किस समय" in call.say("अभी मैं busy हूँ, बाद में call करना")["reply"]
+    r = call.say("शाम 5 बजे के बाद")
+    assert r["ended"] and "शाम 5 बजे के बाद" in r["reply"]
+    c = call.row()
+    assert c["outcome"] == "callback" and "शाम 5 बजे" in c["open_items_json"]
+
+
+def test_wrong_number_hears_nothing_about_the_csp(call):
+    call.start("outbound", "slab_target", person=False)
+    r = call.say("नहीं, wrong number है")
+    assert r["ended"] and "slab" not in r["reply"].lower() and call.row()["outcome"] == "wrong_person"
+
+
+def test_wrong_person_inbound_is_asked_for_the_csp_id(call):
+    call.start(person=False)
+    assert "CSP ID" in call.say("नहीं, मैं कोई और हूँ")["reply"]
+    assert call.row()["csp_id"] is None
+
+
+def test_asking_for_the_rm_takes_a_note_and_logs_it(call):
+    call.start()
+    assert "क्या बताऊँ" in call.say("मुझे RM से बात करनी है")["reply"]
+    r = call.say("मेरे नए printer के बारे में बात करनी है")
+    assert r["ticket"]["escalated"] and "call back" in r["reply"] and "printer" in r["ticket"]["details_json"]
+    assert call.say("नहीं")["ended"]
+
+
+def test_anger_is_calmed_first_then_handed_over(call):
+    call.start()
+    r = call.say("क्या बकवास है, कोई सुनता नहीं")
+    assert "माफ़ कीजिए" in r["reply"] and "RM" in r["reply"] and not r["ended"]
+    r = call.say("चोर कंपनी है तुम्हारी")
+    assert r["ticket"]["escalated"] and "call back" in r["reply"]
+
+
+def test_angry_caller_who_tells_the_problem_is_helped(call, monkeypatch):
+    call.start()
+    call.say("बेकार service है")
+    brain(monkeypatch, {"use_case": "topup_not_credited", "reply": "समझ गई जी। कितने रुपये का top-up था?"})
+    assert "कितने" in call.say("मेरा top up नहीं आया दो दिन से")["reply"]
+
+
+def test_unknown_question_is_never_answered(call, monkeypatch):
+    call.start()
+    off = {"use_case": "off_tree", "reply": "समझ गई जी। GST की दर 18 प्रतिशत है।"}
+    brain(monkeypatch, off, off)
+    r = call.say("GST return की आखिरी तारीख क्या है")
+    assert "18" not in r["reply"]
+    r = call.say("GST return भरना है मुझे")
+    assert "नोट कर लिया" in r["reply"] and "18" not in r["reply"] and r["ticket"]
+
+
+def test_language_follows_the_caller(call, monkeypatch):
+    call.start()
+    brain(monkeypatch, {"reply": "I see. Tell me the amount?"}, {}, {})
+    call.say("My money was not received from the wallet yesterday")
+    assert call.row()["lang"] == "en"
+    call.say("मेरा पैसा अभी तक नहीं आया है")
+    assert call.row()["lang"] == "hi"
+    call.say("मेरा wallet top-up fail हो गया")              # Hinglish stays Hindi
+    assert call.row()["lang"] == "hi"
+
+
+def test_dropped_call_is_logged_for_a_callback(call, monkeypatch):
+    call.start()
+    brain(monkeypatch, {"use_case": "topup_not_credited", "slots": {"amount": "5000"}, "reply": "समझ गई जी। कब किया था?"})
+    call.say("5000 का top up नहीं आया")
+    agent.hangup(call.row()["id"])
+    c = call.row()
+    assert c["outcome"] == "dropped" and "Call the CSP back" in c["open_items_json"] and c["ticket_id"]
+
+
+def test_voicemail_ends_the_call_and_marks_a_callback(call):
+    call.start("outbound", person=False)
+    r = call.say("The person you are calling is not reachable, please leave a message after the tone")
+    assert r["ended"] and r["reply"] == "" and call.row()["outcome"] == "no_response"
+
+
+def test_hearing_nothing_ends_politely(call):
+    call.start()
+    r = agent.give_up(call.row()["id"], "silence")
+    assert r["ended"] and "नमस्ते" in r["reply"] and "Call the CSP back" in call.row()["open_items_json"]
+
+
+def test_a_bare_number_is_an_answer(call, monkeypatch):
+    call.start()
+    brain(monkeypatch, {"reply": "ठीक है जी। कब?"})
+    assert "साफ़ नहीं" not in call.say("25000")["reply"]
+
+
+def test_a_prepared_answer_is_used_once_and_only_for_the_same_words(call, monkeypatch):
+    call.start()
+    n = []
+
+    class B:
+        def decide(self, state, heard):
+            n.append(heard)
+            return {"understood": True, "intent": "unknown", "intent_confidence": .9, "slots": {}, "action": "continue",
+                    "sentiment": "neutral", "engine": "fake", "reply": "अच्छा जी। और बताइए?"}
+    monkeypatch.setattr(agent, "_engine", lambda m=None: B())
+    cid = call.row()["id"]
+    before = call.row()
+    agent.prepare_turn(cid, "मेरा पैसा फँस गया")
+    assert {k: v for k, v in call.row().items()} == before      # preparing changes nothing
+    call.say("मेरा पैसा फँस गया")
+    assert len(n) == 1
+    agent.prepare_turn(cid, "कल से")
+    call.say("कल से फँसा है जी")
+    assert n[-1] == "कल से फँसा है जी"

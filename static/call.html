@@ -113,6 +113,11 @@
   .notes ul { margin: 0; padding-left: 18px; font-size: 13px; }
   .notes .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
   .notes audio { width: 100%; margin-top: 8px; }
+  .live-meter { margin-top: 10px; } .live-meter .bar { height: 8px; border-radius: 99px; background: var(--panel-2); overflow: hidden; margin-bottom: 4px; }
+  .live-meter .bar i { display: block; height: 100%; width: 0; background: var(--muted); border-radius: 99px; transition: width .2s; }
+  .live-meter.speech .bar i { background: var(--ok, #2a9d5c); }
+  .note-line { align-self: center; font-size: 12px; color: var(--muted); text-align: center; margin: 2px 0; }
+  .note-line.bad { color: var(--bad); font-weight: 600; }
   #latSummary { font-size: 12px; color: var(--muted); margin-left: auto; }
 </style>
 </head>
@@ -136,11 +141,16 @@
       <select id="brain"><option value="">Loading…</option></select>
       <label>Caller's language</label>
       <select id="lang"><option value="ask">Caller chooses (agent asks: Hindi or English?)</option><option value="hi">Hindi</option><option value="en">English</option></select>
+      <label for="line">Audio</label>
+      <select id="line"><option value="browser">Live: this computer's mic and speaker</option><option value="cable">Live: WhatsApp call (virtual cable)</option><option value="old">Old turn-by-turn mode</option></select>
+      <div class="live-meter" id="meter" hidden><div class="bar"><i></i></div><span class="small muted" id="hears">Agent hears: nothing yet</span></div>
+      <div id="oldVoice" hidden>
       <label for="silence">Silence before the agent answers</label>
       <select id="silence"><option value="600">0.6 s (fastest)</option><option value="800" selected>0.8 s</option><option value="1000">1.0 s</option><option value="1200">1.2 s (old setting)</option></select>
       <label class="toggle" style="margin-top:16px !important"><input type="checkbox" id="speak" checked> Agent speaks replies aloud</label>
       <label class="toggle"><input type="checkbox" id="recordCall" checked> Record the call (both sides)</label>
       <label class="toggle"><input type="checkbox" id="handsfree" checked> Hands-free (listens again after the agent speaks)</label>
+      </div>
       <div class="row" style="margin-top:14px">
         <button id="startBtn">Start call</button>
         <button id="hangBtn" class="danger" disabled>Hang up</button>
@@ -197,9 +207,10 @@ const sttLang = () => callLang === "ask" ? "auto" : ttsLang();
 const LANG_NAME = { ask: "choosing…", hi: "Hindi", en: "English" };
 let micStream = null, analyser = null, rec = null;  // server speech-to-text (Groq Whisper)
 let callTimer = null;
+let live = null;   // the open live conversation: { ws, stream, ctx }
 const setCallUi = on => {
   ["micBtn", "textIn", "sendBtn", "hangBtn"].forEach(id => $(id).disabled = !on);
-  ["brain", "direction", "purpose", "lang"].forEach(id => $(id).disabled = on);
+  ["brain", "direction", "purpose", "lang", "line"].forEach(id => $(id).disabled = on);
   document.querySelectorAll("#quick button").forEach(b => b.disabled = !on);
 };
 const $ = id => document.getElementById(id);
@@ -495,15 +506,134 @@ $("direction").onchange = () => {
 };
 $("direction").onchange();
 
+// ---------------------------------------------------------------- live conversation (app/voice.py on the server)
+// Both sides stream all the time; the server decides when the caller has finished and when to stop talking.
+const WORKLET = `
+class Mic extends AudioWorkletProcessor {
+  constructor() { super(); this.pos = 0; this.sum = 0; this.n = 0; this.out = []; }
+  process(inputs) {
+    const ch = inputs[0][0]; if (!ch) return true;
+    const step = sampleRate / 16000;
+    for (const v of ch) { this.sum += v; this.n++; this.pos++;
+      if (this.pos >= step) { this.pos -= step; this.out.push(Math.max(-1, Math.min(1, this.sum / this.n)) * 32767); this.sum = 0; this.n = 0; } }
+    if (this.out.length >= 512) { const a = Int16Array.from(this.out); this.out = []; this.port.postMessage(a.buffer, [a.buffer]); }
+    return true;
+  }
+}
+class Speaker extends AudioWorkletProcessor {
+  constructor() { super(); this.q = []; this.at = 0; this.len = 0; this.go = false;
+    this.port.onmessage = e => { if (e.data === "clear") { this.q = []; this.at = 0; this.len = 0; this.go = false; return; }
+      const a = new Int16Array(e.data); this.q.push(a); this.len += a.length;
+      while (this.len > 9600) { const d = this.q.shift(); this.len -= d.length; this.at = 0; } }; }   // never more than 0.6 s behind
+  process(_, outputs) {
+    const o = outputs[0], step = 16000 / sampleRate;
+    if (!this.go && this.len < 1600) { return true; } this.go = true;                                 // 0.1 s in hand against jitter
+    for (let i = 0; i < o[0].length; i++) {
+      while (this.q.length && this.at >= this.q[0].length) { this.at -= this.q[0].length; this.len -= this.q.shift().length; }
+      if (!this.q.length) { this.go = false; this.at = 0; break; }
+      const k = Math.floor(this.at), a = this.q[0], x = a[k], y = k + 1 < a.length ? a[k + 1] : (this.q[1] ? this.q[1][0] : x);
+      const v = (x + (y - x) * (this.at - k)) / 32768; for (const c of o) c[i] = v; this.at += step;
+    }
+    return true;
+  }
+}
+registerProcessor("mic", Mic); registerProcessor("speaker", Speaker);`;
+
+function noteLine(text, bad = false) {
+  const d = document.createElement("div"); d.className = "note-line" + (bad ? " bad" : ""); d.textContent = text;
+  $("transcript").appendChild(d); $("transcript").scrollTop = $("transcript").scrollHeight;
+}
+
+async function startLive(res, stream, ctx) {
+  const cable = $("line").value === "cable";
+  let speaker = null, mic = null;
+  if (!cable) {
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
+    await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    speaker = new AudioWorkletNode(ctx, "speaker", { numberOfInputs: 0, outputChannelCount: [1] });
+    speaker.connect(ctx.destination);
+    mic = new AudioWorkletNode(ctx, "mic", { numberOfOutputs: 1 });
+    ctx.createMediaStreamSource(stream).connect(mic);
+    const mute = ctx.createGain(); mute.gain.value = 0; mic.connect(mute); mute.connect(ctx.destination);   // keeps the mic node running
+  }
+  const ws = new WebSocket(new URL(`api/voice/${res.call_id}${cable ? "?line=cable" : ""}`, location.href).href.replace(/^http/, "ws"));
+  ws.binaryType = "arraybuffer";
+  live = { ws, stream, ctx, bubble: null, done: false };
+  $("meter").hidden = false; $("hears").textContent = "Agent hears: nothing yet";
+  if (mic) mic.port.onmessage = e => { if (ws.readyState === 1) ws.send(e.data); };
+  addBubble("agent", res.reply); renderState(res.call);
+  ws.onmessage = e => {
+    if (typeof e.data !== "string") { speaker?.port.postMessage(e.data, [e.data]); return; }
+    liveEvent(JSON.parse(e.data), speaker);
+  };
+  ws.onclose = () => { if (live && !live.done) { noteLine("The live connection was lost. The call is logged and marked for a callback.", true); finishLive(null); } };
+}
+
+function liveEvent(m, speaker) {
+  if (m.type === "clear") speaker?.port.postMessage("clear");
+  else if (m.type === "level") {
+    $("meter").firstElementChild.firstElementChild.style.width = Math.min(100, Math.sqrt(m.level) * 220) + "%";
+    $("meter").classList.toggle("speech", m.speech);
+    document.body.classList.toggle("agent-speaking", m.agent);
+    $("hears").textContent = m.speech ? "Agent hears: speech" : m.level < 0.0005 ? "Agent hears: silence" : "Agent hears: background only";
+  }
+  else if (m.type === "caller") { addBubble("csp", m.text, "voice"); document.body.classList.add("agent-thinking"); }
+  else if (m.type === "reply") {
+    document.body.classList.remove("agent-thinking");
+    const r = m.res; if (!r.reply) return;
+    addBubble("agent", r.reply);
+    live.bubble = [...document.querySelectorAll(".bubble.agent")].pop();
+    if (r.turn?.fallback) live.bubble.insertAdjacentHTML("beforeend", `<div class="meta"><span class="badge b-warn">Brain failed → Rules</span> <span class="muted">${esc((r.turn.error || "").slice(0, 120))}</span></div>`);
+    if (r.call) renderState(r.call);
+  }
+  else if (m.type === "timing") {
+    LAT.push(m.first_sound_ms);
+    const v = [...LAT].sort((a, b) => a - b);
+    live.bubble?.insertAdjacentHTML("beforeend", `<div class="timing">⏱ first sound <b class="${m.first_sound_ms > 1500 ? "over" : ""}">${sec(m.first_sound_ms)}</b> after the caller stopped · answer ${sec(m.answer_ms)} · speech-to-text ${sec(m.stt_ms)} (${esc(m.stt || "")})</div>`);
+    const el = $("latSummary"); if (el) el.textContent = `first sound: median ${sec(v[Math.floor((v.length - 1) / 2)])} · worst ${sec(v[v.length - 1])} · ${v.length} turns`;
+  }
+  else if (m.type === "listening") noteLine(`Caller said “${m.text}” while listening: the agent went on`);
+  else if (m.type === "interrupted") noteLine("Caller spoke: the agent stopped");
+  else if (m.type === "silence") noteLine(m.n > 2 ? "Still silent: saying goodbye" : `Silence: asked “can you hear me?” (${m.n} of 2)`);
+  else if (m.type === "unclear") noteLine("Unclear audio: asked to repeat");
+  else if (m.type === "error") noteLine(m.message, true);
+  else if (m.type === "closed") finishLive(m.call);
+}
+
+async function finishLive(call) {
+  if (!live || live.done) return;
+  live.done = true;
+  const { ws, stream, ctx } = live, id = callId;
+  setTimeout(() => { stream?.getTracks().forEach(t => t.stop()); ctx?.close(); }, 700);
+  try { ws.close(); } catch (e) {}
+  document.body.classList.remove("agent-speaking", "agent-thinking");
+  $("meter").hidden = true;
+  call = call || await api(`api/calls/${id}`).catch(() => null);
+  clearInterval(callTimer); callId = null; setCallUi(false); $("startBtn").disabled = !PICK.label;
+  if (call) { renderState(call); $("callStatus").innerHTML = `<span>Call ended</span> ${badge(OUTCOME, call.outcome)}<span class="timer">${fmtDur(call.duration_sec)}</span><span class="small muted">${esc($("latSummary")?.textContent || "")}</span>`; }
+  live = null;
+  showNotes(id);
+}
+$("line").onchange = () => { $("oldVoice").hidden = $("line").value !== "old"; localStorage.setItem("line", $("line").value); };
+if (["browser", "cable", "old"].includes(localStorage.getItem("line"))) $("line").value = localStorage.getItem("line");
+$("line").onchange();
+
 $("startBtn").onclick = async () => {
   $("transcript").innerHTML = "";
   LAT.length = 0;
-  audioCtx();                      // created inside the click, so the browser lets it play
+  let stream = null, liveCtx = null;
+  const mode = $("line").value;
+  if (mode === "browser") {        // the microphone first: a call without it would only hear silence
+    liveCtx = new AudioContext();
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch (e) { liveCtx.close(); toast("Microphone blocked: allow it in the browser, or choose the old mode and type"); return; }
+  }
+  if (mode === "old") audioCtx();                      // created inside the click, so the browser lets it play
   let res;
   try {
-    res = await api("api/calls", { method: "POST", body: { direction: $("direction").value, purpose: $("purpose").value, lang: $("lang").value, brain: $("brain").value,
+    res = await api("api/calls", { method: "POST", body: { direction: $("direction").value, purpose: $("purpose").value, lang: $("lang").value, brain: $("brain").value, flow: "full",
       ...(PICK.unknown ? { phone: "5000000000" } : { csp_id: PICK.id }) } });
-  } catch (e) { toast((e.message.match(/"detail":"([^"]+)"/) || [, "Couldn't start the call"])[1]); return; }
+  } catch (e) { toast((e.message.match(/"detail":"([^"]+)"/) || [, "Couldn't start the call"])[1]); stream?.getTracks().forEach(t => t.stop()); liveCtx?.close(); return; }
   callId = res.call_id;
   const brainName = $("brain").selectedOptions[0]?.textContent || res.call.engine;
   $("callStatus").innerHTML = `<span class="live-dot"></span> Live call #${callId} <span class="badge">${$("direction").value}</span><span class="badge b-info" title="Brain for this call">🧠 ${esc(brainName)}</span>${$("recordCall").checked ? `<span class="badge b-warn">● REC</span>` : ""}<span class="timer" id="callTimer">0:00</span><span id="latSummary"></span>`;
@@ -513,6 +643,11 @@ $("startBtn").onclick = async () => {
   setCallUi(true);
   $("startBtn").disabled = true;
   $("notesBox")?.remove();
+  if (mode !== "old") {
+    $("micBtn").disabled = true;
+    try { await startLive(res, stream, liveCtx); } catch (e) { noteLine("Live audio could not start: " + e.message, true); }
+    return;
+  }
   await initMic();
   startRecording();
   await agentSays(res);
@@ -520,6 +655,7 @@ $("startBtn").onclick = async () => {
 
 $("hangBtn").onclick = async () => {
   if (!callId) return;
+  if (live) { live.ws.send(JSON.stringify({ type: "hangup" })); return; }
   stopSpeaking();
   const c = await api(`api/calls/${callId}/hangup`, { method: "POST" });
   renderState(c); addBubble("agent", "— CSP hung up —"); endUi(c);
@@ -527,6 +663,7 @@ $("hangBtn").onclick = async () => {
 
 async function sendText(text, conf = null, via = "typed", timing = null) {
   if (!callId || !text.trim()) return;
+  if (live) { live.ws.send(JSON.stringify({ type: "text", text })); return; }
   addBubble("csp", text, conf != null ? `speech confidence ${Math.round(conf * 100)}%` : via);
   const t0 = performance.now();
   const dots = document.createElement("div");

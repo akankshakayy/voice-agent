@@ -798,6 +798,7 @@ class StartCall(BaseModel):
     lang: str = "hi"   # hi | en | ask (agent asks the caller to pick)
     csp_id: int | None = None   # the caller picked from the console's CSP list
     brain: str | None = None    # groq | claude-code | rules (the console's brain picker); default: the server's
+    flow: str | None = None     # "full": right person, read-back, anything else, goodbye (app/callflow.py)
 
 
 class Turn(BaseModel):
@@ -809,7 +810,7 @@ class Turn(BaseModel):
 def start_call(body: StartCall):
     try:
         return agent.start_call(body.direction, body.phone, body.purpose, lang=body.lang, csp_id=body.csp_id,
-                                brain=body.brain)
+                                brain=body.brain, flow=body.flow)
     except agent.RealCspBlocked as e:
         raise HTTPException(403, str(e))
     except ValueError as e:
@@ -1405,6 +1406,27 @@ async def knowlarity_stream(ws: WebSocket, key: str):
         return
     await ws.accept()
     await telephony.KnowlarityCall(ws, token=ws.query_params.get("o")).run()
+
+
+@app.websocket("/api/voice/{call_id}")
+async def voice_stream(ws: WebSocket, call_id: int):
+    """The live conversation of a console call (app/voice.py). The sign-in middleware covers HTTP only, so the same
+    checks are made here: a staff cookie (or dev mode on this machine), and a page from this site."""
+    host, origin = ws.headers.get("host", ""), urlparse(ws.headers.get("origin") or "")
+    local = is_dev_mode() and ws.client and ws.client.host in ("127.0.0.1", "::1", "localhost", "testclient") and \
+        "cf-ray" not in ws.headers
+    user = None if local else auth.user_for_token(ws.cookies.get(auth.COOKIE))
+    if (origin.netloc and origin.netloc != host) or not (local or (user or {}).get("role") in STAFF):
+        await ws.close(code=1008)
+        return
+    c = db.q("SELECT status, turn_count, lang FROM calls WHERE id=?", (call_id,), one=True)
+    if not c or c["status"] != "ongoing" or c["turn_count"]:
+        await ws.close(code=1008)
+        return
+    await ws.accept()
+    g = db.q("SELECT text FROM turns WHERE call_id=? ORDER BY id LIMIT 1", (call_id,), one=True)
+    from . import voice_lines
+    await voice_lines.serve(ws, call_id, g["text"], c["lang"] or "hi", cable=ws.query_params.get("line") == "cable")
 
 
 @app.post("/api/stt", dependencies=[Depends(allow(*STAFF))])

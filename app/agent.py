@@ -11,7 +11,7 @@ import threading
 import time
 from datetime import datetime, timezone, timedelta
 
-from . import cards, control, db, i18n, integrations, llm_engine, lookups, spoken, telemetry
+from . import callflow, cards, control, db, i18n, integrations, llm_engine, lookups, spoken, telemetry
 from .seed import csp_by_phone
 import logging
 log = logging.getLogger("eko.agent")
@@ -168,10 +168,11 @@ def pick_brain(brain: str | None) -> str:
     return brain or engine_mode()
 
 
-def start_call(direction="inbound", phone=None, purpose="support", ts=None, lang="hi", csp_id=None, brain=None):
+def start_call(direction="inbound", phone=None, purpose="support", ts=None, lang="hi", csp_id=None, brain=None, flow=None):
     """lang: 'hi' or 'en', or 'ask' to let the caller choose at the start of the call.
     csp_id picks the caller directly (the console's CSP list); otherwise the caller is found by phone number.
-    brain: 'groq', 'claude-code' or 'rules' (stored on the call as its engine); default: the server's."""
+    brain: 'groq', 'claude-code' or 'rules' (stored on the call as its engine); default: the server's.
+    flow: 'full' = the whole call shape of app/callflow.py (right person, read-back, anything else, goodbye)."""
     ts = ts or db.now()
     brain = pick_brain(brain)
     if csp_id:
@@ -193,8 +194,11 @@ def start_call(direction="inbound", phone=None, purpose="support", ts=None, lang
         db.update("calls", call_id, intent=purpose, intent_confidence=0.9)   # the reason we called
     if direction == "outbound" and llm_engine.cards_on() and cards.for_purpose(purpose):
         db.update("calls", call_id, card_id=cards.for_purpose(purpose))    # the card for why we called
+    if flow == "full":
+        db.update("calls", call_id, flow_json={"phase": "person" if csp else "request"})
     call = _call(call_id)
-    reply = i18n.t("choose_lang", "hi") if lang == "ask" else _greeting(call, csp, rm, lang)
+    reply = i18n.t("choose_lang", "hi") if lang == "ask" else \
+        callflow.greeting(call, csp, lang) if flow == "full" else _greeting(call, csp, rm, lang)
     _log_turn(call_id, "agent", reply, ts, engine="system")
     _speak_soon(reply, lang, first_only=False)   # the whole greeting is ready before the console asks for it
     _prewarm(call_id, brain)
@@ -219,6 +223,17 @@ def _examples_text(card) -> str:
 def _allowed_numbers(call, state, heard) -> set:
     texts = [t["text"] for t in state.get("history") or []] + [heard] + list((call.get("slots") or {}).values())
     return control.allowed_numbers(*texts)
+
+
+def tts_sentences(text):
+    return [x for x in re.split(r"(?<=[।?!])\s+|(?<=[a-z]\.)\s+", text or "") if x.strip()]
+
+
+def _echo(sentence, heard):
+    """The sentence only says the caller's own words back ("समझ गई जी। login password lock हो गया है।")."""
+    w = [x for x in re.findall(r"[\w\u0900-\u097F]+", sentence.lower())]
+    said = set(re.findall(r"[\w\u0900-\u097F]+", heard.lower()))
+    return len(w) >= 3 and sum(x in said for x in w) >= 0.7 * len(w)
 
 
 def _control_turn(call, d, state, eng, heard, text, lang):
@@ -304,6 +319,13 @@ def _control_turn(call, d, state, eng, heard, text, lang):
         if dropped:
             d["control"]["dropped"] = [f"{kind}: {sent[:80]}" for kind, sent in dropped]
             d["reply"] = fixed or (i18n.t("noted_close", lang) if "end" in step else "")
+    if card and "ask" in step and callflow.on(call) and not asked.get(step["ask"]["key"]) and control.questions(d.get("reply", "")):
+        # phone call, first time this is asked: the card's own wording. Its audio is ready, so the caller waits ~1 s less
+        qs = control.questions(d["reply"])
+        kept = " ".join(x for x in tts_sentences(d["reply"])
+                        if not any(q in x or x in q for q in qs) and not _echo(x, heard)).strip()
+        d["reply"] = control.fallback(step, lang, kept or i18n.t("ack_ok", lang))
+        d["control"]["card_wording"] = True
     if card and "ask" in step and not control.questions(d.get("reply", "")):
         # the brain's question was dropped (or it asked none): the card's own question, no second brain call
         d["reply"] = control.fallback(step, lang, d.get("reply") or i18n.t("ack_ok", lang))
@@ -374,6 +396,262 @@ def _queue_off_tree(call, text):
         log.warning("Could not queue an off-tree topic for extraction")
 
 
+def _brain_input(call, text, lang) -> tuple[dict, str]:
+    """What the brain gets for this line: the call so far, its card's instructions, and the words with figures as digits."""
+    state, heard = _state(call), spoken.normalize(text)
+    if llm_engine.cards_on():
+        card0, control0 = cards.get(call.get("card_id")), json.loads(call.get("control_json") or "{}")
+        control0.setdefault("identified", bool(call.get("csp_id")))
+        control0["direction"] = call.get("direction")
+        step0 = control.plan(card0, call["slots"] or {}, control0)
+        control0["lookup_text"] = lookups.instructions(
+            {k: v for k, v in lookups.run(call, card0).items() if k not in (control0.get("spoken") or [])})
+        state["control_text"] = control.instructions(card0, call["slots"] or {}, control0, step0, lang)
+        if callflow.get(call).get("correcting"):
+            state["control_text"] += ("\nCORRECTION: you read the details back and the caller says something is wrong. "
+                                      "Put the corrected values into slots (replace the old ones).")
+        state["examples_text"] = _examples_text(card0)
+    return state, heard
+
+
+# ---- answers prepared while the caller is still pausing (app/voice.py); nothing on the call changes until handle_turn
+_prepared: dict = {}
+_prep_no: dict = {}                  # the latest preparation per call: an older, slower one must not replace it
+
+
+def prepare_turn(call_id, text, on_reply=None):
+    """Run the brain on what the caller has said so far. handle_turn() with the same words uses the answer."""
+    no = _prep_no[call_id] = _prep_no.get(call_id, 0) + 1
+    call = _call(call_id)
+    text = (text or "").strip()
+    if call["status"] != "ongoing" or not text or call.get("lang") == "ask" or i18n.switch_request(text):
+        return
+    lang = call.get("lang") or "hi"
+    if callflow.on(call):
+        lang = callflow.language(call, text, lang)
+        step = callflow.before({**call, "turn_count": call["turn_count"] + 1}, text, lang, dry=True)
+        if step and step.get("do") not in (None, "new_topic"):
+            return
+        text = step["text"] if step else callflow.mask(text)[0]
+        if step and step.get("do") == "new_topic":
+            call = {**call, "card_id": None, "control_json": None, "slots": {}, "intent": None}
+        if _has(text, HUMAN_REQUEST) or not call["csp_id"] and _csp_code(text):
+            return
+    call["lang"] = lang
+    state, heard = _brain_input(call, text, lang)
+    eng = _engine(call.get("engine"))
+    try:
+        d = eng.decide(state, heard, on_reply=on_reply) if getattr(eng, "early_reply", False) else eng.decide(state, heard)
+    except Exception as e:
+        d = e
+    if _prep_no.get(call_id) == no:
+        _prepared[call_id] = (call["turn_count"] + 1, heard, d)
+
+
+def _take_prepared(call_id, turn_count, heard):
+    p = _prepared.pop(call_id, None)
+    if not p or p[0] != turn_count or p[1] != heard:
+        return None
+    if isinstance(p[2], Exception):
+        raise p[2]
+    return p[2]
+
+
+def _csp_code(text):
+    """'मेरा CSP ID है TST 0 1 0 0 1', 'सी एस पी 10231', or just the digits."""
+    t = spoken.normalize(text).lower()
+    for a, b in (("सी एस पी", "csp"), ("सीएसपी", "csp"), ("टी एस टी", "tst"), ("टीएसटी", "tst"), (".", ""), ("-", " "), (",", "")):
+        t = t.replace(a, b)
+    m = re.search(r"(c\s*s\s*p|t\s*s\s*t)\D{0,12}?((?:\d\s*){5,8})", t)
+    return m
+
+
+# ---------------------------------------------------------------- the full call flow (app/callflow.py)
+def _reset_topic(call):
+    """A new request on the same call: its own card and details."""
+    f = callflow.get(call)
+    f.update(phase="request", readbacks=0)
+    f.pop("correcting", None)
+    f.pop("settle", None)
+    db.update("calls", call["id"], card_id=None, control_json=None, slots_json={}, intent=None, flow_json=f)
+
+
+def _flow_say(call, ts, text, reply, engine="system", **extra):
+    if text is not None:
+        _log_turn(call["id"], "csp", text, ts, engine="system")
+    _log_turn(call["id"], "agent", reply, ts, engine=engine)
+    return {"call_id": call["id"], "reply": reply, "ended": False, "call": public_call(call["id"]), **extra}
+
+
+def _add_open_item(call_id, item, owner="RM", due=""):
+    items = [o for o in _call(call_id)["open_items"] or [] if o.get("item") != item]
+    db.update("calls", call_id, open_items_json=items + [{"item": item, "owner": owner, "due": due}])
+
+
+def _flow_step(call, ts, text, step, lang, conf=None):
+    """Carry out what callflow.before() decided."""
+    do, f, cid = step["do"], callflow.get(call), call["id"]
+    if do == "continue":
+        return _flow_say(call, ts, text, step["reply"])
+    if do == "identify":
+        f.update(phase="request")
+        db.update("calls", cid, csp_id=None, rm_id=None, flow_json=f)
+        return _flow_say(call, ts, text, step["reply"])
+    if do == "callback":
+        _log_turn(cid, "csp", text, ts, stt_confidence=conf, engine="system")
+        when = step.get("when") or ""
+        _add_open_item(cid, "Check this CSP's phone number: wrong person answered" if step["outcome"] == "wrong_person"
+                       else f"Call the CSP back ({step['why']})", due=when)
+        db.update("calls", cid, escalation_reason=step["why"])
+        return _flow_end(call, ts, step["reply"], step["outcome"])
+    if do == "rm":
+        known = call.get("card_id") or (call["slots"] or {}) or f.get("tickets")
+        note = step.get("note") or ""
+        if not note and not known and not step.get("angry"):
+            f["phase"] = "rm_note"                       # one question, so the RM knows why to call
+            callflow.put(cid, f)
+            return _flow_say(call, ts, text, i18n.t("rm_note", lang, rm=_rm_first(call)))
+        _log_turn(cid, "csp", text, ts, stt_confidence=conf, engine="system")
+        if note:
+            slots = {**(call["slots"] or {})}
+            slots.setdefault("issue_detail", note[:300])
+            db.update("calls", cid, slots_json=slots)
+        summary = (call.get("summary") or "") + (f" Message for the RM: {note[:200]}" if note else "")
+        return _settle(_call(cid), ts, "escalate", "", {"escalation_reason": step["why"], "summary": summary.strip() or None,
+                                                       "sentiment": "angry" if step.get("angry") else call.get("sentiment")})
+    _log_turn(cid, "csp", text, ts, stt_confidence=conf, engine="system")
+    if do == "settle":
+        p = f.pop("settle", None) or {"action": "create_ticket"}
+        callflow.put(cid, f)
+        return _settle(call, ts, p["action"], p.get("reply") or "", p)
+    if do == "topic":
+        _reset_topic(call)
+        card = cards.get(step["card"])
+        db.update("calls", cid, card_id=card["id"], control_json={"asked": {}, "history": []})
+        first = control.plan(card, {}, {"identified": True})
+        q = control.fallback(first, lang, "") if "ask" in first else i18n.t("tell_me", lang)
+        if "ask" in first:
+            db.update("calls", cid, control_json=control.note_asked({}, {}, card, first["ask"]["key"]))
+        return _flow_say(call, ts, None, f"{i18n.t('ack_ok', lang)} {q}")
+    return _goodbye(call, ts)
+
+
+def _rm_first(call):
+    rm = db.q("SELECT name FROM rms WHERE id=?", (call["rm_id"],), one=True) if call["rm_id"] else None
+    return rm["name"].split()[0] if rm else i18n.t("rm_team", call.get("lang"))
+
+
+def _flow_finish(call, ts, action, reply, d):
+    """The card's end step is due: read numbers and dates back first, then do it."""
+    f, lang = callflow.get(call), call.get("lang")
+    card = cards.get(call.get("card_id"))
+    details = callflow.readback(card, call["slots"] or {}, lang)
+    if details and details != f.get("read") and f.get("readbacks", 0) < 2 and d.get("sentiment") != "angry" and \
+            action in ("create_ticket", "end_call", "escalate"):
+        f.update(phase="confirm", readbacks=f.get("readbacks", 0) + 1, read=details,
+                 settle={"action": action, "reply": reply if action == "end_call" else "", "summary": d.get("summary"),
+                         "escalation_reason": d.get("escalation_reason")})
+        f.pop("correcting", None)
+        callflow.put(call["id"], f)
+        return _flow_say(call, ts, None, f"{i18n.t('ack_ok', lang)} {i18n.t('readback', lang, details=details)}", d.get("engine"))
+    return _settle(call, ts, action, reply, d)
+
+
+def _settle(call, ts, action, reply, d):
+    """Do the end step, tell the caller what happens next, and ask if there is anything else. The call stays open."""
+    cid, lang, f = call["id"], call.get("lang"), callflow.get(call)
+    rm, ticket = _rm_first(call), None
+    if action in ("create_ticket", "escalate"):
+        ticket = _create_ticket(call, ts, escalated=action == "escalate", reason=d.get("escalation_reason"), summary=d.get("summary"))
+        integrations.ticket_created(ticket["id"])
+        _add_open_item(cid, f"Ticket {ticket['ticket_no']}: {(ticket['summary'] or '')[:120]}")
+        key = ("angry_noted" if d.get("sentiment") == "angry" else "rm_noted") if action == "escalate" else \
+            "unknown_logged" if call.get("card_id") == "off_tree" else "raised"
+        reply = i18n.t(key, lang, no=_speak(ticket["ticket_no"]), rm=rm)
+        outcome = "escalated" if action == "escalate" else "ticket_raised"
+    elif action == "resolved_by_agent":
+        card = cards.get(call.get("card_id"))
+        if not reply or card and any(x["key"] == "ticket_ref" for x in cards.details(card)):
+            reply = _ticket_status_reply(call, (call.get("slots") or {}).get("ticket_ref"))
+        reply = re.sub(r"\s*(धन्यवाद!|Thank you!)$", "", reply)
+        outcome = "resolved_by_agent"
+    else:
+        if not call.get("card_id") and not f.get("tickets"):
+            return _goodbye(call, ts)                    # nothing was asked: just close
+        outcome = "info_only"
+        if call.get("card_id") and call["slots"]:
+            f["noted"] = True
+    order = ["escalated", "ticket_raised", "resolved_by_agent", "info_only"]
+    f["outcome"] = min([x for x in (f.get("outcome"), outcome) if x], key=order.index)
+    f["done"] = list(f.get("done") or []) + [call.get("card_id")]
+    if ticket:
+        f["tickets"] = list(f.get("tickets") or []) + [ticket["ticket_no"]]
+        db.update("calls", cid, ticket_id=ticket["id"])
+    seen = json.loads(call.get("control_json") or "{}").get("seen_other") or {}
+    other = next((u for u in seen if u not in f["done"] and cards.get(u)), None)
+    if other:
+        f.update(phase="other_topic", other=other)
+        ask = i18n.t("other_topic", lang, topic=cards.get(other).get("title") or other)
+    else:
+        f["phase"] = "more"
+        ask = i18n.t("anything_else", lang)
+    db.update("calls", cid, flow_json=f, escalation_reason=d.get("escalation_reason") or call.get("escalation_reason"),
+              sentiment=d.get("sentiment") or call.get("sentiment"))
+    return _flow_say(call, ts, None, f"{reply} {ask}".strip(), ticket=ticket, outcome=outcome)
+
+
+def _goodbye(call, ts):
+    f, lang = callflow.get(call), call.get("lang")
+    key = "close_ticket" if f.get("tickets") else "close_noted" if f.get("noted") else "close_plain"
+    return _flow_end(call, ts, i18n.t(key, lang, rm=_rm_first(call)), f.get("outcome") or "info_only")
+
+
+def _flow_end(call, ts, reply, outcome):
+    cid = call["id"]
+    if reply:
+        _log_turn(cid, "agent", reply, ts, engine="system")
+    f = callflow.get(call)
+    f["phase"] = "closed"
+    db.update("calls", cid, status="ended", outcome=outcome, ended_at=ts, duration_sec=round(ts - call["started_at"], 1), flow_json=f)
+    _end_brain(cid)
+    _prepared.pop(cid, None)
+    _prep_no.pop(cid, None)
+    integrations.call_ended(cid)
+    return {"call_id": cid, "reply": reply, "ended": True, "outcome": outcome, "ticket": None, "call": public_call(cid)}
+
+
+def give_up(call_id, why, ts=None):
+    """Nobody answers (why='silence') or the line can't be understood (why='unclear'): say so, note a callback, end."""
+    ts = ts or db.now()
+    call = _call(call_id)
+    if call["status"] != "ongoing":
+        return {"call_id": call_id, "reply": "", "ended": True, "call": public_call(call_id)}
+    f = callflow.get(call)
+    if f.get("phase") in ("more", "other_topic"):        # all was settled, the caller just went quiet
+        return _goodbye(call, ts)
+    _keep_partial(call, ts, "No answer from the caller" if why == "silence" else "Audio was not clear")
+    reply = i18n.t("silence_bye" if why == "silence" else "unclear_bye", call.get("lang"), rm=_rm_first(call))
+    return _flow_end(_call(call_id), ts, reply, "no_response" if why == "silence" else "not_understood")
+
+
+def _keep_partial(call, ts, reason):
+    """The call stops before its end step: what is known goes to the RM as a ticket, and the CSP is called back."""
+    cid = call["id"]
+    _add_open_item(cid, f"Call the CSP back ({reason})")
+    db.update("calls", cid, escalation_reason=reason)
+    if call.get("card_id") and callflow.get(call).get("phase") not in ("more", "other_topic"):
+        t = _create_ticket(call, ts, escalated=True, reason=reason, summary=call.get("summary"))
+        db.update("calls", cid, ticket_id=t["id"])
+        integrations.ticket_created(t["id"])
+
+
+def note_interrupted(call_id, heard):
+    """The caller cut the agent off: the transcript keeps only the words that were really spoken."""
+    t = db.q("SELECT id FROM turns WHERE call_id=? AND role='agent' ORDER BY id DESC LIMIT 1", (call_id,), one=True)
+    if t:
+        db.x("UPDATE turns SET text=? WHERE id=?", (f"{heard} … (caller interrupted)".strip(), t["id"]))
+
+
 def handle_turn(call_id, text, stt_confidence=None, ts=None):
     ts = ts or db.now()
     call = _call(call_id)
@@ -392,7 +670,9 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
         db.update("calls", call_id, lang=lang)
         call = _call(call_id)
         if picked and short:
-            return _say(call_id, ts, text, _greeting(call, *_people(call), lang), stt_confidence)
+            csp, rm = _people(call)
+            return _say(call_id, ts, text, callflow.greeting(call, csp, lang) if callflow.on(call) else
+                        _greeting(call, csp, rm, lang), stt_confidence)
     elif (sw := i18n.switch_request(text)) and sw != lang:
         lang = sw
         db.update("calls", call_id, lang=lang)
@@ -400,9 +680,26 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
         if short:
             return _say(call_id, ts, text, i18n.t("lang_switched", lang), stt_confidence)
 
+    full, said = callflow.on(call), text
+    if full:
+        # The call's own shape and the situations with one right answer (app/callflow.py); secrets never get further
+        if (heard_lang := callflow.language(call, text, lang)) != lang:
+            lang = heard_lang
+            db.update("calls", call_id, lang=lang)
+            call = _call(call_id)
+        step = callflow.before(call, text, lang)
+        said = text = callflow.mask(text)[0]
+        if step and step.get("do") == "new_topic":
+            _reset_topic(call)
+            call, text = _call(call_id), step["text"]
+        elif step and "do" in step:
+            return _flow_step(call, ts, said, step, lang, stt_confidence)
+        elif step:
+            call, text = _call(call_id), step["text"]
+
     # 1. Identify an unknown caller by CSP code
     if not call["csp_id"]:
-        m = re.search(r"(c\s*s\s*p|t\s*s\s*t)\s*([\d\s]{5,8})", text.lower())
+        m = _csp_code(text) if full else re.search(r"(c\s*s\s*p|t\s*s\s*t)\s*([\d\s]{5,8})", text.lower())
         if m:
             code = re.sub(r"\s", "", m.group(1)).upper() + re.sub(r"\s", "", m.group(2))
             csp = db.q("SELECT * FROM csps WHERE csp_code=?", (code,), one=True)
@@ -410,10 +707,12 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
                 csp = None                      # a test call never picks up a real CSP's record
             if csp:
                 db.update("calls", call_id, csp_id=csp["id"], rm_id=csp["rm_id"])
+                if full:
+                    return _say(call_id, ts, said, i18n.t("how_help", lang, name=csp["name"].split()[0]), stt_confidence)
                 return _say(call_id, ts, text, i18n.t("identified", lang, name=csp["name"].split()[0]), stt_confidence)
 
     # 2. Speech not understood (ASR confidence / empty)
-    garbled = (not re.search(r"[A-Za-zऀ-ॿ]{2,}", text)) or \
+    garbled = (not re.search(r"[A-Za-zऀ-ॿ]{2,}" + (r"|\d" if full else ""), text)) or \
               (stt_confidence is not None and stt_confidence < STT_CONFIDENCE_MIN)
     if garbled:
         _log_turn(call_id, "csp", text or "(silence)", ts, stt_confidence=stt_confidence, intent="unknown",
@@ -421,7 +720,10 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
         return _misunderstood(call, ts, "Low speech-recognition confidence / unclear audio")
 
     # 3. Hard escalation triggers - checked before the engine so they always win
-    if _has(text, HUMAN_REQUEST) or _has(text, ANGER):
+    if full and _has(text, HUMAN_REQUEST):
+        return _flow_step(call, ts, said, {"do": "rm", "why": "CSP asked to speak to RM", "note": "", "reply": ""}, lang,
+                          stt_confidence)
+    if not full and (_has(text, HUMAN_REQUEST) or _has(text, ANGER)):
         asked = _has(text, HUMAN_REQUEST)
         reason = "CSP asked to speak to RM" if asked else "CSP sounded angry / frustrated"
         _log_turn(call_id, "csp", text, ts, stt_confidence=stt_confidence, engine="guard")
@@ -431,29 +733,19 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
 
     # 4. Ask the engine. It reads the caller's words with numbers as digits and banks/modes by name
     #    ("साढ़े बारह हज़ार" -> 12500, "केनरा बैंक" -> Canara Bank); the call log keeps what was really said.
-    state = _state(call)
     eng = _engine(call.get("engine"))
     error = None
-    heard = spoken.normalize(text)
     use_cards = llm_engine.cards_on()
-    if use_cards:
-        card0, control0 = cards.get(call.get("card_id")), json.loads(call.get("control_json") or "{}")
-        control0.setdefault("identified", bool(call.get("csp_id")))
-        control0["direction"] = call.get("direction")
-        step0 = control.plan(card0, call["slots"] or {}, control0)
-        control0["lookup_text"] = lookups.instructions(
-            {k: v for k, v in lookups.run(call, card0).items() if k not in (control0.get("spoken") or [])})
-        state["control_text"] = control.instructions(card0, call["slots"] or {}, control0, step0, lang)
-        state["examples_text"] = _examples_text(card0)
+    state, heard = _brain_input(call, text, lang)
     try:
-        d = eng.decide(state, heard)
+        d = _take_prepared(call_id, turn_count, heard) or eng.decide(state, heard)
         if d.get("action", "continue") == "continue" and not str(d.get("reply") or "").strip():
             # An empty reply would be dead air on the call (seen once in 92 test calls): treat it as a failed turn
             raise ValueError("the brain returned an empty reply")
     except Exception as e:  # LLM down / timeout / unusable answer -> rules fallback for this turn
         error = f"{type(e).__name__}: {str(e)[:150]}"
         d = _rules.decide(state, heard)
-    turn_id = _log_turn(call_id, "csp", text, ts, stt_confidence=stt_confidence, latency_ms=d.get("latency_ms"),
+    turn_id = _log_turn(call_id, "csp", said, ts, stt_confidence=stt_confidence, latency_ms=d.get("latency_ms"),
                         input_tokens=d.get("input_tokens"), output_tokens=d.get("output_tokens"), engine=d["engine"],
                         intent=d.get("intent"), intent_confidence=d.get("intent_confidence"), error=error,
                         model=d.get("model"))
@@ -492,7 +784,7 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
         # the engine still hears the tone, so an angry caller always reaches a person
         action, d["escalation_reason"] = "escalate", "CSP sounded angry (detected by agent)"
         d["reply"] = i18n.t("angry_escalate", lang)
-    if action == "continue" and turn_count >= MAX_TURNS:
+    if action == "continue" and turn_count >= (MAX_TURNS * 2 if full else MAX_TURNS):
         action, d["escalation_reason"] = "escalate", "Call exceeded max turns without resolution"
         d["reply"] = i18n.t("max_turns", lang)
 
@@ -519,7 +811,16 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
         _speak_soon(d["reply"], call.get("lang"))
         _log_turn(call_id, "agent", d["reply"], ts, engine=d["engine"])
         return {"call_id": call_id, "reply": d["reply"], "ended": False, "call": public_call(call_id), "turn": info}
-    res = _finish(call, ts, action, d.get("reply", ""), d)
+    if full:
+        if action == "escalate" and d.get("sentiment") != "angry" and not (call.get("card_id") or call["slots"]):
+            f = callflow.get(call)                       # the brain wants the RM, but nothing is known yet: ask what about
+            f["phase"] = "rm_note"
+            callflow.put(call_id, f)
+            res = _flow_say(call, ts, None, i18n.t("rm_note", lang, rm=_rm_first(call)))
+        else:
+            res = _flow_finish(call, ts, action, d.get("reply", ""), d)
+    else:
+        res = _finish(call, ts, action, d.get("reply", ""), d)
     res["turn"] = info
     return res
 
@@ -529,6 +830,15 @@ def hangup(call_id, ts=None):
     ts = ts or db.now()
     call = _call(call_id)
     if call["status"] != "ongoing":
+        return public_call(call_id)
+    if callflow.on(call):
+        f = callflow.get(call)
+        if f.get("phase") in ("more", "other_topic"):    # everything was settled: a normal end
+            outcome = f.get("outcome") or "info_only"
+        else:
+            _keep_partial(call, ts, "Call dropped before it was finished")
+            outcome = "dropped"
+        _flow_end(_call(call_id), ts, "", outcome)
         return public_call(call_id)
     cfg = CATEGORIES.get(call["intent"], {})
     if call["intent"] and call["intent"] not in ("unknown",) and not cfg.get("self_serve") and \
@@ -560,7 +870,9 @@ def close_stale_calls(idle: float = CALL_IDLE_TIMEOUT, now: float | None = None)
 def _misunderstood(call, ts, reason, reply=None):
     streak = call["misunderstood_streak"] + 1
     db.update("calls", call["id"], misunderstood_streak=streak, misunderstood_total=call["misunderstood_total"] + 1)
-    if streak >= MAX_MISUNDERSTOOD:
+    if callflow.on(call) and streak >= 3:
+        return give_up(call["id"], "unclear", ts)
+    if streak >= MAX_MISUNDERSTOOD and not callflow.on(call):
         reply = i18n.t("not_understood_final", call.get("lang"))
         return _finish(_call(call["id"]), ts, "escalate", reply,
                        {"escalation_reason": f"Not understood: {reason}"}, outcome="not_understood")

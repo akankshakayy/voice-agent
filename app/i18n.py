@@ -125,6 +125,66 @@ PHRASES = {
         "hi": "मैं confirm कर लेती हूँ - {spoken} की समस्या। {details}। क्या मैं ticket raise कर दूँ?",
         "en": "Let me confirm - a {spoken} problem. {details}. Shall I raise a ticket?",
     },
+    # ---- full call flow (app/callflow.py)
+    "flow_greet": {
+        "hi": "नमस्ते जी, मैं Eko सहायक हूँ, Eko की AI assistant। यह call record की जा सकती है। क्या मेरी बात {name} जी से हो रही है?",
+        "en": "Hello, I am Eko Sahayak, Eko's AI assistant. This call may be recorded. Am I speaking with {name} ji?"},
+    "flow_greet_unknown": {
+        "hi": "नमस्ते जी, मैं Eko सहायक हूँ, Eko की AI assistant। यह call record की जा सकती है। कृपया अपना CSP ID बताइए।",
+        "en": "Hello, I am Eko Sahayak, Eko's AI assistant. This call may be recorded. Please tell me your CSP ID."},
+    "how_help": {"hi": "धन्यवाद {name} जी। बताइए, मैं आपकी क्या मदद कर सकती हूँ?",
+                 "en": "Thank you {name} ji. How can I help you today?"},
+    "thanks_name": {"hi": "धन्यवाद {name} जी।", "en": "Thank you {name} ji."},
+    "wrong_person_in": {"hi": "माफ़ कीजिए जी। कृपया अपना CSP ID बताइए, ताकि मैं सही record देख सकूँ।",
+                        "en": "I am sorry. Please tell me your CSP ID so that I can open the right record."},
+    "wrong_person_out": {"hi": "माफ़ कीजिए जी, आपको परेशानी हुई। मैंने नोट कर लिया है, हम number check कर लेंगे। धन्यवाद, आपका दिन शुभ हो।",
+                         "en": "I am sorry to have troubled you. I have noted it and we will check the number. Thank you, have a good day."},
+    "person_away": {"hi": "कोई बात नहीं जी। मैंने नोट कर लिया है, हम उन्हें बाद में call करेंगे। धन्यवाद, आपका दिन शुभ हो।",
+                    "en": "No problem. I have noted it and we will call them later. Thank you, have a good day."},
+    "ask_callback_time": {"hi": "कोई बात नहीं जी। आपको किस समय call करना ठीक रहेगा?",
+                          "en": "No problem. What would be a good time to call you?"},
+    "callback_noted": {"hi": "ठीक है जी, मैंने callback के लिए {when} नोट कर लिया है। धन्यवाद, आपका दिन शुभ हो।",
+                       "en": "Alright, I have noted {when} for the callback. Thank you, have a good day."},
+    "callback_noted_no_time": {"hi": "ठीक है जी, मैंने callback नोट कर लिया है। धन्यवाद, आपका दिन शुभ हो।",
+                               "en": "Alright, I have noted a callback. Thank you, have a good day."},
+    "robot": {"hi": "जी, मैं इंसान नहीं हूँ, मैं Eko की AI assistant हूँ। आप चाहें तो मैं आपकी बात आपके RM तक पहुँचा सकती हूँ।",
+              "en": "I am not a person, I am Eko's AI assistant. If you prefer, I can pass your message to your RM."},
+    "secret": {"hi": "माफ़ कीजिए जी, OTP, PIN, password, आधार या bank details मुझे मत बताइए। Eko यह call पर कभी नहीं माँगता, और मैंने इसे नोट नहीं किया है।",
+               "en": "Please do not tell me any OTP, PIN, password, Aadhaar or bank details. Eko never asks for these on a call, and I have not noted it."},
+    "secret_ask": {"hi": "माफ़ कीजिए जी, OTP, PIN या password मैं न दे सकती हूँ, न ले सकती हूँ। Eko यह call पर कभी नहीं माँगता।",
+                   "en": "I am sorry, I can neither give nor take an OTP, PIN or password. Eko never asks for these on a call."},
+    "go_on": {"hi": "जी, आगे बताइए।", "en": "Please go on."},
+    "calm": {"hi": "माफ़ कीजिए जी, आपको इतनी परेशानी हुई, मैं समझ सकती हूँ। क्या मैं आपकी बात आपके RM तक पहुँचा दूँ, या आप मुझे समस्या बताना चाहेंगे?",
+             "en": "I am sorry for the trouble, I understand. Shall I pass this to your RM, or would you like to tell me the problem?"},
+    "rm_note": {"hi": "ज़रूर जी। मैं {rm} जी को क्या बताऊँ, किस बारे में बात करनी है?",
+                "en": "Of course. What should I tell {rm}, what is it about?"},
+    "rm_noted": {"hi": "मैंने आपकी बात नोट कर ली है, {rm} जी आपको call back करेंगे। Reference number {no}।",
+                 "en": "I have noted your message, {rm} will call you back. The reference number is {no}."},
+    "angry_noted": {"hi": "माफ़ कीजिए जी, आपको परेशानी हुई। मैंने आपकी बात {rm} जी तक पहुँचा दी है, वे आपको call back करेंगे। Reference number {no}।",
+                    "en": "I am sorry for the trouble. I have passed this to {rm}, who will call you back. The reference number is {no}."},
+    "readback": {"hi": "एक बार confirm कर लेती हूँ। {details}। क्या यह सही है?", "en": "Let me confirm. {details}. Is that right?"},
+    "what_to_correct": {"hi": "माफ़ कीजिए जी। इसमें क्या सही करना है?", "en": "I am sorry. What should I correct?"},
+    "anything_else": {"hi": "क्या मैं आपकी और कुछ मदद कर सकती हूँ जी?", "en": "Is there anything else I can help you with, ji?"},
+    "other_topic": {"hi": "आपने {topic} के बारे में भी पूछा था। क्या अब उस पर बात करें?",
+                    "en": "You also asked about {topic}. Shall we take that up now?"},
+    "tell_me": {"hi": "जी, बताइए।", "en": "Yes, please tell me."},
+    "raised": {"hi": "आपका ticket raise हो गया है। Ticket number {no} है। {rm} जी की team इसे देखकर आपको call back करेगी।",
+               "en": "Your ticket has been raised. The number is {no}. {rm}'s team will look into it and call you back."},
+    "unknown_logged": {"hi": "इसकी सही जानकारी अभी मेरे पास नहीं है। मैंने आपका सवाल नोट कर लिया है, team check करके आपको बताएगी। Number {no}।",
+                       "en": "I do not have the right answer to this. I have noted your question, and the team will check and tell you. Number {no}."},
+    "close_ticket": {"hi": "ठीक है जी। {rm} जी की team आपका मामला देखकर आपको call back करेगी। Eko से बात करने के लिए धन्यवाद, आपका दिन शुभ हो।",
+                     "en": "Alright. {rm}'s team will look into your case and call you back. Thank you for speaking with Eko, have a good day."},
+    "close_noted": {"hi": "ठीक है जी। मैंने आपकी बात नोट कर ली है और {rm} जी को बता दूँगी। Eko से बात करने के लिए धन्यवाद, आपका दिन शुभ हो।",
+                    "en": "Alright. I have noted what you said and will tell {rm}. Thank you for speaking with Eko, have a good day."},
+    "close_plain": {"hi": "ठीक है जी। Eko से बात करने के लिए धन्यवाद, आपका दिन शुभ हो।",
+                    "en": "Alright. Thank you for speaking with Eko, have a good day."},
+    "can_you_hear": {"hi": "हेलो, क्या आप मुझे सुन पा रहे हैं?", "en": "Hello, can you hear me?"},
+    "can_you_hear_2": {"hi": "हेलो जी, आपकी आवाज़ नहीं आ रही है। क्या आप line पर हैं?",
+                       "en": "Hello, I cannot hear you. Are you still on the line?"},
+    "silence_bye": {"hi": "लगता है आवाज़ नहीं आ रही है। मैंने नोट कर लिया है, हम आपको बाद में call करेंगे। धन्यवाद, नमस्ते।",
+                    "en": "It seems I cannot hear you. I have noted it and we will call you later. Thank you, goodbye."},
+    "unclear_bye": {"hi": "माफ़ कीजिए जी, आवाज़ साफ़ नहीं आ रही है। मैंने {rm} जी के लिए नोट कर दिया है, वे आपको call back करेंगे। धन्यवाद, नमस्ते।",
+                    "en": "I am sorry, the line is not clear. I have left a note for {rm}, who will call you back. Thank you, goodbye."},
 }
 
 SLOT_QUESTIONS = {
@@ -234,6 +294,19 @@ def switch_request(text: str) -> str | None:
         return "en"
     if any(p in t_ for p in _SWITCH_HI):
         return "hi"
+    return None
+
+
+def guess_strict(text: str) -> str | None:
+    """'en' for a clearly English sentence, 'hi' for a clearly Hindi one, None when mixed or short (Hinglish stays)."""
+    w = _words(text)
+    if len(w) < 4:
+        return None
+    dev = sum(bool(re.search(r"[\u0900-\u097F]", x)) for x in w)
+    if dev >= 3 and dev >= len(w) / 2:
+        return "hi"
+    if dev == 0 and sum(x in _EN_HINTS for x in w) >= 3 and not any(x in _HI_HINTS for x in w):
+        return "en"
     return None
 
 

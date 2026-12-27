@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS calls (
     purpose TEXT,              -- support | follow_up | activation | ...
     csp_id INTEGER, rm_id INTEGER, caller_phone TEXT,
     status TEXT,               -- ongoing | ended
-    outcome TEXT,              -- ticket_raised | escalated | not_understood | resolved_by_agent | dropped | info_only
+    outcome TEXT,              -- ticket_raised | escalated | not_understood | resolved_by_agent | dropped | info_only | callback | wrong_person | no_response
     intent TEXT, intent_confidence REAL, language TEXT, sentiment TEXT,
     slots_json TEXT DEFAULT '{}',
     misunderstood_streak INTEGER DEFAULT 0, misunderstood_total INTEGER DEFAULT 0,
@@ -390,7 +390,7 @@ def conn(retry=True) -> sqlite3.Connection:
             # Simulated calls send no webhook events. Every call so far was a demo or a console test
             _conn.execute("ALTER TABLE calls ADD COLUMN simulated INTEGER DEFAULT 0")
             _conn.execute("UPDATE calls SET simulated=1")
-        for col, typ in (("card_id", "TEXT"), ("control_json", "TEXT")):   # use-case card and conversation control
+        for col, typ in (("card_id", "TEXT"), ("control_json", "TEXT"), ("flow_json", "TEXT")):   # use-case card and conversation control
             if col not in {r[1] for r in _conn.execute("PRAGMA table_info(calls)")}:
                 _conn.execute(f"ALTER TABLE calls ADD COLUMN {col} {typ}")
                 _conn.commit()

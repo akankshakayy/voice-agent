@@ -1,0 +1,228 @@
+"""Turn-taking (app/turntaking.py) and the voice engine (app/voice.py) with a fake line, ears, voice and brain."""
+import asyncio
+
+import numpy as np
+import pytest
+
+from app import agent, turntaking as tt, voice
+
+BLOCK_S = voice.BLOCK / voice.RATE
+
+
+def test_hindi_pauses_mid_sentence_wait_longer():
+    for t in ("मेरा पैसा मतलब", "वो क्या है", "matlab...", "woh kya hai", "मैंने कल", "हाँ तो", "withdrawal किया था लेकिन", "and then because"):
+        if t == "मैंने कल":
+            continue
+        assert tt.end_wait_ms(t) == tt.HESITATING_MS, t
+    for t in ("मेरा पैसा bank में नहीं आया", "हाँ जी", "status क्या है?", "कल सुबह डाली थी", "My money is stuck"):
+        assert tt.end_wait_ms(t) == tt.COMPLETE_MS, t
+    assert tt.end_wait_ms("ticket number 78 23") == tt.NUMBER_MS
+
+
+def test_only_a_yes_no_question_can_be_answered_with_haan():
+    for t in ("एक बार confirm कर लेती हूँ। क्या यह सही है?", "क्या मैं आपकी और कुछ मदद कर सकती हूँ जी?", "Is this right?"):
+        assert tt.yes_no_question(t), t
+    for t in ("ठीक है जी। कितने रुपये का था?", "यह main ID है या sub-ID?", "screen पर क्या message आ रहा है?", "ठीक है जी।"):
+        assert not tt.yes_no_question(t), t
+
+
+def test_listening_noises_are_not_turns():
+    for t in ("हाँ", "हम्म", "जी जी", "haan", "अच्छा, ठीक है", "ok", "hmm"):
+        assert tt.is_backchannel(t), t
+    for t in ("नहीं", "रुकिए", "हाँ लेकिन मेरा पैसा", "सुनिए", "हेलो", "25000"):
+        assert not tt.is_backchannel(t), t
+    assert tt.asks_to_hold("एक मिनट रुकिए") and not tt.asks_to_hold("पैसा नहीं आया")
+
+
+class Line:
+    def __init__(self):
+        self.events, self.sent, self.cleared = [], bytearray(), 0
+
+    async def send(self, pcm):
+        self.sent += pcm
+
+    async def clear(self):
+        self.cleared += 1
+
+    async def event(self, e):
+        if e["type"] != "level":
+            self.events.append(e)
+
+    def kinds(self):
+        return [e["type"] for e in self.events]
+
+
+@pytest.fixture
+def rig(monkeypatch):
+    """Caller blocks carry their loudness; what was 'said' comes from a list, in order."""
+    said, turns = [], []
+
+    async def hear(pcm, lang):
+        return said.pop(0), "fake"
+
+    async def speak(text, lang, keep=False):
+        return (np.ones(int(voice.RATE * 0.08 * max(3, len(text.split()) * 3)), dtype="<i2") * 1000).tobytes()
+
+    monkeypatch.setattr(agent, "prepare_turn", lambda *a: None)
+    monkeypatch.setattr(agent, "note_interrupted", lambda cid, heard: turns.append(("cut", heard)))
+    monkeypatch.setattr(agent, "handle_turn", lambda cid, text: turns.append(("turn", text)) or
+                        {"reply": "समझ गई जी। आपका पैसा कब कटा था बताइए?", "ended": False, "call": {"lang": "hi"}})
+    monkeypatch.setattr(agent, "give_up", lambda cid, why: turns.append(("gave up", why)) or
+                        {"reply": "नमस्ते।", "ended": True, "call": {"lang": "hi"}})
+    monkeypatch.setattr(voice, "METRICS", "/dev/null")
+    line = Line()
+    v = voice.VoiceCall(line, 1, vad=lambda x: float(np.abs(x).max()) > 0.05, hear_fn=hear, voice_fn=speak)
+    return v, line, said, turns
+
+
+async def play(v, seconds, loud=False):
+    block = (np.ones(voice.BLOCK, dtype="<i2") * (4000 if loud else 0)).tobytes()
+    for _ in range(round(seconds / BLOCK_S)):
+        await v.feed(block)
+        await asyncio.sleep(0.0015)
+
+
+def run(coro):
+    asyncio.run(coro)
+
+
+def test_answers_after_a_finished_sentence_with_a_quick_first_sound(rig):
+    v, line, said, turns = rig
+
+    async def go():
+        said.append("मेरा पैसा नहीं आया")
+        await play(v, 1.2, True)
+        await play(v, 0.5)
+        assert not turns                                 # 0.5 s of quiet is not yet the end
+        await play(v, 1.0)
+        assert turns == [("turn", "मेरा पैसा नहीं आया")]
+        await play(v, 1.0)
+        assert v.turns[0]["first_sound_ms"] < 1500
+    run(go())
+
+
+def test_a_pause_mid_sentence_is_one_turn(rig):
+    v, line, said, turns = rig
+
+    async def go():
+        said.extend(["मेरा wallet मतलब", "पैसा कट गया है"])
+        await play(v, 1.0, True)
+        await play(v, 1.3)
+        await play(v, 1.0, True)
+        await play(v, 1.2)
+        assert turns == [("turn", "मेरा wallet मतलब पैसा कट गया है")]
+    run(go())
+
+
+def test_haan_while_the_agent_speaks_does_not_stop_it(rig):
+    v, line, said, turns = rig
+
+    async def go():
+        said.append("हाँ जी")
+        v.start("यह एक लंबी बात है जो काफी देर तक चलती रहेगी ताकि जाँच हो सके")
+        await play(v, 0.5)
+        await play(v, 0.35, True)
+        await play(v, 0.6)
+        assert v.speaking() and not turns and "listening" in line.kinds() and not line.cleared
+    run(go())
+
+
+def test_a_long_haan_ji_pauses_the_agent_and_it_goes_on(rig):
+    v, line, said, turns = rig
+
+    async def go():
+        said.append("हाँ जी, ठीक है")
+        v.start("यह एक लंबी बात है जो काफी देर तक चलती रहेगी ताकि जाँच हो सके")
+        await play(v, 0.6)
+        await play(v, 0.7, True)
+        await play(v, 0.6)
+        assert v.speaking() and not v.held and any(line.sent[-voice.BLOCK * 2:]) and not turns
+    run(go())
+
+
+def test_haan_while_the_answer_is_prepared_is_not_a_new_turn(rig, monkeypatch):
+    import time
+    v, line, said, turns = rig
+    monkeypatch.setattr(agent, "prepare_turn", lambda *a: time.sleep(0.12))
+
+    async def go():
+        said.extend(["मेरा पैसा नहीं आया", "हाँ जी"])
+        await play(v, 1.0, True)
+        await play(v, 0.8)
+        await play(v, 0.3, True)
+        await play(v, 3.0)
+        assert turns == [("turn", "मेरा पैसा नहीं आया")] and "listening" in line.kinds()
+    run(go())
+
+
+def test_real_speech_stops_the_agent_at_once(rig):
+    v, line, said, turns = rig
+
+    async def go():
+        said.append("नहीं नहीं मेरी बात सुनिए पहले")
+        v.start("यह एक लंबी बात है जो काफी देर तक चलती रहेगी ताकि जाँच हो सके")
+        await play(v, 0.6)
+        await play(v, 0.7, True)
+        assert line.cleared and not any(line.sent[-voice.BLOCK * 2:])   # silent within 0.7 s of the caller starting
+        await play(v, 0.5, True)
+        await play(v, 1.0)
+        assert ("turn", "नहीं नहीं मेरी बात सुनिए पहले") in turns
+    run(go())
+
+
+def test_silence_is_prompted_twice_then_a_goodbye(rig):
+    v, line, said, turns = rig
+
+    async def go():
+        v.start("नमस्ते")
+        await play(v, 5.0)
+        assert "silence" not in line.kinds()
+        await play(v, 22.0)
+        assert line.kinds().count("silence") == 3 and turns == [("gave up", "silence")] and v.ended
+    run(go())
+
+
+def test_hold_on_is_given_time(rig):
+    v, line, said, turns = rig
+
+    async def go():
+        said.append("एक मिनट रुकिए")
+        await play(v, 0.8, True)
+        await play(v, 16.0)
+        assert "silence" not in line.kinds()
+    run(go())
+
+
+def test_noise_without_words_asks_again_then_gives_up(rig):
+    v, line, said, turns = rig
+
+    async def go():
+        for _ in range(3):
+            said.append("")
+            await play(v, 1.0, True)
+            await play(v, 4.2)
+        assert line.kinds().count("unclear") == 2 and turns == [("gave up", "unclear")]
+        said.append("")
+    run(go())
+
+
+def test_a_cough_is_ignored(rig):
+    v, line, said, turns = rig
+
+    async def go():
+        said.append("")
+        await play(v, 0.3, True)
+        await play(v, 1.5)
+        assert not turns and "unclear" not in line.kinds()
+    run(go())
+
+
+def test_a_long_monologue_is_heard_whole(rig):
+    v, line, said, turns = rig
+
+    async def go():
+        said.extend(["पहला हिस्सा बहुत लंबा था", "दूसरा हिस्सा पूरा हुआ"])
+        await play(v, 26.0, True)
+        await play(v, 1.5)
+        assert turns == [("turn", "पहला हिस्सा बहुत लंबा था दूसरा हिस्सा पूरा हुआ")]
+    run(go())

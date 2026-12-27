@@ -16,6 +16,7 @@ const OUTCOME = {
   ticket_raised: ["Ticket raised", "b-accent"], escalated: ["Escalated to RM", "b-warn"],
   not_understood: ["Not understood", "b-bad"], resolved_by_agent: ["Solved by agent", "b-ok"],
   dropped: ["Dropped", "b-bad"], info_only: ["No issue", ""],
+  callback: ["Call back", "b-warn"], wrong_person: ["Wrong person", ""], no_response: ["No response", "b-bad"],
 };
 const STATUS = { open: ["Open", "b-warn"], in_progress: ["In progress", "b-info"], resolved: ["Resolved", "b-ok"], closed: ["Closed", "b-ok"] };
 const PRIORITY = { critical: "b-bad", high: "b-warn", medium: "b-info", low: "" };
