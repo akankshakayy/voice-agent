@@ -24,16 +24,26 @@ _audio: dict = {}
 
 
 async def caller_voice(text: str) -> bytes:
+    """Kept on disk (data/demo_tests/caller_voice), so a bad network cannot stop a test."""
+    import hashlib
     from app import tts
-    if text not in _audio:
-        for i in range(4):
-            try:
-                raw = await asyncio.wait_for(tts._make(text, CALLER_VOICE["m"]), 6)
-                _audio[text] = voice._trim(await voice._decode(raw))
-                break
-            except Exception:
-                if i == 3:
-                    raise
+    f = os.path.join(voice.ROOT, "data", "demo_tests", "caller_voice", hashlib.sha1(text.encode()).hexdigest()[:20] + ".pcm")
+    if text not in _audio and os.path.exists(f):
+        with open(f, "rb") as fh:
+            _audio[text] = fh.read()
+    for i in range(4):
+        if text in _audio:
+            break
+        try:
+            raw = await asyncio.wait_for(tts._make(text, CALLER_VOICE["m"]), 15)
+            _audio[text] = voice._trim(await voice._decode(raw))
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            with open(f, "wb") as fh:
+                fh.write(_audio[text])
+        except Exception:
+            if i == 3:
+                raise
+            await asyncio.sleep(1)
     return _audio[text]
 
 

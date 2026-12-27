@@ -524,7 +524,7 @@ def _flow_step(call, ts, text, step, lang, conf=None):
             slots.setdefault("issue_detail", note[:300])
             db.update("calls", cid, slots_json=slots)
         summary = (call.get("summary") or "") + (f" Message for the RM: {note[:200]}" if note else "")
-        return _settle(_call(cid), ts, "escalate", "", {"escalation_reason": step["why"], "summary": summary.strip() or None,
+        return _settle(_call(cid), ts, "escalate", "", {"escalation_reason": step["why"], "summary": summary.strip() or None, "said": text,
                                                        "sentiment": "angry" if step.get("angry") else call.get("sentiment")})
     _log_turn(cid, "csp", text, ts, stt_confidence=conf, engine="system")
     if do == "settle":
@@ -564,10 +564,20 @@ def _flow_finish(call, ts, action, reply, d):
     return _settle(call, ts, action, reply, d)
 
 
-def _still_on(call, ts, said):
+def _settled_key(call, action, angry):
+    """The problem already settled on this call that this line belongs to, else None."""
+    topics = callflow.get(call).get("topics") or {}
+    key = call.get("card_id") or ("rm" if action == "escalate" else None)
+    if key in topics:
+        return key
+    with_ticket = [k for k, t in topics.items() if t["no"]]
+    return with_ticket[-1] if angry and not call.get("card_id") and with_ticket else None   # still upset about the last one
+
+
+def _still_on(call, ts, said, key, angry=False):
     """The caller goes on about a problem already settled on this call: added to its ticket, never a second ticket."""
-    cid, lang, f, card = call["id"], call.get("lang"), callflow.get(call), call["card_id"]
-    t = f["topics"][card]
+    cid, lang, f = call["id"], call.get("lang"), callflow.get(call)
+    t = f["topics"][key]
     if t["no"]:
         row = db.q("SELECT id, summary FROM tickets WHERE ticket_no=?", (t["no"],), one=True)
         db.update("tickets", row["id"], summary=f"{row['summary']} Also said: {said[:200]}"[:1500])
@@ -582,7 +592,11 @@ def _still_on(call, ts, said):
             f["phase"] = "more"
             callflow.put(cid, f)
             return _flow_say(call, ts, None, i18n.t("still_urgent", lang, rm=_rm_first(call)))
-        reply = i18n.t("still_ticket", lang, no=_speak(t["no"]), rm=_rm_first(call))
+        if angry:                                        # the same ticket, now urgent
+            db.update("tickets", row["id"], escalated=1, priority="high", escalation_reason="CSP sounded angry / frustrated")
+            db.update("calls", cid, sentiment="angry", escalation_reason="CSP sounded angry / frustrated")
+            f["outcome"] = "escalated"
+        reply = i18n.t("angry_noted" if angry else "still_ticket", lang, no=_speak(t["no"]), rm=_rm_first(call))
     else:
         _add_open_item(cid, f"CSP also said: {said[:150]}")
         reply = i18n.t("still_noted", lang, rm=_rm_first(call))
@@ -596,8 +610,10 @@ def _settle(call, ts, action, reply, d):
     cid, lang, f = call["id"], call.get("lang"), callflow.get(call)
     rm, ticket = _rm_first(call), None
     topics = dict(f.get("topics") or {})
-    if (topics.get(call.get("card_id")) or {}).get("no") and action in ("create_ticket", "escalate") and d.get("sentiment") != "angry":
-        return _still_on(call, ts, d.get("summary") or "")
+    angry = d.get("sentiment") == "angry"
+    key = _settled_key(call, action, angry) if action in ("create_ticket", "escalate") else None
+    if key and topics[key]["no"]:
+        return _still_on(call, ts, d.get("said") or d.get("summary") or "", key, angry)
     if action in ("create_ticket", "escalate"):
         ticket = _create_ticket(call, ts, escalated=action == "escalate", reason=d.get("escalation_reason"), summary=d.get("summary"))
         integrations.ticket_created(ticket["id"])
@@ -621,8 +637,9 @@ def _settle(call, ts, action, reply, d):
     order = ["escalated", "ticket_raised", "resolved_by_agent", "info_only"]
     f["outcome"] = min([x for x in (f.get("outcome"), outcome) if x], key=order.index)
     f["done"] = list(f.get("done") or []) + [call.get("card_id")]
-    if call.get("card_id") and call["card_id"] != "off_tree" and action != "resolved_by_agent":
-        f["topics"] = {**topics, call["card_id"]: {"no": ticket["ticket_no"] if ticket else ""}}
+    key = call.get("card_id") or ("rm" if action == "escalate" else None)
+    if key and key != "off_tree" and action != "resolved_by_agent":
+        f["topics"] = {**topics, key: {"no": ticket["ticket_no"] if ticket else ""}}
     if ticket:
         f["tickets"] = list(f.get("tickets") or []) + [ticket["ticket_no"]]
         db.update("calls", cid, ticket_id=ticket["id"])
@@ -808,8 +825,8 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
         res["turn"] = info
         return res
     db.update("calls", call_id, misunderstood_streak=0)
-    if full and fresh and call.get("card_id") in (callflow.get(call).get("topics") or {}) and d.get("sentiment") != "angry":
-        res = _still_on(call, ts, text)                  # more about a problem that already has its ticket
+    if full and fresh and call.get("card_id") in (callflow.get(call).get("topics") or {}):
+        res = _still_on(call, ts, text, call["card_id"], d.get("sentiment") == "angry")                  # more about a problem that already has its ticket
         res["turn"] = info
         return res
 

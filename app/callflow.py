@@ -114,15 +114,21 @@ def last_question(call_id: int) -> str:
     return qs[-1].strip() if qs else ""
 
 
-_MORE_TO_SAY = re.compile(r"\?|लेकिन|मगर|पर पहले|एक और|क्या |कब|कैसे|कितन|क्यों|कौन|बता|\b(but|what|when|how|why|which|one more|lekin|kab|kaise|kitn|kyu|bata)", re.I)
+_MORE_TO_SAY = re.compile(r"\?|लेकिन|मगर|पर पहले|एक और|क्या |कब|कैसे|कितन|क्यों|कौन|बताइए|बताओ|बता दी|बता दो|\b(but|what|when|how|why|which|one more|lekin|kab|kaise|kitn|kyu|bata)", re.I)
 
 
 def finished(text: str) -> bool:
     """"नहीं जी, अब कुछ नहीं चाहिए, बस यही दो बातें थीं, धन्यवाद": nothing more is wanted, however long the sentence."""
     if len(text.split()) <= 7:
         return no(text) or bool(NOTHING_ELSE.search(text))
+    if _MORE_TO_SAY.search(text):
+        return False
+    if re.search(r"और कुछ नहीं|कुछ (भी )?नहीं चाहिए|बस इतना ही|बस यही (था|थी)|nothing else|that.?s all|aur kuch nahi", text, re.I):
+        return True
+    if re.search(r"(धन्यवाद|शुक्रिया|thank you|thanks|dhanyavaad)[\s,।.!]*(जी|मैडम|मैम|सर|ma'?am|sir)?[\s,।.!]*$", text, re.I):
+        return True
     return bool(re.match(r"[\s,।.]*((जी|ठीक है|अच्छा|ok|okay|ji|theek hai)[\s,।.]+)*(नहीं|नही|बस|no\b|nahi|nothing|bas\b|कुछ नहीं)", text, re.I)
-                and NOTHING_ELSE.search(text) and not _MORE_TO_SAY.search(text))
+                and NOTHING_ELSE.search(text))
 
 
 def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:

@@ -278,3 +278,32 @@ def test_a_dead_brain_session_is_replaced(monkeypatch):
     monkeypatch.setattr(e, "_session_for", lambda *a: pool.pop(0))
     monkeypatch.setattr(e, "_system_prompt", lambda s, split=False: ("a", "b"))
     assert e.ClaudeCodeEngine(mode="session").decide({"id": 1, "slots": {}}, "हाँ")["reply"].startswith("ठीक है जी")
+
+
+def test_an_upset_caller_gets_one_ticket_not_many(call, monkeypatch):
+    call.start()
+    angry = {**W, "sentiment": "angry", "action": "escalate"}
+    brain(monkeypatch, W, *[angry] * 6)
+    call.say("25000 का withdrawal कल सुबह 11 बजे से नहीं आया, wallet से कट गया")
+    call.say("हाँ सही है")
+    r = [call.say(x) for x in ("मेरा पैसा खा गए, जवाब दीजिए", "हर बार बस number दे रही हो, पैसा कहाँ है", "मुझे अभी जवाब चाहिए")]
+    t = db.q("SELECT escalated, priority FROM tickets WHERE call_id=?", (call.row()["id"],))
+    assert len(t) == 1 and t[0]["escalated"] and t[0]["priority"] == "high"
+    assert len({x["reply"] for x in r}) == 3 and r[-1]["ended"] and call.row()["outcome"] == "escalated"
+
+
+def test_a_different_problem_after_the_first_still_gets_its_own_ticket(call, monkeypatch):
+    call.start()
+    brain(monkeypatch, W, {"use_case": "biometric_scanner_issue", "slots": {"error_message": "device not found", "device": "Mantra", "issue_detail": "x"}})
+    call.say("25000 का withdrawal कल सुबह 11 बजे से नहीं आया, wallet से कट गया")
+    call.say("हाँ सही है")
+    call.say("मेरा fingerprint scanner Mantra वाला नहीं चल रहा, device not found आता है")
+    assert (callflow.get(agent._call(call.row()["id"])).get("topics") or {}).keys() >= {"withdrawal_not_received"}
+    assert agent._call(call.row()["id"])["card_id"] == "biometric_scanner_issue"
+
+
+def test_a_long_thank_you_ends_the_call():
+    assert callflow.finished("नहीं जी, बस इतना ही। Ticket मिल गया है, team का call आने पर मैं customer को बता दूँगी। धन्यवाद जी।")
+    assert callflow.finished("जी, आपने ठीक से note कर लिया है, अब मैं call का इंतज़ार करूँगी। धन्यवाद जी।")
+    assert callflow.finished("ठीक है जी, धन्यवाद। बस इतना ही, और कुछ नहीं चाहिए।")
+    assert not callflow.finished("धन्यवाद जी, लेकिन पैसा कब तक आएगा ये बताइए, customer रोज़ पूछता है")
