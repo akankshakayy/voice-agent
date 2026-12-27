@@ -281,7 +281,7 @@ _HI_HINTS = {"hai", "hain", "mera", "meri", "nahi", "nahin", "kya", "ho", "gaya"
 
 
 def _words(text: str) -> list[str]:
-    return re.findall(r"[a-zA-Z']+|[ऀ-ॿ]+|[؀-ۿ]+", text.lower())
+    return re.findall(r"[a-zA-Z']+|[\u0900-\u0963\u0966-\u097F]+|[؀-ۿ]+", text.lower())
 
 
 def choice(text: str) -> str | None:
@@ -311,6 +311,8 @@ def guess_strict(text: str) -> str | None:
         return None
     dev = sum(bool(re.search(r"[\u0900-\u097F]", x)) for x in w)
     if dev >= 3 and dev >= len(w) / 2:
+        return "hi"
+    if dev == 0 and sum(x in _HI_HINTS for x in w) >= 3:     # "Haan ji, 25000 ka tha": Hindi in English letters
         return "hi"
     if dev == 0 and sum(x in _EN_HINTS for x in w) >= 3 and not any(x in _HI_HINTS for x in w):
         return "en"

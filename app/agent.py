@@ -231,9 +231,21 @@ def tts_sentences(text):
 
 def _echo(sentence, heard):
     """The sentence only says the caller's own words back ("समझ गई जी। login password lock हो गया है।")."""
-    w = [x for x in re.findall(r"[\w\u0900-\u097F]+", sentence.lower())]
-    said = set(re.findall(r"[\w\u0900-\u097F]+", heard.lower()))
+    w = [x for x in re.findall(r"[\w\u0900-\u0963\u0966-\u097F]+", sentence.lower())]
+    said = set(re.findall(r"[\w\u0900-\u0963\u0966-\u097F]+", heard.lower()))
     return len(w) >= 3 and sum(x in said for x in w) >= 0.7 * len(w)
+
+
+def _topic_words(card_id) -> set:
+    return {w for w in re.findall(r"[a-z]{4,}", ((cards.get(card_id) or {}).get("title") or "").lower())} - {"with", "from", "that", "this", "reached"}
+
+
+def _named_other(card, raised, text):
+    """Of two problems the caller raised, the one these words name ("login वाला password") when it is not the current one."""
+    said = set(re.findall(r"[a-z]{4,}", text.lower()))
+    if len(text.split()) > 12 or said & _topic_words(card["id"]):
+        return None
+    return next((u for u in raised if u != card["id"] and cards.get(u) and said & _topic_words(u)), None)
 
 
 def _control_turn(call, d, state, eng, heard, text, lang):
@@ -249,6 +261,10 @@ def _control_turn(call, d, state, eng, heard, text, lang):
                                                               for y in cards.details(x))), uc)
         d.setdefault("slots", {})
         d["slots"] = {**(d["slots"] or {}), "ticket_ref": ref}
+    if callflow.on(call) and card and uc == card["id"] and not callflow.get(call).get("done") and \
+            (other := _named_other(card, ctl.get("seen_other") or {}, text)):
+        uc, d["reply"], d["action"] = other, i18n.t("ack_ok", lang), "continue"      # the caller chooses which goes first
+        d["slots"] = {k: v for k, v in (d.get("slots") or {}).items() if k not in (call.get("slots") or {})}
     if uc in cards.load() and (not card or uc != card["id"]):
         card = cards.get(uc)
         old, both = call.get("card_id"), dict(ctl.get("seen_other") or {})
@@ -439,7 +455,7 @@ def prepare_turn(call_id, text, on_reply=None):
         step = callflow.before({**call, "turn_count": call["turn_count"] + 1}, text, lang, dry=True)
         if step and step.get("do") not in (None, "new_topic"):
             return
-        text = step["text"] if step else callflow.mask(text)[0]
+        text = step["text"] if step else callflow.clean(call_id, text)[0]
         if step and step.get("do") == "new_topic":
             call = {**call, "card_id": step.get("card"), "control_json": None, "slots": {}, "intent": None}
         if _has(text, HUMAN_REQUEST) or not call["csp_id"] and _csp_code(text):
@@ -744,7 +760,7 @@ def handle_turn(call_id, text, stt_confidence=None, ts=None):
             db.update("calls", call_id, lang=lang)
             call = _call(call_id)
         step = callflow.before(call, text, lang)
-        said = text = callflow.mask(text)[0]
+        said = text = callflow.clean(call_id, text)[0]
         if step and step.get("do") == "new_topic":
             _reset_topic(call)
             if step.get("card"):

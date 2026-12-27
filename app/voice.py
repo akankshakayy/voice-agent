@@ -98,7 +98,7 @@ async def _small(wav: bytes) -> tuple[str, bytes, str]:
 def _fix_words(text: str) -> str:
     """"RM" is often written down as "RN" or "आर एन", "OTP" as "OTT"; nobody on these calls means anything else."""
     text = re.sub(r"(?<![A-Za-z])(OTT|OTB|O\.T\.P\.?)(?![A-Za-z])", "OTP", text)
-    return re.sub(r"(?<![A-Za-z])RN(?![A-Za-z])|(?<![\u0900-\u097F])(आर ?एन|आरएम|आर एम)(?![\u0900-\u097F])", "RM", text)
+    return re.sub(r"(?<![A-Za-z])RN(?![A-Za-z])|(?<![\u0900-\u0963\u0966-\u097F])(आर ?एन|आरएम|आर एम)(?![\u0900-\u0963\u0966-\u097F])", "RM", text)
 
 
 def _sarvam_hear(file: tuple[str, bytes, str], code: str) -> str:
@@ -543,7 +543,7 @@ class VoiceCall:
             self.timing["brain_ms"] = round((self.clock - self.last_voice) * 1000)
             self.pieces, self.prep, self.nudges, self.unclear = [], None, 0, 0
             self.wait_s = HOLD_S if tt.asks_to_hold(text) else SILENCE_S
-            self._emit({"type": "caller", "text": callflow.mask(text)[0]})
+            self._emit({"type": "caller", "text": callflow.clean(self.call_id, text)[0]})
             self.committing = asyncio.ensure_future(asyncio.to_thread(agent.handle_turn, self.call_id, text))
 
     async def _piece_ready(self, p):

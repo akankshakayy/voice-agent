@@ -10,10 +10,10 @@ NUMBER_MS = 1300        # digits are often read out in groups
 BARGE_MS = 450          # this much speech over the agent: it goes quiet at once, then the words decide
 SURE_MS = 1100          # longer than any "हाँ जी": a real interruption whatever the words are
 
-_W = r"[\w\u0900-\u097F]+"
-_CLEAN = re.compile(r"[^\w\s\u0900-\u097F]")
+_W = r"[\w\u0900-\u0963\u0966-\u097F]+"
+_CLEAN = re.compile(r"[^\w\s\u0900-\u0963\u0966-\u097F]")
 # Listening noises: never a turn while the agent is speaking
-_BACK = set("हाँ हां हा हम्म हम हूँ हूं हुं जी अच्छा ओके ठीक है सही बिल्कुल haan han ha hmm hm mm mhm ji jee achha accha acha ok okay "
+_BACK = set("हाँ हां हा हाजी हांजी हाँजी जीजी हु हुँ hanji haanji हम्म हम हूँ हूं हुं जी अच्छा ओके ठीक है सही बिल्कुल haan han ha hmm hm mm mhm ji jee achha accha acha ok okay "
             "theek thik hai sahi yes yeah right sure uh huh".split())
 _NOT_BACK = re.compile(r"नहीं|मत|रुक|सुन|nahi|ruk|sun|wait|stop|hello|हेलो|हैलो")
 # Last words after which a Hindi/English sentence goes on

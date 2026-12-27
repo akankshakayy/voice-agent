@@ -13,18 +13,18 @@ import re
 
 from . import cards, db, i18n, spoken
 
-_Y = r"(हाँ|हां|हा|जी|haan|han|ha|ji|yes|yeah|yep|ok|okay|ओके|यस|सही|ठीक|बिल्कुल|bilkul|sahi|theek|thik|correct|right|sure|बोल रहा हूँ|बोल रही हूँ|bol raha|bol rahi|speaking)"
+_Y = r"(हाँ|हां|हा|जी|हाजी|हांजी|हाँजी|haanji|hanji|haan|han|ha|ji|yes|yeah|yep|ok|okay|ओके|यस|सही|ठीक|बिल्कुल|bilkul|sahi|theek|thik|correct|right|sure|बोल रहा हूँ|बोल रही हूँ|bol raha|bol rahi|speaking)"
 _N = r"(नहीं|नही|ना|nahi|nahin|nai|no|nope|नो|गलत|galat|wrong|not)"
-_END = r"(?![\w\u0900-\u097F])"
-_BEG = r"(?<![\w\u0900-\u097F])"
+_END = r"(?![\w\u0900-\u0963\u0966-\u097F])"
+_BEG = r"(?<![\w\u0900-\u0963\u0966-\u097F])"
 YES, NO = re.compile(_BEG + _Y + _END, re.I), re.compile(_BEG + _N + _END, re.I)
-_LEAD_YES = re.compile(r"^[\s,।.]*((हाँ|हां|जी|haan|han|ji|yes|yeah|hello|हेलो|हैलो|नमस्ते|namaste|बोल रहा हूँ|बोल रही हूँ|सही)[\s,।.!]*)+", re.I)
+_LEAD_YES = re.compile(r"^[\s,।.]*((हाँ जी|हाँ|हां|हाजी|हांजी|हाँजी|जी|haan|han|ji|yes|yeah|hello|हेलो|हैलो|नमस्ते|namaste|बोल रहा हूँ|बोल रही हूँ|सही)[\s,।.!]*)+", re.I)
 NOTHING_ELSE = re.compile(r"(बस|इतना ही|धन्यवाद|शुक्रिया|कुछ नहीं|और नहीं|रखता हूँ|रखती हूँ|bas\b|itna hi|dhanyavaad|dhanyawad|shukriya|thank|"
                           r"kuch nahi|nothing|that.?s all|bye|बाय)", re.I)
 
 _SECRET = r"(otp|ओटीपी|ओ टी पी|\bpin\b|पिन|password|पासवर्ड|cvv|सीवीवी|aadhaar|aadhar|adhar|आधार|debit card|card number|कार्ड नंबर|account number|खाता नंबर|अकाउंट नंबर|account no)"
 # Speech-to-text writes a read-out number as "4,82,913", "4566. 6789 1234" or "चार आठ दो नौ"
-_NUM = r"(?:" + "|".join(sorted((re.escape(w) for w, n in spoken.WORDS.items() if n < 100 and w not in ("do", "to")), key=len, reverse=True)) + r")(?![\w\u0900-\u097F])"
+_NUM = r"(?:" + "|".join(sorted((re.escape(w) for w, n in spoken.WORDS.items() if n < 100 and w not in ("do", "to")), key=len, reverse=True)) + r")(?![\w\u0900-\u0963\u0966-\u097F])"
 _DIGITS = r"((?:\d[\s,.।-]*){3,}|(?:(?:\d+|" + _NUM + r")[\s,.।-]*){4,})"
 _SECRET_VALUE = re.compile(_SECRET + r"([^।?!]{0,30}?)" + _DIGITS, re.I)
 _VALUE_SECRET = re.compile(r"((?:\d[\s-]?){4,})([^।.?!\d]{0,15})" + _SECRET, re.I)
@@ -82,6 +82,19 @@ def mask(text: str) -> tuple[str, bool]:
     return (out, True) if out != text.strip() else (text, False)
 
 
+_LONG_NUMBER = re.compile(r"(?:\d[\s,.।-]*){6,}")
+
+
+def clean(call_id: int, text: str) -> tuple[str, bool]:
+    """mask(), and right after a secret was refused any long number too: speech-to-text may lose the word "Aadhaar"."""
+    out, found = mask(text)
+    if not found and _LONG_NUMBER.search(text):
+        last = db.q("SELECT text FROM turns WHERE call_id=? AND role='agent' ORDER BY id DESC LIMIT 1", (call_id,), one=True)
+        if last and any(last["text"].startswith(i18n.t("secret", l)[:30]) for l in ("hi", "en")):
+            return _LONG_NUMBER.sub("[hidden] ", text).strip(), True
+    return out, found
+
+
 def greeting(call, csp, lang) -> str:
     return i18n.t("flow_greet", lang, name=csp["name"].split()[0]) if csp else i18n.t("flow_greet_unknown", lang)
 
@@ -90,6 +103,12 @@ def language(call: dict, text: str, lang: str) -> str:
     """Follow the caller: a full English sentence on a Hindi call, or Hindi on an English one, switches the call."""
     en = i18n.guess_strict(text)
     return en if en and en != lang and lang in ("hi", "en") else lang
+
+
+_ROMAN = {"kal": "कल", "aaj": "आज", "aj": "आज", "parso": "परसों", "parson": "परसों", "subah": "सुबह", "dopahar": "दोपहर", "dopehar": "दोपहर",
+          "shaam": "शाम", "sham": "शाम", "raat": "रात", "baje": "बजे", "bje": "बजे", "karib": "करीब", "kareeb": "करीब", "ko": "को", "ke": "के",
+          "tarikh": "तारीख", "hazaar": "हज़ार", "hazar": "हज़ार", "somvar": "सोमवार", "mangalvar": "मंगलवार", "budhvar": "बुधवार",
+          "guruvar": "गुरुवार", "shukravar": "शुक्रवार", "shanivar": "शनिवार", "ravivar": "रविवार"}
 
 
 def readback(card: dict | None, slots: dict, lang: str) -> str:
@@ -109,6 +128,8 @@ def readback(card: dict | None, slots: dict, lang: str) -> str:
             if not m:
                 continue
             v = f"{m.group(0).replace(',', '')} {'rupees' if lang == 'en' else 'रुपये'}"
+        elif lang != "en":                               # Roman Hindi would be read out as English
+            v = re.sub(r"[A-Za-z]+", lambda m: _ROMAN.get(m.group(0).lower(), m.group(0)), v)
         parts.append(f"{r['en' if lang == 'en' else 'hi']} {v}")
     return ", ".join(parts[:4])
 
@@ -142,6 +163,7 @@ def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
     """What the app answers itself. Returns {"reply", "do": continue|rm|callback|end|identify|settle, ...}, or
     {"text": ...} to pass a changed line on to the cards, or None. dry=True changes nothing (app/agent.prepare_turn)."""
     f, cid = get(call), call["id"]
+    text = re.sub(r"(?<=[िइ])ये(?![\u0900-\u0963\u0966-\u097F])", "ए", text)       # दीजिये, बताइये: the same words as दीजिए, बताइए
 
     def put(cid, f):  # noqa: F811 - a dry run must not move the call on
         if not dry:
@@ -156,7 +178,7 @@ def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
         return last_question(cid) or t("go_on")
 
     # 1. Secrets: before anything else
-    if mask(text)[1]:
+    if clean(cid, text)[1]:
         return say(f"{t('secret')} {back()}")
     if _SECRET_OFFER.search(text):
         return say(f"{t('secret')} {back()}")

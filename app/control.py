@@ -97,7 +97,7 @@ def asks_about(question: str, detail: dict) -> bool:
     if fam and re.search(_KEY_WORDS[fam], q, re.I):
         return True
     own = f"{detail.get('ask_hi', '')} {detail.get('ask_en', '')} {detail.get('label', '')}".lower()
-    words = {w for w in re.findall(r"[\wऀ-ॿ]{3,}", own)} - _STOP
+    words = {w for w in re.findall(r"[\w\u0900-\u0963\u0966-\u097F]{3,}", own)} - _STOP
     hits = sum(w in q for w in words)
     return hits >= 2 or (len(words) == 1 and hits == 1)
 

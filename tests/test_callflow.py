@@ -335,3 +335,45 @@ def test_secrets_as_speech_to_text_writes_them_are_hidden(text, digits):
 @pytest.mark.parametrize("text", ["मेरा 25,000 का withdrawal कल 11 बजे से नहीं आया", "OTP नहीं आ रहा है, दो बार try किया", "एक दो तीन बार call किया मैंने"])
 def test_ordinary_numbers_are_kept(text):
     assert callflow.mask(text) == (text, False)
+
+
+def test_the_caller_chooses_which_problem_goes_first(call, monkeypatch):
+    call.start()
+    both = {"use_case": "withdrawal_not_received", "other_use_cases": ["login_locked"], "reply": "समझ गई जी। क्या पैसा वॉलेट से कट गया है?"}
+    brain(monkeypatch, both, {"use_case": "withdrawal_not_received", "reply": "माफ़ कीजिए जी। क्या पैसा वॉलेट से कट गया है?"})
+    call.say("मेरा login password lock हो गया है और withdrawal का पैसा भी नहीं आया")
+    r = call.say("Login वाला password.")
+    assert agent._call(call.row()["id"])["card_id"] == "login_locked" and "वॉलेट" not in r["reply"] and "?" in r["reply"]
+
+
+def test_roman_time_words_are_read_out_in_hindi():
+    from app import cards
+    out = callflow.readback(cards.get("withdrawal_not_received"), {"amount": "10000", "request_time": "kal dopahar 2 baje"}, "hi")
+    assert "कल दोपहर 2 बजे" in out
+
+
+def test_bare_digits_after_a_refused_secret_are_hidden_too(call):
+    call.start()
+    assert "मत बताइए" in call.say("मेरा OTP है 4,82,913 लिख लीजिए")["reply"]
+    assert "मत बताइए" in call.say("6, 7, 8, 9, 1, 2, 3, 4, 5, 6.")["reply"]
+    said = " ".join(x["text"] for x in db.q("SELECT text FROM turns WHERE call_id=? AND role='csp'", (call.row()["id"],)))
+    assert "913" not in said and "6, 7" not in said
+
+
+def test_asking_for_an_otp_in_the_other_spelling(call):
+    call.start()
+    assert "OTP" in call.say("मुझे मेरा OTP बता दीजिये।")["reply"]
+
+
+@pytest.mark.parametrize("text", ["हाँ", "हाँ।", "जी।", "हाजी.", "सही।", "सही है।", "ठीक है।", "Yes.", "हाँ जी।"])
+def test_yes_as_speech_to_text_writes_it(text):
+    from app import turntaking
+    assert callflow.yes(text) and not callflow.no(text) and (turntaking.is_backchannel(text) or text)
+
+
+def test_no_with_a_full_stop():
+    assert callflow.no("नहीं।") and callflow.finished("नहीं।") and not callflow.yes("नहीं।")
+
+
+def test_roman_hindi_turns_an_english_call_back_to_hindi():
+    assert i18n.guess_strict("Haan ji, 25. ₹25000 ka tha.") == "hi" and i18n.guess_strict("Yes, the money was deducted from my wallet.") == "en"
