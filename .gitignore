@@ -4,7 +4,7 @@ data/
 .env
 evals/audio/*
 !evals/audio/.gitkeep
-evals/results/
+evals/results
 evals/candidates.csv
 
 # Eko-internal documents: share them directly, not through GitHub
@@ -23,7 +23,7 @@ docs/*.xlsx
 *.sqlite*
 evals/synthetic_cases.csv
 .env.local
-evals/stt_console/audio/
+evals/stt_console/audio
 
 # This repo is PUBLIC: code only (CLAUDE.md)
 /data

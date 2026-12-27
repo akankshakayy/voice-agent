@@ -11,7 +11,7 @@ Never commit:
 - real names or phone numbers of CSPs, DCs, RMs, employees or customers, also in docs, tests and commit messages
 
 In examples and tests use `9876543210`, the test CSPs (`TST01004`, `90000001xx`) and made-up names.
-Data lives outside the project folder. Docs say *where* a secret is kept, never what it is.
+Data lives outside the project folder: `~/eko-sahayak-private/data` (`data` in the project is a link to it) and `~/eko-sahayak-private/data-from-other-folders`. Docs say *where* a secret is kept, never what it is.
 
 ## Which database is the real one
 **The live database on the server is the only source of truth**: `EKO_DB_PATH` in the app's container (`/app/data`, the persistent
