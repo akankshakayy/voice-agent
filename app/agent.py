@@ -230,13 +230,30 @@ def _just_gone(value: str, today: int | None = None) -> bool:
     return bool(m) and 12 < int(m[1]) < today and not re.search(r"अगले|next|जनवरी|january", value, re.I)
 
 
+# Something else the caller is worried about, said beside the answer. "customer के पास पैसे नहीं हैं" is a reason, not this.
+_SIDE = [(re.compile(r"commission|कमीशन|कमिशन|incentive|इंसेंटिव", re.I), "commission"),
+         (re.compile(r"पैसा|पैसे|payment|पेमेंट|रकम|amount", re.I), "पैसे")]
+_SIDE_BAD = re.compile(r"नहीं (आया|आई|आये|आए|आ रहा|आ रहे|मिला|मिली|मिले|मिल रहा|हुआ)|कट (गया|के|कर|गए|गये|रहा)|काट|कब|वापस|फँस|फंस|अटक|कम (आया|मिला)|कहाँ", re.I)
+_DATE = re.compile(r"(\d{1,2}\s*(तारीख|तारिख|date)|परसों|(?<![\w\u0900-\u0963])(आज|कल)(?![\w\u0900-\u0963])|(इस |इसी )?महीने (के|की) (आखिरी? ?(दिन|तारीख)?|अंत|end)|(सोम|मंगल|बुध|गुरु|शुक्र|शनि|रवि)वार)(\s*(सुबह|दोपहर|शाम|रात))?(\s*तक)?", re.I)
+
+
+def _split_side(text: str) -> tuple[str, str]:
+    """("पैसे", what is left of the line) when the caller raises a money worry, else ("", the line)."""
+    parts = [x for x in re.split(r"[।?!]|(?<![\w\u0900-\u0963])(?:लेकिन|मगर|पर|but|lekin)(?![\w\u0900-\u0963])", text) if x and x.strip(" ,.")]
+    about = next((name for x in parts if _SIDE_BAD.search(x) for r, name in _SIDE if r.search(x)), "")
+    return (about, "। ".join(x.strip(" ,.") for x in parts if not any(r.search(x) for r, _ in _SIDE))) if about else ("", text)
+
+
 def _hear_details(card, slots, text) -> dict:
     """DEMO_SCOPE: details the caller already said in passing ("login password lock" = login password), figures as digits,
     and what one answer says about another (a link that does not open = not uploaded)."""
     slots, heard = dict(slots), spoken.normalize(text)
     missing = lambda k: not str(slots.get(k) or "").strip()  # noqa: E731
+    rest = spoken.normalize(_split_side(text)[1])
     for d in cards.details(card):
         k = d["key"]
+        if k.endswith("_by") and missing(k) and (m := _DATE.search(rest)) and m[0].endswith("तक") and not cards._NOT.search(rest):
+            slots[k] = m[0]                              # said along with something else: never asked again
         if d.get("digits") and not missing(k):
             slots[k] = _count_words(str(slots[k])) if d["digits"] == "count" else spoken.normalize(str(slots[k]))
         if d.get("valid") and not missing(k) and slots[k] != control.UNCLEAR and not re.search(d["valid"], str(slots[k]), re.I):
@@ -277,15 +294,8 @@ def _outside_scope(call, d, ctl, card, uc, text, lang):
             return uc, d
     if card and card["id"] in only and d.get("action") != "escalate" and len(text.split()) >= 3:
         # a question beside the point: noted for the RM, then back to where we were
-        slots = {k: v for k, v in (call.get("slots") or {}).items()}
-        _add_open_item(call["id"], f"CSP also asked: {text[:200]}")
-        d["open_items"] = _call(call["id"])["open_items"]
-        step = control.plan(card, slots, ctl)
-        q = control.fallback(step, lang, "") if "ask" in step else callflow.more_question(call, lang)
-        d.update(action="continue", slots=slots, reply=f"{i18n.t('outside', lang, rm=_rm_first(call))} {q}".strip())
-        if "ask" in step:
-            db.update("calls", call["id"], control_json={**ctl, "last_asked": step["ask"]["key"]})
-        return uc, d
+        d.update(action="continue", slots=dict(call.get("slots") or {}), side=_split_side(text)[0] or "?")
+        return card["id"], None
     ctl["off_tree_asked"] = True
     return "off_tree", None
 
@@ -450,7 +460,16 @@ def _control_turn(call, d, state, eng, heard, text, lang):
     lead = next((x for y in cards.details(card) if y.get("then") and slots.get(y["key"]) and not (call.get("slots") or {}).get(y["key"])
                  and (x := cards.line_for(y["then"], slots))), "") if card and lang != "en" else ""
     if card and card["id"] in cards.scope():
-        if _WHEN.search(heard) and card.get("end_step") == "create_ticket":
+        side = d.get("side") or _split_side(text)[0]
+        if side and (ctl.get("last_asked") not in ("reason", "blocker") or d.get("side")):    # what worries the caller comes first
+            seen_before = side in (ctl.get("sides") or [])
+            if not seen_before:
+                _add_open_item(call["id"], f"CSP also asked: {text[:200]}")
+                ctl["sides"] = list(ctl.get("sides") or []) + [side]
+            d["open_items"] = _call(call["id"])["open_items"]
+            key = "outside" if side == "?" else "side_again" if seen_before else "side_topic"
+            lead = f"{i18n.t(key, lang, topic=side, rm=_rm_first(call))} {lead}".strip()
+        elif _WHEN.search(heard) and card.get("end_step") == "create_ticket":
             lead = f"{i18n.t('when_done', lang)} {lead}".strip()      # their question is answered, never passed over
         elif _REPEAT.search(heard):
             lead = i18n.t("sorry_repeat", lang)
@@ -465,7 +484,7 @@ def _control_turn(call, d, state, eng, heard, text, lang):
         # the brain's question was dropped (or it asked none): the card's own question, no second brain call
         d["reply"] = control.fallback(step, lang, d.get("reply") or i18n.t("ack_ok", lang))
         d["control"]["question_added"] = True
-    probs = control.problems(d.get("reply", ""), step, card, slots, allowed) if card or "ask" in step else []
+    probs = control.problems(d.get("reply", ""), step, card, slots, allowed) if (card or "ask" in step) and not (lead and "ask" in step) else []   # the app's own words need no check
     d["control"]["problems"] = probs
     if probs and card:
         retry = {**state, "control_text": control.instructions(card, slots, ctl, step, lang) +
@@ -557,10 +576,16 @@ _ECHO_WORDS = set("wallet वॉलेट वालेट से का की �
                   "पैसा पैसे paisa se ka ki ke hai tha gaya gayi ho ji haan han yes it was has been the from my".split())
 _DID = set("अभी अब तक किया कर दिया दी पाया पाई हो जाएगा जायेगा जाएंगे जाएँगे लूँगा लूंगा लूँगी लूंगी दूँगा दूंगा दूँगी दूंगी लेंगे देंगे जरूर ज़रूर ठीक मैं हम पूरा पूरे ma'am मैम "
            "बिल्कुल इस महीने बाकी".split())
+_SAID = set("वो वह ये यह complete कंप्लीट कम्पलीट पूरा जायेंगे लेंगे लूंगा होगा करेंगे करूँगा करूंगा करूँगी करूंगी upload अपलोड".split())
 _AMOUNT_WORDS = set("रुपये रुपए रूपये रुपया rupaye rupees rs ₹ का की के था थी थे है जी हाँ हां ji haan ka tha hai it was withdrawal top-up".split())
 _TIME_WORDS = set("तक आज कल परसों सुबह दोपहर शाम रात बजे को के करीब लगभग तारीख ही में था जी हाँ हां सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार "
                   "जनवरी फरवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर aaj kal parso subah dopahar shaam raat baje ko ke karib "
                   "today yesterday morning afternoon evening night at in the am pm o'clock around about".split())
+
+
+def turntaking_yes_no(q):
+    from . import turntaking
+    return turntaking.yes_no_question(q)
 
 
 def _plain_answer(call, text, heard, lang) -> dict | None:
@@ -576,6 +601,18 @@ def _plain_answer(call, text, heard, lang) -> dict | None:
     if not det or (call["slots"] or {}).get(det["key"]) or not (asked.get("asked") or {}).get(det["key"]):
         return None
     heard = re.sub(r"(?<=\d),(?=\d)", "", heard)              # ₹25,000
+    if cards.scope() and det["key"] not in ("reason", "blocker") and (about := _split_side(text))[0]:
+        rest = about[1]
+        d = _plain_answer(call, rest, spoken.normalize(rest), lang) if rest else None
+        if rest and not d and len(rest.split()) > 2:
+            return None                                  # there is an answer in it the brain has to read
+        return d or {"understood": True, "intent": call.get("intent"), "intent_confidence": call.get("intent_confidence") or 0.9,
+                     "use_case": card["id"], "other_use_cases": [], "slots": dict(call["slots"] or {}), "action": "continue",
+                     "reply": i18n.t("ack_ok", lang), "sentiment": call.get("sentiment") or "neutral", "language": lang,
+                     "summary": call.get("summary"), "engine": "card", "model": None, "latency_ms": 0}
+    when = _DATE.search(heard) if cards.scope() else None
+    if when and turntaking_yes_no(det[ask]) and any(x["key"].endswith("_by") for x in cards.details(card)):
+        heard = heard.replace(when[0], " ")              # "हाँ, 31 तारीख तक हो जाएगा": yes; the date is kept by _hear_details
     q, words = det[ask], re.findall(r"[^\s,।.?!]+", heard.lower())
     nums = [w for w in words if re.fullmatch(r"₹?\d+", w)]
     if not words or len(words) > 8:
@@ -602,8 +639,10 @@ def _plain_answer(call, text, heard, lang) -> dict | None:
         if len(nums) == 1 and all(w in _AMOUNT_WORDS or w in nums for w in words) and len(nums[0].strip("₹")) >= 2:
             value = nums[0].strip("₹")
     elif re.search(r"time|date|when|day|_by$", key) and re.search(r"कब|किस दिन|किस तारीख|कितने बजे|when|which day|what time", q, re.I):
+        if when and all(w in _TIME_WORDS or w in _DID or w in _ECHO_WORDS or w in _SAID or re.fullmatch(r"\d{1,2}", w) or w in when[0].split() for w in words):
+            value = when[0]
         rest = [w for w in words if w not in _TIME_WORDS and not re.fullmatch(r"\d{1,2}(:\d\d)?", w)]
-        if not rest and any(w not in ("जी", "हाँ", "हां", "था", "को", "के", "ही", "में") for w in words):
+        if value is None and not rest and any(w not in ("जी", "हाँ", "हां", "था", "को", "के", "ही", "में") for w in words):
             value = text.strip(" ।.")
     if value is None:
         return None
@@ -761,7 +800,7 @@ def _flow_finish(call, ts, action, reply, d):
                          "escalation_reason": d.get("escalation_reason")})
         f.pop("correcting", None)
         callflow.put(call["id"], f)
-        return _flow_say(call, ts, None, f"{d.get('lead') or i18n.t('ack_ok', lang)} {i18n.t('readback', lang, details=details)}", d.get("engine"))
+        return _flow_say(call, ts, None, f"{d.get('lead') or i18n.t('ack_ok', lang)} {i18n.t('readback_short' if cards.scope() else 'readback', lang, details=details)}", d.get("engine"))
     return _settle(call, ts, action, reply, d)
 
 
@@ -838,7 +877,7 @@ def _settle(call, ts, action, reply, d):
     mine = cards.scope().get(call.get("card_id"))
     if mine:                                             # the playbook's own closing words; what was agreed goes to the RM
         if action == "end_call":
-            reply = i18n.t("noted_short", lang)
+            reply = i18n.t("thanks_short", lang)
             _add_open_item(cid, f"{mine['short']}: " + "; ".join(f"{k} = {v}" for k, v in (call["slots"] or {}).items() if not k.startswith("_"))[:300])
         if lang != "en" and action in ("end_call", "create_ticket"):
             reply = f"{reply} {cards.line_for(mine.get('end_say'), call['slots'] or {})}".strip()
@@ -867,7 +906,7 @@ def _settle(call, ts, action, reply, d):
 
 def _goodbye(call, ts):
     f, lang = callflow.get(call), call.get("lang")
-    key = "close_ticket" if f.get("tickets") else "close_noted" if f.get("noted") else "close_plain"
+    key = "close_ticket" if f.get("tickets") else ("close_short" if cards.scope() else "close_noted") if f.get("noted") else "close_plain"
     return _flow_end(call, ts, i18n.t(key, lang, rm=_rm_first(call)), f.get("outcome") or "info_only")
 
 
@@ -918,6 +957,25 @@ def note_interrupted(call_id, heard):
 
 
 def handle_turn(call_id, text, stt_confidence=None, ts=None):
+    if not cards.scope():
+        return _handle_turn(call_id, text, stt_confidence, ts)
+    last = "SELECT id, text FROM turns WHERE call_id=? AND role='agent' ORDER BY id DESC LIMIT 1"
+    before = db.q(last, (call_id,), one=True)
+    res = _handle_turn(call_id, text, stt_confidence, ts)
+    if res.get("reply"):
+        reply = callflow.fresh(callflow.polite(res["reply"]), (before or {}).get("text") or "")
+        if reply != res["reply"]:
+            res["reply"] = reply
+            if (now := db.q(last, (call_id,), one=True)) and now["id"] != (before or {}).get("id"):
+                db.x("UPDATE turns SET text=? WHERE id=?", (reply, now["id"]))
+                res["call"] = public_call(call_id)
+        f = callflow.get(_call(call_id))
+        f["last_full"] = f["last_full"] if reply.startswith(i18n.t("repeat", "hi")) and f.get("last_full") else reply
+        callflow.put(call_id, f)
+    return res
+
+
+def _handle_turn(call_id, text, stt_confidence=None, ts=None):
     ts = ts or db.now()
     call = _call(call_id)
     if call["status"] != "ongoing":

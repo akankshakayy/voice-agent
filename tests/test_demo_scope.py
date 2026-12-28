@@ -113,3 +113,27 @@ def test_target_already_done_is_heard(scope):
 def test_sub_id_said_as_a_correction_wins(scope):
     s = agent._hear_details(scope["login_locked"], {"password_type": "login", "id_type": "main ID"}, "नहीं, सब ID का है।")
     assert s["id_type"] == "sub-ID" and ask(scope["login_locked"], s) == "sub_id"
+
+
+def test_ji_only_after_a_name(scope, monkeypatch):
+    assert callflow.polite("ठीक है जी। Rahul जी आपको call करेंगे। क्या मैं मदद कर सकती हूँ, जी?") == "ठीक है। Rahul जी आपको call करेंगे। क्या मैं मदद कर सकती हूँ?"
+    assert callflow.polite("जी, बताइए।") == "बताइए।" and callflow.polite("जी।") == "अच्छा।"
+    assert callflow.fresh("ठीक है। अब बताइए।", "ठीक है। पहले वाला।") == "अच्छा। अब बताइए।"
+    monkeypatch.delenv("DEMO_SCOPE")
+    assert callflow.polite("ठीक है जी।") == "ठीक है जी।"
+
+
+def test_a_money_worry_beside_the_answer(scope):
+    assert agent._split_side("वो तो हो जाएगा 31 तारीख तक। लेकिन पिछले महीने का जो पैसा मेरा नहीं आया, वह कब आएगा?") == ("पैसे", "वो तो हो जाएगा 31 तारीख तक")
+    assert agent._split_side("मेरा commission कब आएगा?")[0] == "commission"
+    for t in ("customer के पास पैसे नहीं हैं", "link नहीं खुल रहा", "हाँ 31 तारीख तक"):
+        assert agent._split_side(t) == ("", t)
+    s = agent._hear_details(scope["slab_reminder"], {}, "हाँ, 31 तारीख तक हो जाएगा")
+    assert s["commit_by"] == "31 तारीख तक" and s["commitment"] == "yes"
+
+
+def test_what_did_you_say():
+    for t in ("क्या बोल रहे हैं?", "क्या जी?", "फिर से बोलिए", "क्या?"):
+        assert callflow._WHAT.fullmatch(t), t
+    for t in ("क्या मेरा काम हो जाएगा?", "क्या बोल रहे हैं link नहीं खुलता"):
+        assert not callflow._WHAT.fullmatch(t), t

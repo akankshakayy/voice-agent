@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 PORT="${PORT:-8000}"
 set -a; source .env; set +a
 export DEMO_SCOPE="${DEMO_SCOPE-1}" DEMO_DOCUMENT="${DEMO_DOCUMENT-agreement}"   # the five playbooks of app/cards/demo.json; DEMO_SCOPE=0: the full agent
+export VOICE_NAME="${VOICE_NAME-sarvam:priya}"   # sarvam:priya|ritu|neha|pooja|simran|kavya; VOICE_NAME= : Microsoft Edge
 export DEV_MODE=1 REAL_CSP_CALLS=0 CLAUDE_CLI_SPARE=1 CLAUDE_CLI_TIMEOUT=9 RECORDINGS_PAUSE=1 LLM_PROVIDER=claude-code
 
 if [ "${1:-run}" = "check" ]; then
@@ -36,7 +37,7 @@ show("disk space", shutil.disk_usage(".").free > 2e9, f"{shutil.disk_usage('.').
 r, s, e = timed(lambda: subprocess.run(["claude", "-p", "Say ok", "--model", "haiku"], capture_output=True, text=True, timeout=40, cwd="/tmp"))
 show("brain (Claude CLI)", bool(r and r.returncode == 0 and r.stdout.strip()), e or f"{s:.1f} s including start-up")
 line = f"मेरा wallet से withdrawal का पैसा bank में नहीं आया"
-pcm, s, e = timed(lambda: asyncio.run(voice._first_voice(line, "hi", "hi-IN-SwaraNeural")))
+pcm, s, e = timed(lambda: asyncio.run(voice._first_voice(line, "hi", voice.voice_name("hi"))))
 show("voice", bool(pcm), e or f"{s:.1f} s")
 if pcm:
     pcm = asyncio.run(voice._decode(pcm))

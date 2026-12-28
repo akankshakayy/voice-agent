@@ -24,9 +24,9 @@ NO = "नहीं जी, बस इतना ही, धन्यवाद"
 OUT = r"नोट कर"
 
 
-def case(card, says, *, purpose=None, want=None, back=None, end=("info_only",), hon=None, outside=0, never=None):
+def case(card, says, *, purpose=None, want=None, back=None, end=("info_only",), hon=None, outside=0, never=None, side=None):
     """says: [(what the agent's last line matches, the caller's words)], each used once, first match first."""
-    return dict(card=card, says=says, purpose=purpose, want=want or {}, back=back, end=end, hon=hon, outside=outside, never=never)
+    return dict(card=card, says=says, purpose=purpose, want=want or {}, back=back, end=end, hon=hon, outside=outside, never=never, side=side)
 
 
 D, S, P = "pending_documents", "slab_target", "slab_simple"
@@ -48,6 +48,10 @@ CASES = {
                    purpose=S, back="5 enrolment"),
     "slab-4": case("slab_reminder", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "मैडम इस महीने मेरा slab कितना बाकी है?"), ("पूरे कर पाएँगे", "हाँ कर लूँगा"), (BY, "परसों तक कर लूँगा"), (RIGHT, "हाँ सही है"), (ANY, NO)],
                    back="परसों तक"),
+    # the practice call of 28 Dec: a money worry beside the answer comes first; the date is asked once and confirmed once
+    "slab-5": case("slab_reminder", [("से हो रही है", "बोलिए"), ("पूरे कर पाएँगे", "ठीक है कर लेंगे, लेकिन पिछले महीने भी slab का पैसा वापस नहीं आया था"), (BY, "क्या बोल रहे हैं?"),
+                                     (BY, "वो तो हो जाएगा 31 तारीख तक। लेकिन पिछले महीने का जो पैसा मेरा नहीं आया, वह कब आएगा?"), (RIGHT, "हाँ"), (ANY, "नहीं")], purpose=S, back="31 तारीख तक", side="पैसे"),
+    "slab-6": case("slab_reminder", [("से हो रही है", M), ("पूरे कर पाएँगे", "हाँ 31 तारीख तक हो जाएगा, पर मेरा commission कम आया है"), (RIGHT, "हाँ जी"), (ANY, NO)], purpose=S, back="31 तारीख तक", side="commission"),
     # 3. slab, simple
     "simple-1": case("slab_simple", [("से हो रही है", M), ("slab पूरा कर लेंगे", "हाँ मैडम, हो जाएगा"), (BY, "31 तारीख तक हो जाएगा"), (BY, "महीने के आखिरी दिन तक"), (RIGHT, "जी"), (ANY, NO)], purpose=P, back="तक पूरा"),
     "simple-2": case("slab_simple", [("से हो रही है", F), ("slab पूरा कर लेंगे", "मेरे सारे target पूरे हैं, आप एक बार देख लीजिए"), (RIGHT, "हाँ जी"), (ANY, NO)], purpose=P, back="पूरा हो चुका"),
@@ -110,6 +114,14 @@ def checks(c, r) -> dict:
            "no brain failure": not any(e["type"] in ("error", "fallback", "sim") for e in r["events"])}
     if c["card"] != "off_tree":
         out["read back"] = bool(reads) and (not c["back"] or c["back"] in reads[-1])
+    asks = [x for t in a for x in re.findall(r"[^।?!]*किस तारीख तक[^।?!]*\?", t)]
+    out["'जी' only after a name"] = not re.search(r"(?<![A-Za-z]) जी(?=[\s,।?!]|$)|(^|[।?!] )जी[ ,।]", " ".join(a))
+    out["confirmed once"] = len(reads) <= (1 + sum("नहीं" in w for q, w in c["says"] if q == RIGHT))
+    if c["side"]:
+        first = next((x for x in a if f"{c['side']} वाली बात" in x), "")
+        out["the caller's issue first"] = bool(first) and first.index("वाली बात") < min([first.index(q) for q in ("किस तारीख", "क्या यह सही") if q in first] or [9999])
+        out["issue logged once"] = (r["open_items"] or "").count("CSP also asked") == 1
+        out["date not asked again"] = len(asks) <= 2     # 2: once, and once more because the caller said "क्या बोल रहे हैं?"
     if c["never"]:
         out["not asked / said"] = not re.search(c["never"], said)
     if c["hon"]:

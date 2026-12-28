@@ -82,7 +82,10 @@
       "uploaded": "no"
      },
      "ask_hi": "आप किस तारीख तक upload कर देंगे?",
-     "ask_en": "By which date will you upload it?"
+     "ask_en": "By which date will you upload it?",
+     "means": {
+      "uploaded": "no"
+     }
     }
    ],
    "readback_as": [
@@ -220,7 +223,10 @@
       "commitment": "!पूरे हैं|पूरा है|हो (गया|गए|चुक)|already|complete"
      },
      "ask_hi": "आप किस तारीख तक पूरे कर लेंगे?",
-     "ask_en": "By which date will you complete them?"
+     "ask_en": "By which date will you complete them?",
+     "means": {
+      "commitment": "yes"
+     }
     }
    ],
    "readback_as": [
@@ -346,7 +352,10 @@
       "commitment": "!पूरे हैं|पूरा है|हो (गया|गए|चुक)|already|complete"
      },
      "ask_hi": "आप किस तारीख तक पूरा कर लेंगे?",
-     "ask_en": "By which date will you complete it?"
+     "ask_en": "By which date will you complete it?",
+     "means": {
+      "commitment": "yes"
+     }
     }
    ],
    "readback_as": [

@@ -62,6 +62,26 @@ _GO_AHEAD = re.compile(r"बताइए|बताइये|बोलिए|ब�
 _CORRECT_HINT = re.compile(r"\d")
 
 
+_JI = re.compile(r"(?<![A-Za-z.]),?\s+जी(?=\s*[,।?!]|\s|$)")
+_ACK = re.compile(r"^\s*(ठीक है|अच्छा|समझ गई|जी)\s*।\s+(?=\S)")
+_WHAT = re.compile(r"[\s,।.]*(अरे |आप |हेलो |मतलब )?(हैं|क्या|क्या (आप )?(बोल|कह|बता|पूछ) (रहे|रही) (हैं|हो|है)( आप)?|क्या (बोला|कहा|बोली|कही)( आपने)?|(फिर से|दोबारा|वापस) (बोलिए|बताइए|बोलो|कहिए)|समझ (में )?नहीं आया|समझा नहीं|समझी नहीं|सुनाई नहीं दिया|what|pardon|say again|repeat)"
+                   r"[\s,।.?!]*(जी|मैडम|madam|sir|सर)?[\s,।.?!]*", re.I)
+
+
+def polite(text: str) -> str:
+    """Demo scope: "जी" only after a name. In every line it sounds like a tic (practice call, 28 Dec)."""
+    if not cards.scope() or "जी" not in (text or ""):
+        return text
+    out = re.sub(r"(^|[।?!]\s+)जी\s*,\s*", r"\1", _JI.sub("", text)).strip()
+    return "अच्छा।" if out in ("जी।", "जी", "") else out
+
+
+def fresh(text: str, before: str) -> str:
+    """Not "ठीक है।" twice in a row: "अच्छा।" in between."""
+    a, b = _ACK.match(text or ""), _ACK.match((before or "") + " x")
+    return f"{'अच्छा' if a[1] == 'ठीक है' else 'ठीक है'}। {text[a.end():]}" if a and b and a[1] == b[1] and cards.scope() else text
+
+
 def on(call: dict) -> bool:
     return bool(call.get("flow_json"))
 
@@ -115,6 +135,10 @@ def clean(call_id: int, text: str) -> tuple[str, bool]:
 
 
 def greeting(call, csp, lang) -> str:
+    return polite(_greeting(call, csp, lang))
+
+
+def _greeting(call, csp, lang) -> str:
     return i18n.t("flow_greet", lang, name=csp["name"].split()[0]) if csp else i18n.t("flow_greet_unknown", lang)
 
 
@@ -226,6 +250,9 @@ def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
         return say(f"{t('secret')} {back()}")
     if _SECRET_WANT.search(text) and not _SECRET_PROBLEM.search(text):
         return say(f"{t('secret_ask')} {back()}")
+    # "क्या बोल रहे हैं?": the whole line again, not the next question
+    if cards.scope() and phase in ("request", "confirm", "more", "other_topic") and f.get("last_full") and _WHAT.fullmatch(text):
+        return say(f"{t('repeat')} {_ACK.sub('', f['last_full'])}")
     # 2. Nobody there
     if out and call["turn_count"] <= 1 and _VOICEMAIL.search(text):
         return {"reply": "", "do": "callback", "outcome": "no_response", "why": "Voicemail or phone not reachable"}

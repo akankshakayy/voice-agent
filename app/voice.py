@@ -43,7 +43,8 @@ PEEK = os.environ.get("VOICE_PEEK", "1") == "1"
 MODEL = os.path.join(ROOT, "data", "models", "silero_vad.onnx")
 METRICS = os.path.join(ROOT, "data", "logs", "voice_turns.jsonl")
 ACK = {"hi": ["जी।", "अच्छा जी।"], "en": ["Okay.", "I see."]}
-_LEADING_ACK = re.compile("^(?:" + "|".join(re.escape(a) for v in tts.ACKS.values() for a in v if not a.startswith(("माफ़", "Sorry"))) + r")\s*")
+_LEADING_ACK = re.compile("^(?:" + "|".join(re.escape(x) for v in tts.ACKS.values() for a in v if not a.startswith(("माफ़", "Sorry"))
+                                        for x in dict.fromkeys((a, a.replace(" जी।", "।")))) + r")\s*")
 
 
 # ---------------------------------------------------------------- hearing
@@ -186,13 +187,23 @@ async def _decode(audio: bytes) -> bytes:
     return out
 
 
-def _sarvam_voice(text: str, lang: str) -> bytes:
+def voice_name(lang: str) -> str:
+    """VOICE_NAME=sarvam:<speaker> speaks with Sarvam's Indian voice; unset = Microsoft Edge's."""
+    v = os.environ.get("VOICE_NAME", "")
+    return v if v.startswith("sarvam:") and os.environ.get("SARVAM_API_KEY") else tts.VOICES["en-IN" if lang == "en" else "hi-IN"]
+
+
+async def _own_voice_audio(text: str, lang: str, name: str) -> bytes:
+    return await (asyncio.to_thread(_sarvam_voice, text, lang, name.split(":", 1)[1]) if name.startswith("sarvam:") else tts._make(text, name))
+
+
+def _sarvam_voice(text: str, lang: str, speaker: str = "priya") -> bytes:
     import base64
     import httpx
     r = httpx.post("https://api.sarvam.ai/text-to-speech", timeout=15,
                    headers={"api-subscription-key": os.environ.get("SARVAM_API_KEY", "")},
                    json={"text": text, "target_language_code": "en-IN" if lang == "en" else "hi-IN", "model": "bulbul:v3",
-                         "speaker": "priya", "speech_sample_rate": RATE})
+                         "speaker": speaker, "speech_sample_rate": RATE})
     r.raise_for_status()
     return base64.b64decode(r.json()["audios"][0])
 
@@ -250,8 +261,9 @@ def _offline_voice(text: str, lang: str) -> bytes:
 async def _first_voice(text: str, lang: str, name: str) -> bytes:
     """Edge; no answer after 1.8 s: Edge again as well; after 3.5 s: Sarvam's voice as well;
     after 5 s: this machine's own voice, so the caller never waits in silence. The first one wins."""
-    plan = [(0.0, lambda: tts._make(text, name)), (1.8, lambda: tts._make(text, name)),
-            (3.5, lambda: asyncio.to_thread(_sarvam_voice, text, lang)),
+    other = "sarvam:priya" if not name.startswith("sarvam:") else tts.VOICES["en-IN" if lang == "en" else "hi-IN"]
+    plan = [(0.0, lambda: _own_voice_audio(text, lang, name)), (1.8, lambda: _own_voice_audio(text, lang, name)),
+            (3.5, lambda: _own_voice_audio(text, lang, other)),
             (5.0, lambda: asyncio.to_thread(_offline_voice, text, lang))]
     t0, running, err = time.time(), set(), None
     try:
@@ -274,7 +286,9 @@ async def _first_voice(text: str, lang: str, name: str) -> bytes:
 
 async def voice_of(text: str, lang: str, keep: bool = False) -> bytes:
     """One sentence as audio. keep: a fixed phrase for the disk cache (only ever in the agent's own voice)."""
-    key = (tts.VOICES["en-IN" if lang == "en" else "hi-IN"], text)
+    from . import callflow
+    text = callflow.polite(text)
+    key = (voice_name(lang), text)
     if key in _pcm:
         return _pcm[key]
     if os.path.exists(f := _cache_file(key)):
@@ -285,7 +299,7 @@ async def voice_of(text: str, lang: str, keep: bool = False) -> bytes:
         return await asyncio.shield(_making[key])
     fut = _making[key] = asyncio.get_running_loop().create_future()
     try:
-        audio = await (tts._make(text, key[0]) if keep else _first_voice(text, lang, key[0]))
+        audio = await (_own_voice_audio(text, lang, key[0]) if keep else _first_voice(text, lang, key[0]))
         pcm = _trim(await _decode(audio))
         if not isinstance(audio, OfflineVoice):
             if len(_pcm) > 600:
@@ -307,15 +321,23 @@ async def voice_of(text: str, lang: str, keep: bool = False) -> bytes:
 
 async def warm(langs=("hi", "en"), questions=True):
     """Fixed phrases and every card's questions, made once and kept on disk (about 15 MB)."""
-    from . import cards
+    from . import callflow, cards, outbound
     todo = [(a, l) for l in langs for a in ACK[l] + tts.ACKS["en-IN" if l == "en" else "hi-IN"]]
     todo += [(p, l) for v in i18n.PHRASES.values() for l, t in v.items() if l in langs and "{" not in t for p in tts.sentences(t)]
-    todo += [(d["ask_hi"], "hi") for c in cards.load().values() for d in cards.details(c) if d.get("ask_hi") and "hi" in langs and questions]
+    todo += [(d["ask_hi"], "hi") for c in (cards.scope() or cards.load()).values() for d in cards.details(c) if d.get("ask_hi") and "hi" in langs and questions]
     todo += [(i18n.t("anything_else", l, hon=h), l) for l in langs for h in ("sir", "ma'am", "ji" if l == "en" else "जी")]
     todo += [(p, "hi") for c in cards.scope().values() for x in [*(c.get("end_say") or []), *[y for d in c["details"] for y in d.get("then") or []]]
              for p in tts.sentences(x["hi"])]
-    todo = [x for x in dict.fromkeys(todo)
-            if not os.path.exists(_cache_file((tts.VOICES["en-IN" if x[1] == "en" else "hi-IN"], x[0])))]
+    if cards.scope() and "hi" in langs:                  # the lines with a name in them, for the CSP of the demo
+        csp = db.q("SELECT c.*, r.name AS rm FROM csps c JOIN rms r ON r.id=c.rm_id WHERE c.csp_code=?", (os.environ.get("DEMO_CSP", "TST01004"),), one=True)
+        if csp:
+            who = {"rm": csp["rm"].split()[0], "name": csp["name"].split()[0]}
+            lines = [callflow.greeting({"direction": "outbound"}, csp, "hi")] + [i18n.t(k, "hi", **who) for k in ("how_help", "thanks_name", "outside", "close_short", "close_ticket", "rm_note")]
+            lines += [i18n.t(k, "hi", topic=x, **who) for k in ("side_topic", "side_again") for x in ("पैसे", "commission")]
+            lines += [outbound.opening(p, csp, "hi") for p in ("slab_target", "slab_simple", "pending_documents")]
+            todo += [(p, "hi") for x in lines for p in tts.sentences(callflow.polite(x))]
+    todo = [(callflow.polite(t), l) for t, l in todo] + ([("अच्छा।", "hi"), ("ठीक है।", "hi")] if cards.scope() else [])
+    todo = [x for x in dict.fromkeys(todo) if not os.path.exists(_cache_file((voice_name(x[1]), x[0])))]
     gate = asyncio.Semaphore(2)      # more at once and Edge starts to stall
 
     async def one(t, l):
