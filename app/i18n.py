@@ -191,6 +191,8 @@ PHRASES = {
     "thanks_short": {"hi": "धन्यवाद।", "en": "Thank you."},
     "close_short": {"hi": "ठीक है, {rm} जी को मैं बता दूँगी। Eko से बात करने के लिए धन्यवाद, आपका दिन शुभ हो।", "en": "Alright, I will tell {rm}. Thank you for speaking with Eko, have a good day."},
     "repeat": {"hi": "मैं दोबारा बताती हूँ।", "en": "Let me say that again."},
+    "who_am_i": {"hi": "मैं Eko की AI assistant हूँ, {rm} जी की तरफ़ से call कर रही हूँ। क्या मेरी बात {name} जी से हो रही है?",
+                 "en": "I am Eko's AI assistant, calling on behalf of {rm}. Am I speaking with {name}?"},
     "say_again": {"hi": "माफ़ कीजिए जी, एक बार फिर बताइए।", "en": "Sorry, please tell me once more."},
     "noted_short": {"hi": "ठीक है जी, मैंने नोट कर लिया है।", "en": "Okay, I have noted it."},
     "other_topic_out": {"hi": "अब {topic} वाली बात भी पूरी कर लें?", "en": "Shall we also finish the point about {topic}?"},

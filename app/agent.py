@@ -12,6 +12,7 @@ import time
 from datetime import datetime, timezone, timedelta
 
 from . import callflow, cards, control, db, i18n, integrations, llm_engine, lookups, spoken, telemetry
+from . import one_real
 from .seed import csp_by_phone
 import logging
 log = logging.getLogger("eko.agent")
@@ -122,8 +123,8 @@ def real_calls_on() -> bool:
     return os.environ.get("REAL_CSP_CALLS", "0") == "1"
 
 
-def _check_testable(csp: dict | None):
-    if csp and csp.get("source") == "kb" and not real_calls_on():
+def _check_testable(csp: dict | None, direction: str = "", purpose: str = ""):
+    if csp and csp.get("source") == "kb" and not real_calls_on() and not one_real.may_call(csp, direction, purpose):
         raise RealCspBlocked("Real CSPs can't be called while Sahayak is being tested. Pick a test CSP instead.")
 
 
@@ -182,7 +183,7 @@ def start_call(direction="inbound", phone=None, purpose="support", ts=None, lang
         phone = phone or csp["phone"]
     else:
         csp = csp_by_phone(phone) if phone else None
-    _check_testable(csp)
+    _check_testable(csp, direction, purpose)
     rm = db.q("SELECT * FROM rms WHERE id=?", (csp["rm_id"],), one=True) if csp else None
     lang = lang if lang in ("hi", "en", "ask") else "hi"
     simulated = 1 if csp and csp.get("source") == "synthetic" else 0   # test CSPs: no webhook events
@@ -233,7 +234,7 @@ def _just_gone(value: str, today: int | None = None) -> bool:
 # Something else the caller is worried about, said beside the answer. "customer के पास पैसे नहीं हैं" is a reason, not this.
 _SIDE = [(re.compile(r"commission|कमीशन|कमिशन|incentive|इंसेंटिव", re.I), "commission"),
          (re.compile(r"पैसा|पैसे|payment|पेमेंट|रकम|amount", re.I), "पैसे")]
-_SIDE_BAD = re.compile(r"नहीं (आया|आई|आये|आए|आ रहा|आ रहे|मिला|मिली|मिले|मिल रहा|हुआ)|कट (गया|के|कर|गए|गये|रहा)|काट|कब|वापस|फँस|फंस|अटक|कम (आया|मिला)|कहाँ", re.I)
+_SIDE_BAD = re.compile(r"नहीं (आया|आई|आये|आए|आ रहा|आ रहे|मिला|मिली|मिले|मिल रहा|हुआ)|कट (गया|के|कर|गए|गये|रहा)|काट|कब|वापस|फँस|फंस|अटक|कम (आया|मिला)|कहाँ|कितन|मिलेगा|मिलेगी", re.I)
 _DATE = re.compile(r"(\d{1,2}\s*(तारीख|तारिख|date)|परसों|(?<![\w\u0900-\u0963])(आज|कल)(?![\w\u0900-\u0963])|(इस |इसी )?महीने (के|की) (आखिरी? ?(दिन|तारीख)?|अंत|end)|(सोम|मंगल|बुध|गुरु|शुक्र|शनि|रवि)वार)(\s*(सुबह|दोपहर|शाम|रात))?(\s*तक)?", re.I)
 
 

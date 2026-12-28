@@ -329,8 +329,9 @@ async def warm(langs=("hi", "en"), questions=True):
     todo += [(p, "hi") for c in cards.scope().values() for x in [*(c.get("end_say") or []), *[y for d in c["details"] for y in d.get("then") or []]]
              for p in tts.sentences(x["hi"])]
     if cards.scope() and "hi" in langs:                  # the lines with a name in them, for the CSP of the demo
-        csp = db.q("SELECT c.*, r.name AS rm FROM csps c JOIN rms r ON r.id=c.rm_id WHERE c.csp_code=?", (os.environ.get("DEMO_CSP", "TST01004"),), one=True)
-        if csp:
+        from . import one_real
+        codes = ["TST01004"] + ([one_real.cleared()["csp_code"]] if one_real.cleared() else [])
+        for csp in db.q("SELECT c.*, r.name AS rm FROM csps c JOIN rms r ON r.id=c.rm_id WHERE c.csp_code IN (?,?)", (codes[0], codes[-1])):
             who = {"rm": csp["rm"].split()[0], "name": csp["name"].split()[0]}
             lines = [callflow.greeting({"direction": "outbound"}, csp, "hi")] + [i18n.t(k, "hi", **who) for k in ("how_help", "thanks_name", "outside", "close_short", "close_ticket", "rm_note")]
             lines += [i18n.t(k, "hi", topic=x, **who) for k in ("side_topic", "side_again") for x in ("पैसे", "commission")]

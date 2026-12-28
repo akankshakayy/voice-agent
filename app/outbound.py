@@ -83,6 +83,9 @@ def opening(purpose: str, csp: dict | None, lang: str) -> str:
         return ""
     en = lang == "en"
     if purpose == "slab_target":
+        from . import one_real
+        if not en and (told := one_real.slab_line(csp)):
+            return f"{told} क्या आप इस महीने ये पूरे कर पाएँगे?"
         st = slab_status(csp["id"])
         if not st:
             return ("I am calling about this month's slab. " if en else "मैं इस महीने के slab के बारे में call कर रही हूँ। ")

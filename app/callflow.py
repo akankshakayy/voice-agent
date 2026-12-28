@@ -58,6 +58,8 @@ _VOICEMAIL = re.compile(r"(voice ?mail|वॉइस ?मेल|वॉयस ?म
                         r"person you are (calling|trying)|number you have dialed|dial(l)?ed|संदेश छोड़|बीप के बाद|पहुँच से बाहर|पहुंच से बाहर|स्विच ऑफ|स्विच्ड ऑफ|उत्तर नहीं दे रहे|कवरेज क्षेत्र)", re.I)
 _ITS_ME = re.compile(r"^[\s,।.]*((जी|हाँ|हां|मैं|मै|हम|ही|main|mai|hi)[\s,।.]+)*[\w\u0900-\u0963]*\s*(ही )?(बोल|बात कर|bol|baat kar)\s*(रहा|रही|रहे|raha|rahi|rahe)\s*(हूँ|हूं|हैं|है|hu\w*|hoon|hain)?[\s,।.]*(जी|मैडम|madam|sir|ji)?[\s,।.]*", re.I)
 _TALKING = re.compile(r"[\s,।.]*(मेरी |आपकी |आप की |मुझसे |मुझ से )?(ही )?(बात )?(ही )?हो (रही|रहा) (है|हैं)[\s,।.]*(जी|मैडम|madam|sir|ji)?[\s,।.!]*", re.I)   # "जी हो रही है"
+_WHO = re.compile(r"(कौन|kaun|who)(?!\s*(सा|सी|से))|(कहाँ|कहां|kahan|किधर) से|किस (company|कंपनी)", re.I)
+_HOW_MANY = re.compile(r"कितन[ेाी]\s*(और|enrolment|enrollment|pmjjby|pmsby|apy|scheme)?\s*(चाहिए|बाकी|बचे|करने|करना|कम|रह)|कितना बाकी|(क्या|कौन सा|कौन सी)( \w+)? (चाहिए|बाकी|करना (है|होगा|पड़ेगा))|kitne? (chahiye|baki|baaki)", re.I)
 _GO_AHEAD = re.compile(r"बताइए|बताइये|बोलिए|बोलिये|बताओ|बोलो|क्या (काम|बात|हुआ)|कैसे (call|फोन|फ़ोन|कॉल)|कौन|bataiye|boliye|tell me|go ahead|who is|what", re.I)
 _CORRECT_HINT = re.compile(r"\d")
 
@@ -298,6 +300,19 @@ def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
             return say(t("tell_me"))
         return {"text": text}
     # 8. The right person?
+    if phase == "person" and cards.scope() and out and name and _WHO.search(text) and not re.search(r"(रहा|रही) (हूँ|हूं)", text) and len(text.split()) <= 8:
+        rm = db.q("SELECT name FROM rms WHERE id=?", (call["rm_id"],), one=True) if call["rm_id"] else None
+        if rm and not f.get("told_who"):                 # nothing about their business until we know who it is
+            f["told_who"] = True
+            put(cid, f)
+            return say(t("who_am_i", rm=rm["name"].split()[0], name=name))
+    if phase == "request" and cards.scope() and out and call.get("purpose") == "slab_target" and lang != "en" and _HOW_MANY.search(text) and len(text.split()) <= 10:
+        from . import one_real
+        from .outbound import slab_sentence, slab_status
+        csp = db.q("SELECT * FROM csps WHERE id=?", (call["csp_id"],), one=True) if call["csp_id"] else None
+        told = one_real.slab_line(csp) or ((st := slab_status(call["csp_id"])) and slab_sentence(st, lang)) if csp else ""
+        if told:
+            return say(f"{told.strip('।').split('। ')[-1]}। {back()}")
     if phase == "person":
         f["phase"] = "request"
         put(cid, f)

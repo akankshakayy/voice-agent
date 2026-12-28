@@ -25,6 +25,9 @@ def _slab_status(call, card):
     if not call.get("csp_id"):
         return None
     from .outbound import slab_sentence, slab_status
+    from . import one_real
+    if told := one_real.slab_line(db.q("SELECT * FROM csps WHERE id=?", (call["csp_id"],), one=True)):
+        return told
     st = slab_status(call["csp_id"])
     return slab_sentence(st, call.get("lang")) if st else None
 

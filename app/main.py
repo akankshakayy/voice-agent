@@ -24,6 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
+from . import one_real
 from . import agent, auth, autogmap, bootstrap, bulk_load, call_metrics, data_report, db, google_auth, integrations, mailer, metrics, misheard, prachi_sync, recordings, report, stt, telemetry, telephony, tts, voiceprint  # noqa: E402
 from .logging_config import setup_logging  # noqa: E402
 from .seed import seed_if_demo  # noqa: E402
@@ -786,6 +787,8 @@ def console_csps(rm_id: int | None = None, q: str = "", limit: int = 40):
 
     test, n_test = part(("synthetic", "demo"))
     real, n_real = part(("kb",))
+    for r in real:
+        r["can_call"] = one_real.is_cleared(r)           # the one CSP the owner cleared for today
     return {"test": test, "test_total": n_test, "real": real, "real_total": n_real,
             "real_calls": agent.real_calls_on()}
 

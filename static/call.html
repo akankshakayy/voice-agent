@@ -261,7 +261,7 @@ async function loadCsps() {
       + (d.test.map(c => cspRow(c, false)).join("") || `<div class="none">${q ? "No test CSP matches." : "No test CSPs yet. Make them with <code>python -m app.synthetic</code>."}</div>`)
       + `<button type="button" class="csp ${PICK.unknown ? "sel" : ""}" data-unknown="1"><b>Unknown number</b><small>Agent asks for the CSP code</small></button>`
       + `<h4><span>Real CSPs · ${d.real_calls ? "can call" : "view only"}</span><span>${more(d.real.length, d.real_total)}</span></h4>`
-      + (d.real.map(c => cspRow(c, !d.real_calls)).join("") || `<div class="none">${q ? "No real CSP matches." : "None for this RM."}</div>`);
+      + (d.real.map(c => cspRow(c, !d.real_calls && !c.can_call)).join("") || `<div class="none">${q ? "No real CSP matches." : "None for this RM."}</div>`);
     window._csps = Object.fromEntries([...d.test, ...d.real].map(c => [String(c.id), c]));
     if (pickerOpen) openPicker();
   } catch (e) {

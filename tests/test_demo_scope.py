@@ -137,3 +137,19 @@ def test_what_did_you_say():
         assert callflow._WHAT.fullmatch(t), t
     for t in ("क्या मेरा काम हो जाएगा?", "क्या बोल रहे हैं link नहीं खुलता"):
         assert not callflow._WHAT.fullmatch(t), t
+
+
+def test_who_is_calling_and_how_many():
+    for t in ("कौन बोल रहा है?", "आप कहाँ से बोल रहे हो", "कौन?"):
+        assert callflow._WHO.search(t), t
+    assert not callflow._WHO.search("कौन सा slab")
+    for t in ("कितने चाहिए मुझे?", "मेरे कितने बाकी हैं", "कितना करना है"):
+        assert callflow._HOW_MANY.search(t), t
+    assert not callflow._HOW_MANY.search("मैं चार कर दूँगा")
+    assert agent._split_side("slab 2 का कितना पैसा मिलेगा?")[0] == "पैसे"
+
+
+def test_mine_are_done(scope):
+    s = agent._hear_details(scope["slab_reminder"], {}, "मेरे तो पूरे हो गए हैं, आप check कर लीजिए")
+    assert ask(scope["slab_reminder"], s) == "end_call"
+    assert "commitment" not in agent._hear_details(scope["slab_reminder"], {}, "पूरे नहीं हो पाएँगे")

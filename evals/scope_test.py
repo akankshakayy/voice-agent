@@ -141,7 +141,7 @@ async def run_one(name, mode):
     c = CASES[name]
     db.x("UPDATE tickets SET status='closed' WHERE csp_id=(SELECT id FROM csps WHERE csp_code='TST01004') AND status IN ('open','in_progress')")
     kw = dict(direction="outbound" if c["purpose"] else "inbound", purpose=c["purpose"] or "support")
-    r = await (voice_sim.call(None, next_line=caller(c), max_s=170, **kw) if mode == "voice" else dt.typed_call(None, caller(c), **kw))
+    r = await (voice_sim.call(None, next_line=caller(c), max_s=170, csp=os.environ.get("SCOPE_CSP", "TST01004"), **kw) if mode == "voice" else dt.typed_call(None, caller(c), **kw))
     f = json.loads(db.q("SELECT flow_json FROM calls WHERE id=?", (r["call_id"],), one=True)["flow_json"] or "{}")
     r["done"] = [x for x in f.get("done") or [] if x] + ([r["card"]] if r["card"] else [])
     ch = checks(c, r)
