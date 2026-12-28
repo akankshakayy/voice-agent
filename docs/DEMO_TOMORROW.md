@@ -29,10 +29,12 @@ Test CSPs only. Call only your own second phone or a colleague who has agreed. N
 
 1. `scripts/whatsapp_cable.sh up`, then `scripts/whatsapp_cable.sh test`: two lines **OK**.
 2. In Firefox open web.whatsapp.com, open the chat of the person you will call. **No call button at the top of the chat? Go to Plan B.**
-3. In the console choose Line = **Live: WhatsApp call (virtual cable)**, direction = Outbound, brain = Claude CLI, CSP = TST01004. Do not start yet.
-4. Call from WhatsApp Web. If Firefox asks for a microphone, pick **Eko-agent-mic**.
-5. As soon as they answer: `scripts/whatsapp_cable.sh route` (both lines must say 1 stream or more), then press **Start call**.
-   The agent greets first. You hear both sides in your earphones; nothing you say goes into the call.
+3. In a spare terminal: `scripts/whatsapp_cable.sh watch` (leave it running: it connects the sound of every call by itself).
+4. In the console choose Line = **Live: WhatsApp call (virtual cable)**, language = **Hindi**, direction and purpose from the table above,
+   brain = Claude CLI, RM first, then CSP = TST01004. Do not start yet.
+5. Call from WhatsApp Web. Microphone = **Eko-agent-mic**, speaker = **Eko-caller-ear** (never Eko-agent-voice: the agent then hears nothing).
+   When they answer, wait 3 seconds and press **Start call** in the console. The agent greets first. You hear both sides in your
+   earphones; nothing you say goes into the call. Do not play anything else in Firefox during the call: the agent would hear it.
 6. After the call: hang up in WhatsApp, then `scripts/whatsapp_cable.sh down`.
 
 ## 3. Plan B: phone on loudspeaker

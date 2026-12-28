@@ -2,6 +2,7 @@
 # A virtual sound cable between a WhatsApp call in the browser and the agent. docs/DEMO_TOMORROW.md has the steps.
 #   up      make the two virtual devices, and let you listen on your normal speaker or earphones
 #   route   during the call: connect the browser's sound to the cable (run it again if the call was restarted)
+#   watch   does "route" by itself whenever a call starts; leave it running, Ctrl-C stops it
 #   status  what is connected          test   check both directions with a tone, no call needed
 #   down    remove the devices again (sound settings go back to how they were)
 # The laptop's default speaker and microphone are never changed.
@@ -34,10 +35,34 @@ streams() {
     /application.name = |application.process.binary = / { if (tolower($0) ~ apps && !(id in seen)) { seen[id]=1; print id } }'
 }
 
+# A browser sound whose speaker was picked by hand in WhatsApp is locked to it and cannot be moved: its wires are changed instead.
+relink() {
+  local node; node="$(LC_ALL=C pactl list sink-inputs | awk -v id="#$1" '/^Sink Input/ { on=($3==id) } on && /object.id = / { gsub("\"","",$3); print $3; exit }')"
+  [ -n "$node" ] && pw-dump | python3 -c '
+import json, subprocess, sys
+node, d = int(sys.argv[1]), json.load(sys.stdin)
+info = lambda o: o.get("info") or {}
+names = {o["id"]: info(o).get("props", {}).get("node.name") for o in d if o["type"].endswith(":Node")}
+ports = [(o["id"], info(o)["props"].get("node.id"), info(o).get("direction")) for o in d if o["type"].endswith(":Port") and info(o).get("props")]
+mine = [p for p, n, way in ports if n == node and way == "output"]
+ear = [p for p, n, way in ports if names.get(n) == "eko_caller" and way == "input"]
+links = [(o["id"], info(o)["output-port-id"], info(o)["input-port-id"]) for o in d if o["type"].endswith(":Link") and info(o)]
+ok = bool(mine and ear)
+for p in mine if ok else []:
+    if not any(a == p and b in ear for _, a, b in links):
+        ok &= subprocess.run(["pw-link", str(p), str(ear[0])]).returncode == 0
+    for link, a, b in links:
+        if ok and a == p and b not in ear:
+            subprocess.run(["pw-link", "-d", str(link)])
+sys.exit(not ok)' "$node"
+}
+
 route() {
   exists || { echo "Run '$0 up' first."; exit 1; }
   local n=0 i
-  for i in $(streams sink-inputs); do pactl move-sink-input "$i" eko_caller && n=$((n+1)); done
+  for i in $(streams sink-inputs); do
+    if pactl move-sink-input "$i" eko_caller 2>/dev/null || relink "$i"; then n=$((n+1)); else echo "NOT connected: browser sound $i"; fi
+  done
   echo "Browser sound to the agent's ear: $n stream(s)"; n=0
   for i in $(streams source-outputs); do pactl move-source-output "$i" eko_mic && n=$((n+1)); done
   echo "Agent's voice to the browser's microphone: $n stream(s)"
@@ -62,11 +87,19 @@ P
 case "${1:-}" in
   up) up "${2:-}";;
   route) route;;
+  watch) exists || { echo "Run '$0 up' first."; exit 1; }
+         echo "Watching for the call. Leave this running."; last=""
+         while exists; do
+           if [ -n "$(streams sink-inputs)$(streams source-outputs)" ]; then
+             now="$(route 2>&1 || true)"; [ "$now" = "$last" ] || { date +%H:%M:%S; echo "$now"; last="$now"; }
+           fi
+           sleep 2
+         done;;
   test) exists || { echo "Run '$0 up' first."; exit 1; }
         check eko_agent eko_mic "agent's voice reaches WhatsApp's microphone"
         check eko_caller eko_caller.monitor "caller's voice reaches the agent";;
   status) exists && echo "Cable: up" || echo "Cable: down"
           echo "Browser playing: $(streams sink-inputs | wc -l), browser recording: $(streams source-outputs | wc -l)";;
   down) [ -f "$IDS" ] && tac "$IDS" | while read -r m; do pactl unload-module "$m" 2>/dev/null || true; done; rm -f "$IDS"; echo "Cable removed.";;
-  *) sed -n '2,8p' "$0"; exit 1;;
+  *) sed -n '2,9p' "$0"; exit 1;;
 esac
