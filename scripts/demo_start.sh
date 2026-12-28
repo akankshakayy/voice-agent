@@ -6,6 +6,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 PORT="${PORT:-8000}"
 set -a; source .env; set +a
+export DEMO_SCOPE="${DEMO_SCOPE-1}" DEMO_DOCUMENT="${DEMO_DOCUMENT-agreement}"   # the five playbooks of app/cards/demo.json; DEMO_SCOPE=0: the full agent
 export DEV_MODE=1 REAL_CSP_CALLS=0 CLAUDE_CLI_SPARE=1 CLAUDE_CLI_TIMEOUT=9 RECORDINGS_PAUSE=1 LLM_PROVIDER=claude-code
 
 if [ "${1:-run}" = "check" ]; then

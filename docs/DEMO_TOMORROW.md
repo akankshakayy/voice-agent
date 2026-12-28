@@ -3,6 +3,16 @@
 **Use this order: Plan A WhatsApp cable. Plan B phone on loudspeaker. Twilio only if the account is already upgraded.**
 Test CSPs only. Call only your own second phone or a colleague who has agreed. Never a real CSP.
 
+**The agent handles five use cases only** (`app/cards/demo.json`); anything else is noted and the RM calls back.
+
+| Show | Direction | Purpose in the console | The other person says |
+|---|---|---|---|
+| Documents | Outbound | Pending document reminder | "नहीं, अभी नहीं किया", or "link नहीं खुल रहा" |
+| Slab, enrolments left | Outbound | Slab reminder: enrolments left | "हो जाएगा", or "customer नहीं आ रहे" |
+| Slab, simple | Outbound | Slab reminder: simple, no counts | "हाँ, 31 तारीख तक", or "मेरे सारे target पूरे हैं" |
+| Password locked | Inbound | Support | "मेरा login password lock हो गया है" |
+| Device mapping | Inbound | Support | "नया fingerprint device map करवाना है" |
+
 ## 1. Before the call (start 45 minutes early)
 
 | # | Do this | You should see |
@@ -25,9 +35,12 @@ Test CSPs only. Call only your own second phone or a colleague who has agreed. N
    The agent greets first. You hear both sides in your earphones; nothing you say goes into the call.
 6. After the call: hang up in WhatsApp, then `scripts/whatsapp_cable.sh down`.
 
-## 3. Plan B: phone on loudspeaker (needs no setup)
+## 3. Plan B: phone on loudspeaker
 
-Call from your phone (WhatsApp or normal), loudspeaker on, phone next to the laptop's microphone, earphones **unplugged**.
+1. Earphones **unplugged**. `scripts/plan_b.sh up` (microphone on, the agent's own voice removed from it), then reload the call page.
+2. Call from your phone (WhatsApp or normal), loudspeaker on, phone next to the laptop.
+3. Afterwards `scripts/plan_b.sh down`: the sound settings go back to how they were.
+
 Console: Line = **Live: this computer's mic and speaker**, then **Start call**. Quiet room; laptop volume about 60%.
 The agent recognises its own voice in the microphone and ignores it. To interrupt it here, say a few words (a short sound will not stop it).
 
@@ -49,8 +62,8 @@ The agent recognises its own voice in the microphone and ignores it. To interrup
 | The agent says something wrong | Press **Hang up**, tell the person yourself. The call and transcript are saved |
 | Everything stops | Ctrl-C, `scripts/demo_start.sh run`, reload the page, start a new call |
 
-Good first call: withdrawal not received. *"मेरा wallet से withdrawal का पैसा bank में नहीं आया"* → yes, deducted → 25,000 → yesterday 11 in the
-morning → "हाँ सही है" → "नहीं, धन्यवाद". Then try "आप robot हो क्या?" and "मेरा OTP है…".
+Good first call: password locked. *"मेरा login password lock हो गया है"* → "main ID" → "हाँ सही है" → "नहीं, धन्यवाद". Then try "आप robot हो क्या?",
+"मेरा OTP है…", and a question outside the five ("मेरा commission कब आएगा?").
 
 ---
 

@@ -1,0 +1,74 @@
+"""The demo scope (app/cards/demo.json): what is asked when, what is read back, and that nothing outside it is answered."""
+import pytest
+
+from app import agent, callflow, cards, control, outbound
+
+
+@pytest.fixture
+def scope(monkeypatch):
+    monkeypatch.setenv("DEMO_SCOPE", "1")
+    return cards.load()
+
+
+def ask(card, slots):
+    p = control.plan(card, slots, {})
+    return p["ask"]["key"] if "ask" in p else p["end"]
+
+
+def test_off_means_the_normal_agent(monkeypatch):
+    monkeypatch.delenv("DEMO_SCOPE", raising=False)
+    assert cards.scope() == {} and "slab_simple" not in cards.load() and "withdrawal_not_received" in cards.menu()
+
+
+def test_only_the_five_are_on_the_menu(scope):
+    m = cards.menu()
+    assert all(x in m for x in ("documents_reminder", "slab_reminder", "login_locked", "device_mapping"))
+    assert "withdrawal_not_received" not in m and "off_tree at once" in m
+
+
+def test_documents_ask_only_what_is_needed(scope):
+    c = scope["documents_reminder"]
+    assert ask(c, {}) == "document" and ask(c, {"document": "agreement"}) == "uploaded"
+    assert ask(c, {"document": "agreement", "uploaded": "yes"}) == "end_call"
+    no = {"document": "agreement", "uploaded": "no"}
+    assert ask(c, no) == "blocker" and ask(c, {**no, "blocker": "stamp paper नहीं मिला"}) == "commit_by"
+    assert ask(c, {**no, "blocker": "link नहीं खुल रहा", "commit_by": "कल"}) == "create_ticket"
+
+
+def test_slab_and_password_branches(scope):
+    s, p = scope["slab_reminder"], scope["login_locked"]
+    assert ask(s, {"commitment": "yes"}) == "commit_by" and ask(s, {"commitment": "no"}) == "reason"
+    assert ask(scope["slab_simple"], {"commitment": "मेरे सारे target पूरे हैं"}) == "end_call"
+    assert ask(p, {"password_type": "login password", "id_type": "main ID"}) == "create_ticket"
+    assert ask(p, {"password_type": "login password", "id_type": "sub-ID"}) == "sub_id"
+
+
+def test_details_said_in_passing(scope):
+    h = lambda c, t, s=None: agent._hear_details(scope[c], s or {}, t)  # noqa: E731
+    assert h("login_locked", "मेरा login password lock हो गया है")["password_type"] == "login password"
+    assert h("documents_reminder", "link ही नहीं खुल रहा है", {"document": "agreement"})["uploaded"] == "no"
+    assert "sub_id" not in h("login_locked", "sub ID का password", {"sub_id": "मेरे लड़के की sub ID"})
+    assert h("device_mapping", "x", {"serial_no": "सात सात चार दो एक नौ पाँच"})["serial_no"] == "7742195"
+
+
+@pytest.mark.parametrize("card,slots,want", [
+    ("documents_reminder", {"document": "agreement", "uploaded": "no", "commit_by": "30 तारीख तक कर दूँगा"}, "आप agreement 30 तारीख तक upload कर देंगे"),
+    ("slab_reminder", {"commitment": "yes", "commit_by": "31 तारीख तक"}, "आप बाकी enrolment 31 तारीख तक पूरे कर लेंगे"),
+    ("slab_reminder", {"commitment": "no", "can_do": "2 PMSBY और 1 APY कर दूँगी"}, "इस महीने आप 2 PMSBY और 1 APY enrolment कर पाएँगे"),
+    ("login_locked", {"password_type": "login password", "id_type": "main"}, "आपकी main ID का login password reset करवाना है"),
+    ("device_mapping", {"device_type": "fingerprint", "serial_no": "7742195", "map_user_id": "मेरी ID"}, "fingerprint device, serial number 7 7 4 2 1 9 5, आपकी ID पर map करना है"),
+])
+def test_read_back(scope, card, slots, want):
+    assert callflow.readback(scope[card], slots, "hi") == want
+
+
+def test_every_line_is_free_of_promises_and_figures(scope):
+    for c in cards.scope().values():
+        for line in [x["hi"] for d in c["details"] for x in d.get("then") or []] + [x["hi"] for x in c.get("end_say") or []]:
+            assert not control._TIME_PROMISE.search(line) and not control._DIGITS.search(line), line
+
+
+def test_its_me_is_not_a_problem():
+    for t in ("जी, मैं ही बोल रही हूँ", "हाँ बोल रहा हूँ जी"):
+        assert callflow._ITS_ME.sub("", callflow._LEAD_YES.sub("", t)) == ""
+    assert "lock" in callflow._ITS_ME.sub("", "मैं शबाना बोल रही हूँ, मेरा password lock है")
