@@ -181,6 +181,7 @@ PHRASES = {
     "unknown_logged": {"hi": "इसकी सही जानकारी अभी मेरे पास नहीं है। मैंने आपका सवाल नोट कर लिया है, {rm} जी आपको call back करके बताएँगे। Reference number {no}।",
                        "en": "I do not have the right answer to this. I have noted your question, and {rm} will call you back about it. The reference number is {no}."},
     "outside": {"hi": "यह मैंने नोट कर लिया है, {rm} जी आपको call back करके बताएँगे।", "en": "I have noted this, {rm} will call you back about it."},
+    "date_gone": {"hi": "माफ़ कीजिए जी, तारीख साफ़ नहीं सुनाई दी।", "en": "Sorry, I did not catch the date."},
     "say_again": {"hi": "माफ़ कीजिए जी, एक बार फिर बताइए।", "en": "Sorry, please tell me once more."},
     "noted_short": {"hi": "ठीक है जी, मैंने नोट कर लिया है।", "en": "Okay, I have noted it."},
     "other_topic_out": {"hi": "अब {topic} वाली बात भी पूरी कर लें?", "en": "Shall we also finish the point about {topic}?"},

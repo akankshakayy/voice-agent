@@ -243,6 +243,7 @@ def _hear_details(card, slots, text) -> dict:
             slots.pop(k)                                 # "मेरे लड़के की sub ID" is not the sub-ID's number
         if k.endswith("_by") and not missing(k) and _just_gone(str(slots[k])):
             slots.pop(k)
+            slots["_date_gone"] = "1"
         if d.get("hear") and missing(k) and (d["hear"] != "no" or cards._NOT.search(heard)):
             for pattern, v in d.get("quick") or []:
                 if re.search(pattern, heard, re.I):
@@ -449,7 +450,7 @@ def _control_turn(call, d, state, eng, heard, text, lang):
             d["reply"] = control.fallback(step, lang, lead)
     elif card and "ask" in step and card["id"] in cards.scope() and not _ASKS.search(heard):
         again = (asked.get(step["ask"]["key"]) or 0) >= 1
-        d["reply"] = control.fallback(step, lang, i18n.t("say_again" if again else "ack_sorry" if _SORRY.search(d.get("reply", "")) else "ack_ok", lang))
+        d["reply"] = control.fallback(step, lang, i18n.t("date_gone" if slots.pop("_date_gone", None) else "say_again" if again else "ack_sorry" if _SORRY.search(d.get("reply", "")) else "ack_ok", lang))
     if card and "ask" in step and not control.questions(d.get("reply", "")):
         # the brain's question was dropped (or it asked none): the card's own question, no second brain call
         d["reply"] = control.fallback(step, lang, d.get("reply") or i18n.t("ack_ok", lang))
