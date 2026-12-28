@@ -89,11 +89,14 @@ case "${1:-}" in
   route) route;;
   watch) exists || { echo "Run '$0 up' first."; exit 1; }
          echo "Watching for the call. Leave this running."; last=""
-         while exists; do
-           if [ -n "$(streams sink-inputs)$(streams source-outputs)" ]; then
-             now="$(route 2>&1 || true)"; [ "$now" = "$last" ] || { date +%H:%M:%S; echo "$now"; last="$now"; }
+         while exists; do                                # each stream is connected once, then left alone
+           ids="$(streams sink-inputs | sort | tr '\n' ' ')/ $(streams source-outputs | sort | tr '\n' ' ')"
+           if [ "$ids" != "$last" ]; then
+             date +%H:%M:%S; now=""
+             [ "$ids" = "/ " ] && echo "No call sound." || { now="$(route 2>&1 || true)"; echo "$now"; }
+             case "$now" in *"NOT connected"*) last="";; *) last="$ids";; esac      # try again
            fi
-           sleep 2
+           sleep 1
          done;;
   test) exists || { echo "Run '$0 up' first."; exit 1; }
         check eko_agent eko_mic "agent's voice reaches WhatsApp's microphone"

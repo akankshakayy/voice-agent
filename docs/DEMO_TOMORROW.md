@@ -30,6 +30,8 @@ Test CSPs only. Call only your own second phone or a colleague who has agreed. N
 1. `scripts/whatsapp_cable.sh up`, then `scripts/whatsapp_cable.sh test`: two lines **OK**.
 2. In Firefox open web.whatsapp.com, open the chat of the person you will call. **No call button at the top of the chat? Go to Plan B.**
 3. In a spare terminal: `scripts/whatsapp_cable.sh watch` (leave it running: it connects the sound of every call by itself).
+   **Open the console in Brave, WhatsApp in Firefox, side by side.** In one Firefox window, going to the console hides WhatsApp's tab; five calls on
+   28 Dec dropped around that moment ("Reconnecting"). The cause is not proven; if it still drops, use Plan B.
 4. In the console choose Line = **Live: WhatsApp call (virtual cable)**, language = **Hindi**, direction and purpose from the table above,
    brain = Claude CLI, RM first, then CSP = TST01004. Do not start yet.
 5. Call from WhatsApp Web. Microphone = **Eko-agent-mic**, speaker = **Eko-caller-ear** (never Eko-agent-voice: the agent then hears nothing).

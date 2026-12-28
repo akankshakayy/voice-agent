@@ -532,7 +532,7 @@ class VoiceCall:
         if self.speaking() and not self.ending:
             if self._keeps():
                 pass
-            elif self.calm:                              # keep talking, a little softer; only a real sentence stops the agent
+            elif self.calm and not self.echo:            # keep talking, a little softer; only a real sentence stops the agent
                 if self.voiced >= CALM_SURE_MS:
                     await self.interrupt()
                 elif self.voiced >= 300:
