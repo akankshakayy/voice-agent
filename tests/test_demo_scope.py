@@ -108,3 +108,8 @@ def test_target_already_done_is_heard(scope):
         s = agent._hear_details(scope[cid], {}, "मेरे सारे target पूरे हैं, आप एक बार देख लीजिए")
         assert s["commitment"] and ask(scope[cid], s) == "end_call"
         assert "commitment" not in agent._hear_details(scope[cid], {}, "target पूरे कैसे होंगे")
+
+
+def test_sub_id_said_as_a_correction_wins(scope):
+    s = agent._hear_details(scope["login_locked"], {"password_type": "login", "id_type": "main ID"}, "नहीं, सब ID का है।")
+    assert s["id_type"] == "sub-ID" and ask(scope["login_locked"], s) == "sub_id"

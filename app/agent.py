@@ -249,6 +249,9 @@ def _hear_details(card, slots, text) -> dict:
                 if re.search(pattern, heard, re.I):
                     slots[k] = text.strip(" ।.") if v == "=" else v
                     break
+        for pattern, v in d.get("always") or []:         # said in so many words: wins over what was understood before
+            if re.search(pattern, heard, re.I):
+                slots[k] = v
         if d.get("means") and not missing(k):
             for other, v in d["means"].items():
                 if missing(other):
