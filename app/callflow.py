@@ -57,6 +57,7 @@ _ABUSE = re.compile(r"(साला|साले|कमीन|हरामी|�
 _VOICEMAIL = re.compile(r"(voice ?mail|वॉइस ?मेल|वॉयस ?मेल|leave (a |your )?message|after the (tone|beep)|record your message|not reachable|switched off|out of coverage|"
                         r"person you are (calling|trying)|number you have dialed|dial(l)?ed|संदेश छोड़|बीप के बाद|पहुँच से बाहर|पहुंच से बाहर|स्विच ऑफ|स्विच्ड ऑफ|उत्तर नहीं दे रहे|कवरेज क्षेत्र)", re.I)
 _ITS_ME = re.compile(r"^[\s,।.]*((जी|हाँ|हां|मैं|मै|हम|ही|main|mai|hi)[\s,।.]+)*[\w\u0900-\u0963]*\s*(ही )?(बोल|बात कर|bol|baat kar)\s*(रहा|रही|रहे|raha|rahi|rahe)\s*(हूँ|हूं|हैं|है|hu\w*|hoon|hain)?[\s,।.]*(जी|मैडम|madam|sir|ji)?[\s,।.]*", re.I)
+_TALKING = re.compile(r"[\s,।.]*(मेरी |आपकी |आप की |मुझसे |मुझ से )?(ही )?(बात )?(ही )?हो (रही|रहा) (है|हैं)[\s,।.]*(जी|मैडम|madam|sir|ji)?[\s,।.!]*", re.I)   # "जी हो रही है"
 _GO_AHEAD = re.compile(r"बताइए|बताइये|बोलिए|बोलिये|बताओ|बोलो|क्या (काम|बात|हुआ)|कैसे (call|फोन|फ़ोन|कॉल)|कौन|bataiye|boliye|tell me|go ahead|who is|what", re.I)
 _CORRECT_HINT = re.compile(r"\d")
 
@@ -276,6 +277,7 @@ def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
         rest = _LEAD_YES.sub("", text)
         rest = re.sub(rf"^\s*{re.escape(name)}\s*(जी|ji)?[\s,।.]*(बोल रहा हूँ|बोल रही हूँ|bol raha hu\w*|bol rahi hu\w*|speaking|here)?[\s,।.]*", "", rest, flags=re.I) if name else rest
         rest = _ITS_ME.sub("", rest)
+        rest = "" if _TALKING.fullmatch(rest) else rest
         if len(rest.split()) >= 3 and not (out and len(rest.split()) <= 9 and _GO_AHEAD.search(rest)):
             return {"text": rest}                         # the caller went straight to the problem
         from .outbound import opening

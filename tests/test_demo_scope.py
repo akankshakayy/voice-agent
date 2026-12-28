@@ -56,6 +56,8 @@ def test_details_said_in_passing(scope):
     ("slab_reminder", {"commitment": "yes", "commit_by": "31 तारीख तक"}, "आप बाकी enrolment 31 तारीख तक पूरे कर लेंगे"),
     ("slab_reminder", {"commitment": "no", "can_do": "2 PMSBY और 1 APY कर दूँगी"}, "इस महीने आप 2 PMSBY और 1 APY enrolment कर पाएँगे"),
     ("login_locked", {"password_type": "login password", "id_type": "main"}, "आपकी main ID का login password reset करवाना है"),
+    ("login_locked", {"password_type": "login password"}, "आपकी ID का login password reset करवाना है"),
+    ("device_mapping", {"device_type": "पासबुक प्रिंटर", "has_device": "no"}, "आपको passbook printer अभी तक मिला नहीं है, और मिलने के बाद उसे आपकी ID पर map करना है"),
     ("device_mapping", {"device_type": "fingerprint", "serial_no": "7742195", "map_user_id": "मेरी ID"}, "fingerprint device, serial number 7 7 4 2 1 9 5, आपकी ID पर map करना है"),
 ])
 def test_read_back(scope, card, slots, want):
@@ -80,3 +82,29 @@ def test_a_date_just_gone_is_asked_again(scope, monkeypatch):
     monkeypatch.setattr(agent, "_just_gone", lambda v, today=None: "21" in v)
     s = agent._hear_details(scope["slab_simple"], {"commitment": "yes", "commit_by": "21 तारीख"}, "21 तारीख तक")
     assert ask(scope["slab_simple"], s) == "commit_by"
+
+
+def test_no_device_means_no_serial_number_and_never_the_callers_own_id(scope):
+    c = scope["device_mapping"]
+    for t in ("मतलब मेरे पास device अभी है ही नहीं, हमको provide ही नहीं किया गया है।", "अरे मेरे पास device ही नहीं है। provide ही नहीं किया है।", "printer अभी तक मिला नहीं"):
+        s = agent._hear_details(c, {"device_type": "passbook printer"}, t)
+        assert s["has_device"] == "no" and ask(c, s) == "create_ticket", t
+    for t in ("मेरा device अभी तक map नहीं हुआ है", "device का serial number मेरे पास नहीं है", "नया device map करवाना है"):
+        assert "has_device" not in agent._hear_details(c, {}, t), t
+    assert ask(c, {"device_type": "iris"}) == "serial_no"
+    assert ask(c, {"device_type": "iris", "serial_no": "7742195"}) == "create_ticket"          # own ID: never asked
+    assert ask(c, {"device_type": "iris", "serial_no": "7742195", "other_id": "yes"}) == "map_user_id"
+    assert ask(scope["login_locked"], {"password_type": "login password"}) == "create_ticket"
+
+
+def test_yes_it_is_going_on_is_a_yes():
+    for t in ("हो रही है।", "बात हो रही है जी", "मेरी बात हो रही है"):
+        assert callflow._TALKING.fullmatch(t), t
+    assert not callflow._TALKING.fullmatch("दिक्कत हो रही है")
+
+
+def test_target_already_done_is_heard(scope):
+    for cid in ("slab_simple", "slab_reminder"):
+        s = agent._hear_details(scope[cid], {}, "मेरे सारे target पूरे हैं, आप एक बार देख लीजिए")
+        assert s["commitment"] and ask(scope[cid], s) == "end_call"
+        assert "commitment" not in agent._hear_details(scope[cid], {}, "target पूरे कैसे होंगे")

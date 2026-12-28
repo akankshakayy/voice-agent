@@ -319,6 +319,8 @@ def _echo(sentence, heard):
 
 
 _ASKS = re.compile(r"\?|क्या|कब|कैसे|क्यों|कितन|कौन|कहाँ|कहां|बता|समझा|kya|kab|kaise|kyu|kitn|kaun|kahan|bata|what|when|how|why|which|where|tell|can you", re.I)
+_WHEN = re.compile(r"कब तक|कब (होगा|होगी|हो जाएगा|हो जायेगा|मिलेगा)|कितना (time|टाइम|समय|वक्त)|कितने दिन|kab tak|how long", re.I)
+_REPEAT = re.compile(r"बार[\s-]*बार.{0,12}(पूछ|बोल रहे|बोल रही)|कितनी बार (बता|बोल)|(बता|बोल) (चुका|चुकी|तो दिया|दिया ना)|पहले (ही|भी) (बता|बोल)|again and again", re.I)
 _SORRY = re.compile(r"परेशानी|माफ़|माफ|खेद|sorry|trouble", re.I)
 
 
@@ -444,6 +446,11 @@ def _control_turn(call, d, state, eng, heard, text, lang):
         d["control"]["card_wording"] = True
     lead = next((x for y in cards.details(card) if y.get("then") and slots.get(y["key"]) and not (call.get("slots") or {}).get(y["key"])
                  and (x := cards.line_for(y["then"], slots))), "") if card and lang != "en" else ""
+    if card and card["id"] in cards.scope():
+        if _WHEN.search(heard) and card.get("end_step") == "create_ticket":
+            lead = f"{i18n.t('when_done', lang)} {lead}".strip()      # their question is answered, never passed over
+        elif _REPEAT.search(heard):
+            lead = i18n.t("sorry_repeat", lang)
     if lead:                                             # the playbook's own words for this answer
         d["lead"] = lead
         if "ask" in step:
@@ -717,6 +724,8 @@ def _flow_step(call, ts, text, step, lang, conf=None):
     if do == "settle":
         p = f.pop("settle", None) or {"action": "create_ticket"}
         callflow.put(cid, f)
+        if cards.scope() and _REPEAT.search(text):
+            p["sorry"] = i18n.t("sorry_repeat", lang)
         return _settle(call, ts, p["action"], p.get("reply") or "", p)
     if do == "topic":
         _reset_topic(call)
@@ -850,7 +859,7 @@ def _settle(call, ts, action, reply, d):
         ask = callflow.more_question(call, lang)
     db.update("calls", cid, flow_json=f, escalation_reason=d.get("escalation_reason") or call.get("escalation_reason"),
               sentiment=d.get("sentiment") or call.get("sentiment"))
-    return _flow_say(call, ts, None, f"{reply} {ask}".strip(), ticket=ticket, outcome=outcome)
+    return _flow_say(call, ts, None, f"{d.get('sorry') or ''} {reply} {ask}".strip(), ticket=ticket, outcome=outcome)
 
 
 def _goodbye(call, ts):

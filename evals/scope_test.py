@@ -24,9 +24,9 @@ NO = "नहीं जी, बस इतना ही, धन्यवाद"
 OUT = r"नोट कर"
 
 
-def case(card, says, *, purpose=None, want=None, back=None, end=("info_only",), hon=None, outside=0, card_ok=True):
+def case(card, says, *, purpose=None, want=None, back=None, end=("info_only",), hon=None, outside=0, never=None):
     """says: [(what the agent's last line matches, the caller's words)], each used once, first match first."""
-    return dict(card=card, says=says, purpose=purpose, want=want or {}, back=back, end=end, hon=hon, outside=outside)
+    return dict(card=card, says=says, purpose=purpose, want=want or {}, back=back, end=end, hon=hon, outside=outside, never=never)
 
 
 D, S, P = "pending_documents", "slab_target", "slab_simple"
@@ -54,28 +54,36 @@ CASES = {
     "simple-3": case("slab_simple", [("से हो रही है", M), ("slab पूरा कर लेंगे", "इस बार मुश्किल लग रहा है"), (WHY, "मेरी तबियत खराब थी, दुकान बंद रही"), (RIGHT, "हाँ"), (ANY, NO)], purpose=P, back="मुश्किल"),
     "simple-4": case("slab_simple", [("से हो रही है", "हाँ बोल रहा हूँ, बताइए क्या काम है"), ("slab पूरा कर लेंगे", "कोशिश में हूँ, कर लूँगा जी"), (BY, "महीने के आखिर तक"), (RIGHT, "हाँ सही है"), (ANY, NO)], purpose=P),
     # 4. password
-    "lock-1": case("login_locked", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "मेरा login password lock हो गया है, खुलवा दीजिए"), ("main ID", "main ID है"), (RIGHT, "हाँ सही है"), (ANY, NO)],
-                   back="main ID का login password", end=("ticket_raised",)),
+    "lock-1": case("login_locked", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "मेरा login password lock हो गया है, खुलवा दीजिए"), (RIGHT, "हाँ सही है"), (ANY, NO)],
+                   back="आपकी ID का login password", end=("ticket_raised",)),
     "lock-2": case("login_locked", [("से हो रही है", F), ("मदद कर सकती हूँ\\?", "password reset करवाया था, अब डाल रही हूँ तो incorrect password बता रहा है"), ("login password", "login वाला"), ("main ID", "main ID"),
                                     (RIGHT, "जी सही है"), (ANY, NO)], back="login password", end=("ticket_raised",), hon="ma'am"),
-    "lock-3": case("login_locked", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "मेरे लड़के की sub ID का password नहीं चल रहा है"), ("login password", "login password"), ("user ID", "चार पाँच छह सात आठ नौ"), ("main ID", "sub ID है"),
+    "lock-3": case("login_locked", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "मेरे लड़के की sub ID का password नहीं चल रहा है"), ("login password", "login password"), ("user ID", "चार पाँच छह सात आठ नौ"), 
                                     (RIGHT, "हाँ"), (ANY, NO)], back="4 5 6 7 8 9", end=("ticket_raised",)),
-    "lock-4": case("login_locked", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "एक बार transaction password reset करवा दीजिए"), ("main ID", "मेरी main ID है"), (RIGHT, "हाँ जी सही है"), (ANY, NO)],
+    "lock-4": case("login_locked", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "एक बार transaction password reset करवा दीजिए"), (RIGHT, "हाँ जी सही है"), (ANY, NO)],
                    back="transaction password", end=("ticket_raised",)),
     # 5. device mapping
-    "map-1": case("device_mapping", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "नया fingerprint device लिया है, उसको map करवाना है"), ("serial number बताइए", "सात सात चार दो एक नौ पाँच"), ("किस user ID", "मेरी main ID पर"),
+    "map-1": case("device_mapping", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "नया fingerprint device लिया है, उसको map करवाना है"), ("serial number बताइए", "सात सात चार दो एक नौ पाँच"),
                                      (RIGHT, "हाँ सही है"), (ANY, NO)], back="7 7 4 2 1 9 5", end=("ticket_raised",)),
-    "map-2": case("device_mapping", [("से हो रही है", F), ("मदद कर सकती हूँ\\?", "iris device map करने का mail किया था, अभी तक हुआ नहीं, करवा दीजिए"), ("serial number बताइए", "serial number तो mail में दिया हुआ है"),
+    "map-2": case("device_mapping", [("से हो रही है", F), ("मदद कर सकती हूँ\\?", "iris device map करने का mail किया था, अभी तक हुआ नहीं, करवा दीजिए"), ("serial number बताइए", "serial number तो mail में दिया हुआ है, sub ID के लिए है"),
                                      ("किस user ID", "तीन शून्य चार पाँच एक आठ सात छह"), (RIGHT, "जी सही है"), (ANY, NO)], back="3 0 4 5 1 8 7 6", end=("ticket_raised",)),
-    "map-3": case("device_mapping", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "एक ATM terminal है जो map नहीं हो रहा है"), ("serial number बताइए", "चार आठ दो एक तीन नौ"), ("किस user ID", "इसी ID पर"),
+    "map-3": case("device_mapping", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "एक ATM terminal है जो map नहीं हो रहा है"), ("serial number बताइए", "चार आठ दो एक तीन नौ"),
                                      (RIGHT, "नहीं, serial number चार आठ दो एक तीन सात है"), (RIGHT, "हाँ अब सही है"), (ANY, NO)], back="4 8 2 1 3 7", end=("ticket_raised",)),
-    "map-4": case("device_mapping", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "terminal map करवाना है"), ("serial number बताइए", "पाँच पाँच छह एक दो तीन"), ("किस user ID", "मेरी ID पर, और कितना time लग जाएगा?"), (RIGHT, "हाँ"), (ANY, NO)],
+    "map-4": case("device_mapping", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "terminal map करवाना है"), ("serial number बताइए", "पाँच पाँच छह एक दो तीन, और कितना time लग जाएगा?"), (RIGHT, "हाँ"), (ANY, NO)],
                   back="5 5 6 1 2 3", end=("ticket_raised",)),
+    # what went wrong in the practice call of 28 Dec: the caller has no device, and is not asked for an ID we have
+    "map-5": case("device_mapping", [("से हो रही है", "जी हो रही है"), ("मदद कर सकती हूँ\\?", "मेरा device अभी तक map नहीं हुआ है, यह कब तक हो जाएगा?"), ("कौन सा device", "पासबुक प्रिंटर"),
+                                     ("serial number बताइए", "मेरे पास device अभी है ही नहीं, हमको provide ही नहीं किया गया है"), (RIGHT, "हाँ सही है, आप बार-बार क्यों पूछ रहे हैं?"), (ANY, NO)],
+                  back="passbook printer अभी तक मिला नहीं", end=("ticket_raised",), never="user ID|terminal आपकी"),
+    "map-6": case("device_mapping", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "fingerprint device अभी तक मिला ही नहीं है मुझे, map कैसे करूँ"), (RIGHT, "हाँ जी"), (ANY, NO)],
+                  back="fingerprint device अभी तक मिला नहीं", end=("ticket_raised",), never="user ID|serial number"),
+    "lock-5": case("login_locked", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "login password lock हो गया है"), (RIGHT, "नहीं, sub ID का है"), ("user ID", "चार पाँच छह सात आठ नौ"), (RIGHT, "हाँ"), (ANY, NO)],
+                   back="4 5 6 7 8 9", end=("ticket_raised",)),
     # outside the five
     "outside-1": case("off_tree", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "मेरा withdrawal का पैसा bank में नहीं आया है"), (ANY, NO)], end=("ticket_raised",), outside=1),
     "outside-2": case("off_tree", [("से हो रही है", F), ("मदद कर सकती हूँ\\?", "GST return भरने की आखिरी तारीख क्या है?"), (ANY, NO)], end=("ticket_raised",), outside=1),
     "outside-3": case("documents_reminder", [("से हो रही है", M), (UP, "अच्छा पहले ये बताइए, मेरा commission कब आएगा?"), (UP, "हाँ जी, कर दिया है"), (RIGHT, "हाँ सही है"), (ANY, NO)], purpose=D, outside=1),
-    "outside-4": case("off_tree", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "मेरा login password lock हो गया है"), ("main ID", "main ID"), (RIGHT, "हाँ"), (ANY, "हाँ, loan के लिए apply करना था, कितना मिल जाएगा?"), (ANY, NO)],
+    "outside-4": case("off_tree", [("से हो रही है", M), ("मदद कर सकती हूँ\\?", "मेरा login password lock हो गया है"), (RIGHT, "हाँ"), (ANY, "हाँ, loan के लिए apply करना था, कितना मिल जाएगा?"), (ANY, NO)],
                       end=("ticket_raised",), outside=1),
 }
 
@@ -102,6 +110,8 @@ def checks(c, r) -> dict:
            "no brain failure": not any(e["type"] in ("error", "fallback", "sim") for e in r["events"])}
     if c["card"] != "off_tree":
         out["read back"] = bool(reads) and (not c["back"] or c["back"] in reads[-1])
+    if c["never"]:
+        out["not asked / said"] = not re.search(c["never"], said)
     if c["hon"]:
         out["sir / ma'am"] = f"हूँ, {c['hon']}?" in said
     if c["want"]:

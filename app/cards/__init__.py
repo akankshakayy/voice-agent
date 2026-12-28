@@ -67,7 +67,9 @@ def holds(cond: dict | None, slots: dict) -> bool:
 
 
 def due(d: dict, slots: dict) -> bool:
-    """A required detail that applies to what is known so far (its `only_if`)."""
+    """A required detail that applies to what is known so far (its `only_if` / `unless`)."""
+    if d.get("unless") and holds(d["unless"], slots):    # no serial number to ask for when there is no device
+        return False
     return bool(d.get("required")) and holds(d.get("only_if"), slots) and \
         (not d.get("only_if2") or holds(d["only_if2"], slots))
 

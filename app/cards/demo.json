@@ -142,7 +142,14 @@
      "label": "Will they complete these this month? (yes / no / how many)",
      "required": true,
      "ask_hi": "क्या आप इस महीने ये पूरे कर पाएँगे?",
-     "ask_en": "Can you complete these this month?"
+     "ask_en": "Can you complete these this month?",
+     "quick": [
+      [
+       "^(?!.*(नहीं|कैसे|बाकी)).*((सारे|सब|target|टारगेट|slab|स्लैब).*(पूरे|पूरा|complete|कंप्लीट) (हैं|है|हो (गए|गया|चुके|चुका|गये))|पहले ही.*(पूरा|पूरे))",
+       "="
+      ]
+     ],
+     "hear": true
     },
     {
      "key": "reason",
@@ -279,7 +286,14 @@
      "label": "Will they complete the slab this month? (yes / no / already complete)",
      "required": true,
      "ask_hi": "क्या आप इस महीने slab पूरा कर लेंगे?",
-     "ask_en": "Will you complete the slab this month?"
+     "ask_en": "Will you complete the slab this month?",
+     "quick": [
+      [
+       "^(?!.*(नहीं|कैसे|बाकी)).*((सारे|सब|target|टारगेट|slab|स्लैब).*(पूरे|पूरा|complete|कंप्लीट) (हैं|है|हो (गए|गया|चुके|चुका|गये))|पहले ही.*(पूरा|पूरे))",
+       "="
+      ]
+     ],
+     "hear": true
     },
     {
      "key": "reason",
@@ -413,7 +427,7 @@
     {
      "key": "id_type",
      "label": "Main ID or sub-ID",
-     "required": true,
+     "required": false,
      "ask_hi": "यह आपकी main ID है या sub-ID?",
      "ask_en": "Is this your main ID or a sub-ID?",
      "quick": [
@@ -492,6 +506,12 @@
       "id_type": "."
      },
      "hi": "आपकी {id_type} का {password_type} reset करवाना है"
+    },
+    {
+     "if": {
+      "password_type": "."
+     },
+     "hi": "आपकी ID का {password_type} reset करवाना है"
     }
    ],
    "end_step": "create_ticket",
@@ -500,7 +520,7 @@
      "hi": "Reset का message आपके registered WhatsApp number पर आएगा। अपना password किसी को मत बताइएगा।"
     }
    ],
-   "how": "'password lock', 'incorrect password', 'password loss' without a type = ask which one. 'login नहीं हो रहा, password गलत बता रहा है' = login password.",
+   "how": "'password lock', 'incorrect password', 'password loss' without a type = ask which one. 'login नहीं हो रहा, password गलत बता रहा है' = login password. The caller's own ID is on record: never ask for it. id_type = sub-ID only when they say it is for a sub-ID.",
    "short": "password reset"
   },
   "device_mapping": {
@@ -517,9 +537,13 @@
      "key": "device_type",
      "label": "Device type",
      "required": true,
-     "ask_hi": "कौन सा device है, fingerprint, iris या terminal?",
-     "ask_en": "Which device is it: fingerprint, iris or terminal?",
+     "ask_hi": "कौन सा device है, fingerprint, iris, terminal या printer?",
+     "ask_en": "Which device is it: fingerprint, iris, terminal or printer?",
      "quick": [
+      [
+       "passbook|पासबुक|printer|प्रिंटर",
+       "passbook printer"
+      ],
       [
        "iris|आइरिस|आईरिस",
        "iris"
@@ -540,6 +564,32 @@
      "hear": true
     },
     {
+     "key": "has_device",
+     "label": "Does the caller have the device? 'no' when it was never given to them",
+     "required": false,
+     "hear": true,
+     "ask_hi": "क्या device आपके पास है?",
+     "ask_en": "Do you have the device with you?",
+     "quick": [
+      [
+       "^(?!.*(serial|सीरियल|number|नंबर|जवाब|reply|mail|मेल|message)).*(device|डिवाइस|printer|प्रिंटर|terminal|टर्मिनल|machine|मशीन|provide|प्रोवाइड).*(है ही नहीं|ही नहीं है|पास.{0,12}नहीं|नहीं (मिला|मिली|आया|आई|दिया|भेजा|है$|है[।,. ])|(मिला|मिली|आया|आई|दिया|भेजा) (ही )?नहीं)",
+       "no"
+      ],
+      [
+       "^(?!.*(serial|सीरियल|number|नंबर)).*(provide|प्रोवाइड).{0,12}नहीं",
+       "no"
+      ]
+     ],
+     "then": [
+      {
+       "if": {
+        "has_device": "no"
+       },
+       "hi": "परेशानी के लिए माफ़ी चाहती हूँ जी।"
+      }
+     ]
+    },
+    {
      "key": "serial_no",
      "label": "Serial number",
      "required": true,
@@ -551,12 +601,29 @@
        "="
       ],
       [
-       "mail|मेल|पास नहीं|पता नहीं|याद नहीं",
+       "mail|मेल|पास नहीं|पता नहीं|याद नहीं|नहीं है|मालूम नहीं|नहीं मालूम|नहीं दिख|बाद में",
        "="
       ]
      ],
      "digits": true,
-     "valid": "\\d{2}|mail|मेल|नहीं|not known|later"
+     "valid": "\\d{2}|mail|मेल|नहीं|not known|later",
+     "unless": {
+      "has_device": "no"
+     }
+    },
+    {
+     "key": "other_id",
+     "label": "'yes' only when it is for another ID, not the caller's own",
+     "required": false,
+     "hear": true,
+     "ask_hi": "क्या यह किसी दूसरी ID के लिए है?",
+     "ask_en": "Is it for another ID?",
+     "quick": [
+      [
+       "(sub|सब|दूसरी|दूसरे की|किसी और की|लड़के की|भाई की)[ -]*(id|आईडी|आई डी)",
+       "yes"
+      ]
+     ]
     },
     {
      "key": "map_user_id",
@@ -574,7 +641,10 @@
        "="
       ]
      ],
-     "digits": true
+     "digits": true,
+     "only_if": {
+      "other_id": "yes"
+     }
     },
     {
      "key": "requested_before",
@@ -586,6 +656,10 @@
    ],
    "say_as": {
     "device_type": [
+     [
+      "passbook|पासबुक|printer|प्रिंटर",
+      "passbook printer"
+     ],
      [
       "iris|आइरिस|आईरिस|iron",
       "iris device"
@@ -599,12 +673,22 @@
       "ATM terminal"
      ],
      [
-      ".",
+      "terminal|टर्मिनल",
       "terminal"
+     ],
+     [
+      ".",
+      "device"
      ]
     ]
    },
    "readback_as": [
+    {
+     "if": {
+      "has_device": "no"
+     },
+     "hi": "आपको {device_type} अभी तक मिला नहीं है, और मिलने के बाद उसे आपकी ID पर map करना है"
+    },
     {
      "if": {
       "serial_no": "\\d{3}",
@@ -632,7 +716,7 @@
     }
    ],
    "end_step": "create_ticket",
-   "how": "'मेरी ही ID', 'main ID पर' is a valid map_user_id. 'serial number mail में है' or 'अभी पास नहीं है' is a valid serial_no (store those words). If they ask how long it takes: the RM team will tell them on the call.",
+   "how": "The caller's own user ID is on record: NEVER ask for it. If they say the device was never given to them, has_device = no, and no serial number is asked. 'serial number mail में है' or 'अभी पास नहीं है' is a valid serial_no (store those words). If they ask how long it takes: the RM team will tell them on the call.",
    "short": "device mapping"
   }
  }
