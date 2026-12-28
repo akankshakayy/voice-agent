@@ -15,7 +15,9 @@ Rules that follow from the card's status:
 - not_for_agent cards are still identified (so the call is understood) but the agent hands them to the RM.
 """
 import json
+import os
 import pathlib
+import re
 import threading
 
 DIR = pathlib.Path(__file__).parent
@@ -37,10 +39,48 @@ def _load_file(name: str) -> dict:
 SAYS = DIR.parents[1] / "data" / "cards" / "recognition_says.json"
 
 
+def scope() -> dict:
+    """DEMO_SCOPE=1 (scripts/demo_start.sh): the agent handles only the cards of demo.json, with the tight playbooks written
+    there; every other topic is noted for the RM. {} = off, the normal agent."""
+    return _load_file("demo.json").get("cards") or {} if os.environ.get("DEMO_SCOPE") == "1" else {}
+
+
+_NOT = re.compile(r"नहीं|नही|मुश्किल|बाकी|pending|\bno\b|\bnot\b|nahi|mushkil|baki", re.I)
+_IS = re.compile(r"हाँ|हां|जी|yes|कर दिया|कर दी|कर लूँगा|कर लूंगा|कर लूँगी|हो जाएगा|हो जायेगा|हो गया|पूरे|पूरा|done|uploaded|complete|haan|ho jayega|kar diya", re.I)
+
+
+def is_yes(v) -> bool:
+    return bool(_IS.search(str(v or ""))) and not _NOT.search(str(v or ""))
+
+
+def holds(cond: dict | None, slots: dict) -> bool:
+    """{"uploaded": "no"}: every named detail is known and is yes / no / matches the pattern ("!pattern" = does not)."""
+    for k, want in (cond or {}).items():
+        v = str(slots.get(k) or "").strip()
+        if not v:
+            return False
+        ok = is_yes(v) if want == "yes" else not is_yes(v) if want == "no" else \
+            not re.search(want[1:], v, re.I) if want.startswith("!") else bool(re.search(want, v, re.I))
+        if not ok:
+            return False
+    return True
+
+
+def due(d: dict, slots: dict) -> bool:
+    """A required detail that applies to what is known so far (its `only_if`)."""
+    return bool(d.get("required")) and holds(d.get("only_if"), slots) and \
+        (not d.get("only_if2") or holds(d["only_if2"], slots))
+
+
+def line_for(rows: list | None, slots: dict) -> str:
+    """The first line whose `if` holds."""
+    return next((r["hi"] for r in rows or [] if holds(r.get("if"), slots)), "")
+
+
 def load() -> dict:
     """{card id: card}, reloaded when a cards file changes. Reviewed cards replace the generated cards of their nodes."""
     with _lock:
-        m = _mtime()
+        m = (*_mtime(), os.environ.get("DEMO_SCOPE"))
         if _cache["mtime"] == m:
             return _cache["cards"]
         gen, rev = _load_file("generated.json"), _load_file("reviewed.json")
@@ -80,6 +120,10 @@ def load() -> dict:
             for cid in _split_cards(sp):
                 if cid in cards:
                     cards[cid].setdefault("recognition", {"splits": []})["splits"].append(sp)
+        for cid, c in scope().items():
+            cards[cid] = {**cards.get(cid, {"id": cid, "nodes": [cid], "status": "REVIEWED"}), **c}
+            if cid in private:
+                cards[cid]["recognition"] = {**(cards[cid].get("recognition") or {}), **private[cid], "splits": []}
         _cache["open_ticket_first"] = rec.get("open_ticket_first")
         _cache.update(mtime=m, cards=cards, node_to_card=node_to_card)
         return cards
@@ -107,7 +151,7 @@ def next_detail(card: dict, slots: dict, skipped: set | None = None) -> dict | N
     """The next REQUIRED detail not yet known (or skipped after an unclear answer); None = the end step is due."""
     skipped = skipped or set()
     for d in details(card):
-        if d.get("required") and d["key"] not in skipped and not str(slots.get(d["key"]) or "").strip():
+        if due(d, slots) and d["key"] not in skipped and not str(slots.get(d["key"]) or "").strip():
             return d
     return None
 
@@ -153,6 +197,13 @@ def menu() -> str:
     """Compact list for identifying the use case: id | title | typical CSP words | when it is NOT this card, then the
     split questions for cards that sound alike at first. Cards marked not_for_agent (RM-only, e.g. the bank reviewing
     the RM's own slab) are never a CSP's call, so they are left out."""
+    only = scope()
+    if only:
+        rows = [f"- {cid}: {c['title']} | e.g. \"" + " / ".join((c.get("csp_says") or [])[:6] + ((c.get("recognition") or {}).get("says") or [])[:8]) + "\""
+                for cid, c in load().items() if cid in only and not c.get("same_as")]
+        return "\n".join(rows + ["", "THESE ARE THE ONLY USE CASES YOU HANDLE. Any other topic or question (wallet, withdrawal, AePS, commission, printer, "
+                                 "loan, tax, anything): use_case=off_tree at once. Never answer it, not even when you know the answer: the system "
+                                 "notes it for the RM."])
     rows, splits = [], {}
     for cid, c in sorted(load().items(), key=lambda x: (x[1].get("use_case") or "", x[0])):
         if c.get("not_for_agent"):

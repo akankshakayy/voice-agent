@@ -311,6 +311,9 @@ async def warm(langs=("hi", "en"), questions=True):
     todo = [(a, l) for l in langs for a in ACK[l] + tts.ACKS["en-IN" if l == "en" else "hi-IN"]]
     todo += [(p, l) for v in i18n.PHRASES.values() for l, t in v.items() if l in langs and "{" not in t for p in tts.sentences(t)]
     todo += [(d["ask_hi"], "hi") for c in cards.load().values() for d in cards.details(c) if d.get("ask_hi") and "hi" in langs and questions]
+    todo += [(i18n.t("anything_else", l, hon=h), l) for l in langs for h in ("sir", "ma'am", "ji" if l == "en" else "जी")]
+    todo += [(p, "hi") for c in cards.scope().values() for x in [*(c.get("end_say") or []), *[y for d in c["details"] for y in d.get("then") or []]]
+             for p in tts.sentences(x["hi"])]
     todo = [x for x in dict.fromkeys(todo)
             if not os.path.exists(_cache_file((tts.VOICES["en-IN" if x[1] == "en" else "hi-IN"], x[0])))]
     gate = asyncio.Semaphore(2)      # more at once and Edge starts to stall

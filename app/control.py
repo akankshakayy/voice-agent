@@ -178,6 +178,7 @@ def plan(card: dict | None, slots: dict, control: dict) -> dict:
     if nxt:
         return {"ask": nxt}
     end = card.get("end_step") or "create_ticket"
+    end = next((x["end"] for x in card.get("end_if") or [] if cards.holds(x["if"], slots)), end)
     if end == "resolved_by_agent" and card.get("status") != "REVIEWED" and not cards.guidance(card):
         # A DRAFT card has no reviewed facts to resolve with: the RM team answers (round 3: calls ended on an
         # acknowledgement with nothing resolved)
@@ -222,7 +223,7 @@ def answered(card: dict | None, slots: dict) -> int:
 def _missing(card: dict | None, slots: dict, skipped=()) -> list[dict]:
     """The card's REQUIRED details still unknown (round 3: questions about optional ones read as off-script to the
     judge and made calls longer)."""
-    return [d for d in (cards.details(card) if card else []) if d["key"] not in skipped and d.get("required")
+    return [d for d in (cards.details(card) if card else []) if d["key"] not in skipped and cards.due(d, slots)
             and not str(slots.get(d["key"]) or "").strip()]
 
 
@@ -303,6 +304,8 @@ def instructions(card: dict | None, slots: dict, control: dict, step: dict, lang
     det = []
     for d in cards.details(card):
         v = str(slots.get(d["key"]) or "").strip()
+        if d.get("only_if") and not v and not cards.due(d, slots):
+            continue                                     # not needed for what is known so far
         det.append(f"  - {d['key']} ({d['label']}){' [required]' if d.get('required') else ''}: "
                    + (f"KNOWN = {v}" if v else "missing"))
     lines.append("DETAILS (in asking order; never ask a KNOWN one again):\n" + "\n".join(det))

@@ -1,0 +1,639 @@
+{
+ "_doc": "The demo's playbooks (DEMO_SCOPE=1, set by scripts/demo_start.sh): only these cards are handled, everything else is noted for the RM. Overrides reviewed.json for the same ids. only_if: ask a detail only when others are known to be yes / no / match; then: what to say right after an answer; readback_as: how the details are read back; end_say: said once the end step is done. Wording rules: docs/USE_CASE_CARDS.md.",
+ "cards": {
+  "documents_reminder": {
+   "title": "Pending CSP documents (agreement, IIBF certificate, police verification)",
+   "status": "REVIEWED",
+   "csp_says": [
+    "upload कर दिया था, फिर भी message आ रहा है",
+    "police verification अभी आया नहीं",
+    "agreement का link नहीं खुल रहा",
+    "document upload करने का message आया है"
+   ],
+   "details": [
+    {
+     "key": "document",
+     "label": "Which document",
+     "required": true,
+     "ask_hi": "कौन सा document है, agreement, IIBF certificate या police verification?",
+     "ask_en": "Which document is it: the agreement, IIBF certificate or police verification?",
+     "quick": [
+      [
+       "agreement|एग्रीमेंट",
+       "agreement"
+      ],
+      [
+       "iibf|आईबीएफ|आईआईबीएफ",
+       "IIBF certificate"
+      ],
+      [
+       "police|पुलिस|pvr|पीवीआर",
+       "police verification"
+      ]
+     ],
+     "hear": true
+    },
+    {
+     "key": "uploaded",
+     "label": "Already uploaded? (yes / no)",
+     "required": true,
+     "ask_hi": "क्या आपने इसे upload कर दिया है?",
+     "ask_en": "Have you uploaded it?"
+    },
+    {
+     "key": "blocker",
+     "label": "What is stopping the upload",
+     "required": true,
+     "only_if": {
+      "uploaded": "no"
+     },
+     "ask_hi": "upload करने में क्या दिक्कत आ रही है?",
+     "ask_en": "What is stopping the upload?",
+     "then": [
+      {
+       "if": {
+        "blocker": "police|verification|थाना|थाने|पुलिस"
+       },
+       "hi": "समझ गई जी। अभी application की receipt upload कर दीजिए, certificate आने पर वह भी कर दीजिएगा।"
+      },
+      {
+       "if": {
+        "blocker": "link|लिंक|खुल|error|एरर|portal|पोर्टल|app|reject"
+       },
+       "hi": "समझ गई जी, यह मैं team को बता देती हूँ।"
+      }
+     ],
+     "quick": [
+      [
+       "^(?!.*(withdraw|wallet|commission|पैस|loan|printer|कमीशन)).*(link|लिंक|error|एरर|police|पुलिस|थान|customer|कस्टमर|ग्राहक|खात|account|बीमार|तबियत|तबीयत|मशीन|network|नेटवर्क|server|सर्वर|time|टाइम|समय|कागज|paper|stamp)",
+       "="
+      ]
+     ],
+     "hear": "no",
+     "means": {
+      "uploaded": "no"
+     }
+    },
+    {
+     "key": "commit_by",
+     "label": "By which date",
+     "required": true,
+     "only_if": {
+      "uploaded": "no"
+     },
+     "ask_hi": "आप किस तारीख तक upload कर देंगे?",
+     "ask_en": "By which date will you upload it?"
+    }
+   ],
+   "readback_as": [
+    {
+     "if": {
+      "uploaded": "yes"
+     },
+     "hi": "आपने {document} upload कर दिया है"
+    },
+    {
+     "if": {
+      "uploaded": "no",
+      "commit_by": "!unclear|पता नहीं|unknown|not known"
+     },
+     "hi": "आप {document} {commit_by} तक upload कर देंगे"
+    },
+    {
+     "if": {
+      "uploaded": "no"
+     },
+     "hi": "{document} अभी upload नहीं हुआ है, और तारीख अभी पक्की नहीं है"
+    }
+   ],
+   "end_step": "end_call",
+   "end_if": [
+    {
+     "if": {
+      "uploaded": "no",
+      "blocker": "link|लिंक|खुल|error|एरर|portal|पोर्टल|app|reject"
+     },
+     "end": "create_ticket"
+    }
+   ],
+   "end_say": [
+    {
+     "if": {
+      "uploaded": "yes"
+     },
+     "hi": "RM team इसे check कर लेगी। Message फिर से आए, तो उसे ignore कर दीजिए।"
+    }
+   ],
+   "how": "'पहले भी upload किया है, नहीं हुआ' or a rejected upload = uploaded: no. 'upload कर दिया, फिर भी message आ रहा है' = uploaded: yes. A link or page that does not open is the blocker (uploaded: no).",
+   "short": "document"
+  },
+  "slab_reminder": {
+   "title": "Slab target: how many enrolments are left and finishing them (PMSBY, PMJJBY, APY, account opening)",
+   "status": "REVIEWED",
+   "csp_says": [
+    "मेरा slab कितना बाकी है",
+    "customer ही नहीं मिल रहे",
+    "खाता नहीं खुल रहा",
+    "इस महीने कर देंगे"
+   ],
+   "details": [
+    {
+     "key": "commitment",
+     "label": "Will they complete these this month? (yes / no / how many)",
+     "required": true,
+     "ask_hi": "क्या आप इस महीने ये पूरे कर पाएँगे?",
+     "ask_en": "Can you complete these this month?"
+    },
+    {
+     "key": "reason",
+     "label": "What makes it hard",
+     "required": true,
+     "only_if": {
+      "commitment": "no"
+     },
+     "ask_hi": "slab पूरा करने में क्या दिक्कत आ रही है?",
+     "ask_en": "What is making the slab hard to complete?",
+     "then": [
+      {
+       "if": {
+        "reason": "खाता|खाते|account|अकाउंट"
+       },
+       "hi": "समझ गई जी। चार में से कोई भी तीन scheme पूरी हों, तो भी slab बन जाता है।"
+      },
+      {
+       "if": {
+        "reason": "customer|ग्राहक|कस्टमर|लोग"
+       },
+       "hi": "समझ गई जी। branch के पास एक छोटा camp लगाने से नए customer मिल सकते हैं।"
+      },
+      {
+       "if": {
+        "reason": "बीमार|तबियत|तबीयत|hospital|emergency|मम्मी|पापा"
+       },
+       "hi": "यह सुनकर बुरा लगा जी, आप अपना ध्यान रखिए।"
+      }
+     ],
+     "quick": [
+      [
+       "^(?!.*(withdraw|wallet|commission|पैस|loan|printer|कमीशन)).*(link|लिंक|error|एरर|police|पुलिस|थान|customer|कस्टमर|ग्राहक|खात|account|बीमार|तबियत|तबीयत|मशीन|network|नेटवर्क|server|सर्वर|time|टाइम|समय|कागज|paper|stamp)",
+       "="
+      ]
+     ],
+     "hear": "no",
+     "means": {
+      "commitment": "no"
+     }
+    },
+    {
+     "key": "can_do",
+     "label": "How many they can still do",
+     "required": true,
+     "only_if": {
+      "commitment": "no"
+     },
+     "ask_hi": "फिर भी इस महीने आप कितने enrolment कर पाएँगे?",
+     "ask_en": "How many enrolments can you still do this month?",
+     "quick": [
+      [
+       "\\d",
+       "="
+      ]
+     ],
+     "digits": "count",
+     "valid": "\\d|नहीं|not known|कोई"
+    },
+    {
+     "key": "commit_by",
+     "label": "By which date",
+     "required": true,
+     "only_if": {
+      "commitment": "yes"
+     },
+     "only_if2": {
+      "commitment": "!पूरे हैं|पूरा है|हो (गया|गए|चुक)|already|complete"
+     },
+     "ask_hi": "आप किस तारीख तक पूरे कर लेंगे?",
+     "ask_en": "By which date will you complete them?"
+    }
+   ],
+   "readback_as": [
+    {
+     "if": {
+      "commitment": "पूरे हैं|पूरा है|हो (गया|गए|चुक)|already|complete"
+     },
+     "hi": "आपके enrolment पूरे हो चुके हैं"
+    },
+    {
+     "if": {
+      "commitment": "yes",
+      "commit_by": "!unclear|पता नहीं|unknown|not known"
+     },
+     "hi": "आप बाकी enrolment {commit_by} तक पूरे कर लेंगे"
+    },
+    {
+     "if": {
+      "commitment": "yes"
+     },
+     "hi": "आप बाकी enrolment इसी महीने पूरे कर लेंगे"
+    },
+    {
+     "if": {
+      "can_do": "!unclear|पता नहीं|unknown|not known"
+     },
+     "hi": "इस महीने आप {can_do} enrolment कर पाएँगे"
+    },
+    {
+     "if": {
+      "commitment": "no"
+     },
+     "hi": "इस महीने slab पूरा करना मुश्किल है"
+    }
+   ],
+   "end_step": "end_call",
+   "how": "commitment = yes when they agree (हो जाएगा, कर लूँगा, ठीक है), no when they say it is hard or only some are possible. How many is never needed when they said yes.",
+   "short": "slab",
+   "say_as": {
+    "can_do": [
+     [
+      "\\d+( ?(PMSBY|PMJJBY|PMJDY|APY|SBY|JJBY|SBI|खाते|खाता|account))?(( और|,)? ?\\d+ ?(PMSBY|PMJJBY|PMJDY|APY|SBY|JJBY|SBI|खाते|खाता|account))*",
+      "="
+     ]
+    ]
+   }
+  },
+  "slab_simple": {
+   "title": "Simple slab reminder (no counts)",
+   "status": "REVIEWED",
+   "same_as": "slab_reminder",
+   "outbound_purpose": "slab_simple",
+   "look_up": [
+    "slab_status"
+   ],
+   "csp_says": [
+    "ठीक है, हो जाएगा",
+    "मेरे सारे target पूरे हैं"
+   ],
+   "details": [
+    {
+     "key": "commitment",
+     "label": "Will they complete the slab this month? (yes / no / already complete)",
+     "required": true,
+     "ask_hi": "क्या आप इस महीने slab पूरा कर लेंगे?",
+     "ask_en": "Will you complete the slab this month?"
+    },
+    {
+     "key": "reason",
+     "label": "What makes it hard",
+     "required": true,
+     "only_if": {
+      "commitment": "no"
+     },
+     "ask_hi": "slab पूरा करने में क्या दिक्कत आ रही है?",
+     "ask_en": "What is making the slab hard to complete?",
+     "then": [
+      {
+       "if": {
+        "reason": "खाता|खाते|account|अकाउंट"
+       },
+       "hi": "समझ गई जी। चार में से कोई भी तीन scheme पूरी हों, तो भी slab बन जाता है।"
+      },
+      {
+       "if": {
+        "reason": "customer|ग्राहक|कस्टमर|लोग"
+       },
+       "hi": "समझ गई जी। branch के पास एक छोटा camp लगाने से नए customer मिल सकते हैं।"
+      },
+      {
+       "if": {
+        "reason": "बीमार|तबियत|तबीयत|hospital|emergency|मम्मी|पापा"
+       },
+       "hi": "यह सुनकर बुरा लगा जी, आप अपना ध्यान रखिए।"
+      }
+     ],
+     "quick": [
+      [
+       "^(?!.*(withdraw|wallet|commission|पैस|loan|printer|कमीशन)).*(link|लिंक|error|एरर|police|पुलिस|थान|customer|कस्टमर|ग्राहक|खात|account|बीमार|तबियत|तबीयत|मशीन|network|नेटवर्क|server|सर्वर|time|टाइम|समय|कागज|paper|stamp)",
+       "="
+      ]
+     ],
+     "hear": "no",
+     "means": {
+      "commitment": "no"
+     }
+    },
+    {
+     "key": "commit_by",
+     "label": "By which date",
+     "required": true,
+     "only_if": {
+      "commitment": "yes"
+     },
+     "only_if2": {
+      "commitment": "!पूरे हैं|पूरा है|हो (गया|गए|चुक)|already|complete"
+     },
+     "ask_hi": "आप किस तारीख तक पूरा कर लेंगे?",
+     "ask_en": "By which date will you complete it?"
+    }
+   ],
+   "readback_as": [
+    {
+     "if": {
+      "commitment": "पूरे हैं|पूरा है|हो (गया|गए|चुक)|already|complete"
+     },
+     "hi": "आपका slab पूरा हो चुका है"
+    },
+    {
+     "if": {
+      "commitment": "yes",
+      "commit_by": "!unclear|पता नहीं|unknown|not known"
+     },
+     "hi": "आप slab {commit_by} तक पूरा कर लेंगे"
+    },
+    {
+     "if": {
+      "commitment": "yes"
+     },
+     "hi": "आप slab इसी महीने पूरा कर लेंगे"
+    },
+    {
+     "if": {
+      "commitment": "no"
+     },
+     "hi": "इस महीने slab पूरा करना मुश्किल है, यह मैं RM को बता दूँगी"
+    }
+   ],
+   "never_say": [
+    "a service stop or any warning",
+    "any count unless the CSP asks (then {{SLAB_STATUS}})"
+   ],
+   "end_step": "end_call",
+   "end_say": [
+    {
+     "if": {
+      "commitment": "पूरे हैं|पूरा है|हो (गया|गए|चुक)|already|complete"
+     },
+     "hi": "बहुत बढ़िया जी। RM team एक बार check कर लेगी।"
+    }
+   ],
+   "how": "commitment = yes when they agree (हो जाएगा, कर लूँगा, जरूर, ठीक है), 'पूरे हैं' when they say it is already done, no when it is hard.",
+   "short": "slab"
+  },
+  "login_locked": {
+   "title": "Login or transaction password locked, forgotten, wrong, or needs a reset",
+   "status": "REVIEWED",
+   "csp_says": [
+    "login password lock हो गया है, खुलवा दीजिए",
+    "password reset करवाया था, फिर भी incorrect password बता रहा है",
+    "sub-ID का default password नहीं चल रहा",
+    "transaction password reset कर दीजिए"
+   ],
+   "details": [
+    {
+     "key": "password_type",
+     "label": "Login or transaction password",
+     "required": true,
+     "ask_hi": "login password की दिक्कत है या transaction password की?",
+     "ask_en": "Is it the login password or the transaction password?",
+     "quick": [
+      [
+       "दोनों|both",
+       "दोनों password"
+      ],
+      [
+       "transaction|ट्रांज",
+       "transaction password"
+      ],
+      [
+       "login|लॉगिन|लॉग इन",
+       "login password"
+      ]
+     ],
+     "hear": true
+    },
+    {
+     "key": "id_type",
+     "label": "Main ID or sub-ID",
+     "required": true,
+     "ask_hi": "यह आपकी main ID है या sub-ID?",
+     "ask_en": "Is this your main ID or a sub-ID?",
+     "quick": [
+      [
+       "sub|सब",
+       "sub-ID"
+      ],
+      [
+       "main|मेन|मैन",
+       "main ID"
+      ]
+     ],
+     "hear": true
+    },
+    {
+     "key": "sub_id",
+     "label": "Sub-ID user ID",
+     "required": true,
+     "only_if": {
+      "id_type": "sub|सब"
+     },
+     "ask_hi": "sub-ID का user ID बताइए।",
+     "ask_en": "Please tell me the sub-ID's user ID.",
+     "quick": [
+      [
+       "^(?=(?:[^\\d]*\\d){3})",
+       "="
+      ]
+     ],
+     "digits": true,
+     "valid": "\\d{2}|नहीं|not known|mail"
+    },
+    {
+     "key": "error_message",
+     "label": "Message on screen",
+     "required": false,
+     "ask_hi": "screen पर क्या message आ रहा है?",
+     "ask_en": "What message do you see on the screen?"
+    }
+   ],
+   "say_as": {
+    "password_type": [
+     [
+      "both|दोनों",
+      "login और transaction, दोनों password"
+     ],
+     [
+      "transaction|ट्रांज|trans",
+      "transaction password"
+     ],
+     [
+      ".",
+      "login password"
+     ]
+    ],
+    "id_type": [
+     [
+      "sub|सब",
+      "sub-ID"
+     ],
+     [
+      ".",
+      "main ID"
+     ]
+    ]
+   },
+   "readback_as": [
+    {
+     "if": {
+      "sub_id": "\\d"
+     },
+     "hi": "sub-ID {sub_id:digits} का {password_type} reset करवाना है"
+    },
+    {
+     "if": {
+      "id_type": "."
+     },
+     "hi": "आपकी {id_type} का {password_type} reset करवाना है"
+    }
+   ],
+   "end_step": "create_ticket",
+   "end_say": [
+    {
+     "hi": "Reset का message आपके registered WhatsApp number पर आएगा। अपना password किसी को मत बताइएगा।"
+    }
+   ],
+   "how": "'password lock', 'incorrect password', 'password loss' without a type = ask which one. 'login नहीं हो रहा, password गलत बता रहा है' = login password.",
+   "short": "password reset"
+  },
+  "device_mapping": {
+   "title": "Device or terminal mapping (fingerprint, iris, ATM / mATM terminal)",
+   "status": "REVIEWED",
+   "csp_says": [
+    "नया device map करवाना है",
+    "terminal map के लिए mail किया था, अभी तक हुआ नहीं",
+    "iris device map नहीं हुआ, करवा दीजिए",
+    "एक ही terminal है जो map नहीं हो रहा"
+   ],
+   "details": [
+    {
+     "key": "device_type",
+     "label": "Device type",
+     "required": true,
+     "ask_hi": "कौन सा device है, fingerprint, iris या terminal?",
+     "ask_en": "Which device is it: fingerprint, iris or terminal?",
+     "quick": [
+      [
+       "iris|आइरिस|आईरिस",
+       "iris"
+      ],
+      [
+       "finger|फिंगर",
+       "fingerprint"
+      ],
+      [
+       "atm|एटीएम",
+       "ATM terminal"
+      ],
+      [
+       "terminal|टर्मिनल",
+       "terminal"
+      ]
+     ],
+     "hear": true
+    },
+    {
+     "key": "serial_no",
+     "label": "Serial number",
+     "required": true,
+     "ask_hi": "device का serial number बताइए।",
+     "ask_en": "Please tell me the device's serial number.",
+     "quick": [
+      [
+       "^(?=(?:[^\\d]*\\d){3})",
+       "="
+      ],
+      [
+       "mail|मेल|पास नहीं|पता नहीं|याद नहीं",
+       "="
+      ]
+     ],
+     "digits": true,
+     "valid": "\\d{2}|mail|मेल|नहीं|not known|later"
+    },
+    {
+     "key": "map_user_id",
+     "label": "User ID to map it to",
+     "required": true,
+     "ask_hi": "किस user ID पर map करना है?",
+     "ask_en": "Which user ID should it be mapped to?",
+     "quick": [
+      [
+       "^(?=(?:[^\\d]*\\d){3})",
+       "="
+      ],
+      [
+       "मेरी|मेरा|main|मेन|यही|इसी",
+       "="
+      ]
+     ],
+     "digits": true
+    },
+    {
+     "key": "requested_before",
+     "label": "Already requested by mail?",
+     "required": false,
+     "ask_hi": "क्या पहले request भेजा था?",
+     "ask_en": "Did you request it before?"
+    }
+   ],
+   "say_as": {
+    "device_type": [
+     [
+      "iris|आइरिस|आईरिस|iron",
+      "iris device"
+     ],
+     [
+      "finger|फिंगर|biometric",
+      "fingerprint device"
+     ],
+     [
+      "atm|एटीएम",
+      "ATM terminal"
+     ],
+     [
+      ".",
+      "terminal"
+     ]
+    ]
+   },
+   "readback_as": [
+    {
+     "if": {
+      "serial_no": "\\d{3}",
+      "map_user_id": "\\d{3}"
+     },
+     "hi": "{device_type}, serial number {serial_no:digits}, user ID {map_user_id:digits} पर map करना है"
+    },
+    {
+     "if": {
+      "serial_no": "\\d{3}"
+     },
+     "hi": "{device_type}, serial number {serial_no:digits}, आपकी ID पर map करना है"
+    },
+    {
+     "if": {
+      "map_user_id": "\\d{3}"
+     },
+     "hi": "{device_type}, user ID {map_user_id:digits} पर map करना है, serial number team mail से देख लेगी"
+    },
+    {
+     "if": {
+      "device_type": "."
+     },
+     "hi": "{device_type} आपकी ID पर map करना है"
+    }
+   ],
+   "end_step": "create_ticket",
+   "how": "'मेरी ही ID', 'main ID पर' is a valid map_user_id. 'serial number mail में है' or 'अभी पास नहीं है' is a valid serial_no (store those words). If they ask how long it takes: the RM team will tell them on the call.",
+   "short": "device mapping"
+  }
+ }
+}

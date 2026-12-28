@@ -56,6 +56,8 @@ _ABUSE = re.compile(r"(साला|साले|कमीन|हरामी|�
                     r"कोई सुनता (ही )?नहीं|fed up|useless|nonsense|rubbish|worst|very angry|शिकायत कर दूँगा|complaint karunga)", re.I)
 _VOICEMAIL = re.compile(r"(voice ?mail|वॉइस ?मेल|वॉयस ?मेल|leave (a |your )?message|after the (tone|beep)|record your message|not reachable|switched off|out of coverage|"
                         r"person you are (calling|trying)|number you have dialed|dial(l)?ed|संदेश छोड़|बीप के बाद|पहुँच से बाहर|पहुंच से बाहर|स्विच ऑफ|स्विच्ड ऑफ|उत्तर नहीं दे रहे|कवरेज क्षेत्र)", re.I)
+_ITS_ME = re.compile(r"^[\s,।.]*((जी|हाँ|हां|मैं|मै|हम|ही|main|mai|hi)[\s,।.]+)*[\w\u0900-\u0963]*\s*(ही )?(बोल|बात कर|bol|baat kar)\s*(रहा|रही|रहे|raha|rahi|rahe)\s*(हूँ|हूं|हैं|है|hu\w*|hoon|hain)?[\s,।.]*(जी|मैडम|madam|sir|ji)?[\s,।.]*", re.I)
+_GO_AHEAD = re.compile(r"बताइए|बताइये|बोलिए|बोलिये|बताओ|बोलो|क्या (काम|बात|हुआ)|कैसे (call|फोन|फ़ोन|कॉल)|कौन|bataiye|boliye|tell me|go ahead|who is|what", re.I)
 _CORRECT_HINT = re.compile(r"\d")
 
 
@@ -127,8 +129,31 @@ _ROMAN = {"kal": "कल", "aaj": "आज", "aj": "आज", "parso": "परस�
           "guruvar": "गुरुवार", "shukravar": "शुक्रवार", "shanivar": "शनिवार", "ravivar": "रविवार"}
 
 
+def _as_said(card: dict, key: str, v: str, how: str) -> str:
+    for pattern, words in (card.get("say_as") or {}).get(key) or []:
+        if m := re.search(pattern, v, re.I):
+            v = m.group(0) if words == "=" else words
+            break
+    if how == "digits":
+        return " ".join(re.sub(r"[^\dA-Za-z]", "", v))
+    if key.endswith("_by"):                              # "30 तारीख तक कर दूँगा": the sentence says "तक" itself
+        v = re.sub(r"^[\s,।]*(हाँ|हां|जी|मैं|haan|ji)[\s,]+", "", v)
+        v = re.sub(r"\s*(तक|को|tak)(?![\w\u0900-\u0963]).*$|\s+(कर|हो|पूरा|पूरे|upload)\s.*$", "", v) or v
+    return re.sub(r"[A-Za-z]+", lambda m: _ROMAN.get(m.group(0).lower(), m.group(0)), v).strip(" ।.,")
+
+
+def more_question(call: dict, lang: str) -> str:
+    """"...मदद कर सकती हूँ, sir?": sir or ma'am only as the caller speaks of themselves ("बोल रही हूँ"), else "जी"."""
+    said = " ".join(t["text"] for t in db.q("SELECT text FROM turns WHERE call_id=? AND role='csp'", (call["id"],)))
+    f = len(re.findall(r"रही (हूँ|हूं|थी)|(ू|ऊ)(ँ|ं)गी|rahi (hu|hoon|hun)", said))
+    m = len(re.findall(r"रहा (हूँ|हूं|था)|(ू|ऊ)(ँ|ं)गा|raha (hu|hoon|hun)", said))
+    return i18n.t("anything_else", lang, hon="ma'am" if f > m else "sir" if m > f else "ji" if lang == "en" else "जी")
+
+
 def readback(card: dict | None, slots: dict, lang: str) -> str:
     """'रकम 25000 रुपये, समय कल 11 बजे' for the details with a number or a date; '' when there is nothing to confirm."""
+    if card and lang != "en" and (line := cards.line_for(card.get("readback_as"), slots)):
+        return re.sub(r"\{(\w+)(?::(\w+))?\}", lambda m: _as_said(card, m[1], str(slots.get(m[1]) or ""), m[2] or ""), line)
     spec, parts = cards.readback(), []
     for d in cards.details(card) if card else []:
         r, v = spec.get(d["key"]), str(slots.get(d["key"]) or "").strip()
@@ -250,13 +275,16 @@ def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
         put(cid, f)
         rest = _LEAD_YES.sub("", text)
         rest = re.sub(rf"^\s*{re.escape(name)}\s*(जी|ji)?[\s,।.]*(बोल रहा हूँ|बोल रही हूँ|bol raha hu\w*|bol rahi hu\w*|speaking|here)?[\s,।.]*", "", rest, flags=re.I) if name else rest
-        if len(rest.split()) >= 3:
+        rest = _ITS_ME.sub("", rest)
+        if len(rest.split()) >= 3 and not (out and len(rest.split()) <= 9 and _GO_AHEAD.search(rest)):
             return {"text": rest}                         # the caller went straight to the problem
         from .outbound import opening
         csp = db.q("SELECT * FROM csps WHERE id=?", (call["csp_id"],), one=True) if call["csp_id"] else None
         line = opening(call.get("purpose") or "support", csp, lang) if out else ""
         if out:
-            return say(f"{t('thanks_name', name=name)} {line or t('outbound_support_q')}")
+            card = cards.get(cards.for_purpose(call.get("purpose"))) if cards.scope() and line else None
+            first = cards.next_detail(card, json.loads(call.get("slots_json") or "{}")) if card else None
+            return say(f"{t('thanks_name', name=name)} {line or t('outbound_support_q')}", asked=first["key"] if first else None)
         return say(t("how_help", name=name))
     # 9. Read-back answered
     if phase == "confirm":

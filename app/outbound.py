@@ -5,10 +5,11 @@ needed (the 3-of-4 rule in kb_import.slab_for / next_slab_gap) and speaks them; 
 commitment and handles push-back.
 """
 import calendar
+import os
 import re
 from datetime import datetime, timedelta, timezone
 
-from . import db
+from . import cards, db
 from .kb_import import SCHEMES, next_slab_gap, slab_for
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -64,7 +65,9 @@ def slab_sentence(st: dict, lang: str = "hi") -> str:
 
 
 def pending_document(csp_id: int, lang: str = "hi") -> str | None:
-    """The document still pending, from the CSP's open onboarding tickets."""
+    """The document still pending, from the CSP's open onboarding tickets. DEMO_DOCUMENT names it for a test CSP."""
+    if (doc := os.environ.get("DEMO_DOCUMENT")) and db.q("SELECT 1 FROM csps WHERE id=? AND source='synthetic'", (csp_id,)):
+        return doc
     for t in db.q("SELECT summary, details_json FROM tickets WHERE csp_id=? AND status IN ('open','in_progress') "
                   "ORDER BY id DESC", (csp_id,)):
         text = f"{t['summary']} {t['details_json']}".lower()
@@ -87,8 +90,16 @@ def opening(purpose: str, csp: dict | None, lang: str) -> str:
         ask = (" Can you complete these this month?" if en
                else " क्या आप इस महीने ये पूरे कर पाएँगे?") if st["next_slab"] else ""
         return slab_sentence(st, lang) + ask
+    if purpose == "slab_simple":
+        now = datetime.now(IST)
+        left = calendar.monthrange(now.year, now.month)[1] - now.day
+        if en:
+            return f"I am calling about this month's slab, {left} days are left. Will you complete the slab this month?"
+        return f"मैं इस महीने के slab के बारे में call कर रही हूँ, {left} दिन बचे हैं। क्या आप इस महीने slab पूरा कर लेंगे?"
     if purpose == "pending_documents":
         doc = pending_document(csp["id"], lang)
+        if doc and not en and cards.scope():
+            return f"मैं आपके {doc} के बारे में call कर रही हूँ, यह अभी pending दिख रहा है। क्या आपने इसे upload कर दिया है?"
         if en:
             return (f"I am calling about your {doc}, which is still pending. When will you be able to send it?" if doc
                     else "I am calling about a pending onboarding document. Which document is still pending with you?")

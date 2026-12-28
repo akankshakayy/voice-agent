@@ -201,6 +201,9 @@ OUTBOUND_PURPOSES = {
                             "the playbook says (few eligible customers, accounts not opening -> offer the substitute "
                             "scheme, shop was closed). Record the commitment as an open item owned by the CSP with "
                             "its date. Never state figures yourself."},
+    "slab_simple": {"label": "Simple slab reminder (no counts)",
+                    "goal": "Ask whether the CSP will complete the slab this month and by which date. No counts, no warning; "
+                            "give the figures only if they ask."},
     "pending_documents": {"label": "Pending document reminder",
                           "goal": "Remind the CSP which document is still pending (agreement, IIBF certificate or "
                                   "police verification, from CALL CONTEXT), ask what is holding it up and by when it "

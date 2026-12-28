@@ -194,6 +194,8 @@ def start_call(direction="inbound", phone=None, purpose="support", ts=None, lang
         db.update("calls", call_id, intent=purpose, intent_confidence=0.9)   # the reason we called
     if direction == "outbound" and llm_engine.cards_on() and cards.for_purpose(purpose):
         db.update("calls", call_id, card_id=cards.for_purpose(purpose))    # the card for why we called
+        if known := _known_before(purpose, csp, lang):
+            db.update("calls", call_id, slots_json=known)
     if flow == "full":
         db.update("calls", call_id, flow_json={"phase": "person" if csp else "request"})
     call = _call(call_id)
@@ -203,6 +205,74 @@ def start_call(direction="inbound", phone=None, purpose="support", ts=None, lang
     _speak_soon(reply, lang, first_only=False)   # the whole greeting is ready before the console asks for it
     _prewarm(call_id, brain)
     return {"call_id": call_id, "reply": reply, "ended": False, "call": public_call(call_id)}
+
+
+def _known_before(purpose, csp, lang) -> dict:
+    """What we already know when we call: which document is pending."""
+    if purpose == "pending_documents" and csp and cards.scope():
+        from .outbound import pending_document
+        if doc := pending_document(csp["id"], lang):
+            return {"document": doc}
+    return {}
+
+
+def _count_words(text: str) -> str:
+    """"दो PMSBY और एक APY" -> "2 PMSBY और 1 APY" (an answer to "how many", where दो is never "give")."""
+    return re.sub(r"[^\s,।.]+", lambda m: str(spoken.WORDS[m[0]]) if spoken.WORDS.get(m[0], 100) < 100 else m[0], text)
+
+
+def _hear_details(card, slots, text) -> dict:
+    """DEMO_SCOPE: details the caller already said in passing ("login password lock" = login password), figures as digits,
+    and what one answer says about another (a link that does not open = not uploaded)."""
+    slots, heard = dict(slots), spoken.normalize(text)
+    missing = lambda k: not str(slots.get(k) or "").strip()  # noqa: E731
+    for d in cards.details(card):
+        k = d["key"]
+        if d.get("digits") and not missing(k):
+            slots[k] = _count_words(str(slots[k])) if d["digits"] == "count" else spoken.normalize(str(slots[k]))
+        if d.get("valid") and not missing(k) and slots[k] != control.UNCLEAR and not re.search(d["valid"], str(slots[k]), re.I):
+            slots.pop(k)                                 # "मेरे लड़के की sub ID" is not the sub-ID's number
+        if d.get("hear") and missing(k) and (d["hear"] != "no" or cards._NOT.search(heard)):
+            for pattern, v in d.get("quick") or []:
+                if re.search(pattern, heard, re.I):
+                    slots[k] = text.strip(" ।.") if v == "=" else v
+                    break
+        if d.get("means") and not missing(k):
+            for other, v in d["means"].items():
+                if missing(other):
+                    slots[other] = v
+    return slots
+
+
+def _outside_scope(call, d, ctl, card, uc, text, lang):
+    """DEMO_SCOPE: only the scoped cards are handled. Returns (use case, a finished turn or None)."""
+    only = cards.scope()
+    d["other_use_cases"] = [u for u in d.get("other_use_cases") or [] if u in only and u != (card or {}).get("same_as")]
+    if card and uc in (card.get("same_as"), card["id"]):
+        return card["id"], None
+    if uc in only:
+        return uc, None
+    if uc == "unknown":
+        if card:
+            return card["id"], None
+        ctl["vague"] = ctl.get("vague", 0) + 1           # one question to find out what it is about, then it is noted
+        if ctl["vague"] < 2:
+            db.update("calls", call["id"], control_json=ctl)
+            d.update(action="continue", reply=i18n.t("off_tree_ask", lang))
+            return uc, d
+    if card and card["id"] in only and d.get("action") != "escalate" and len(text.split()) >= 3:
+        # a question beside the point: noted for the RM, then back to where we were
+        slots = {k: v for k, v in (call.get("slots") or {}).items()}
+        _add_open_item(call["id"], f"CSP also asked: {text[:200]}")
+        d["open_items"] = _call(call["id"])["open_items"]
+        step = control.plan(card, slots, ctl)
+        q = control.fallback(step, lang, "") if "ask" in step else callflow.more_question(call, lang)
+        d.update(action="continue", slots=slots, reply=f"{i18n.t('outside', lang, rm=_rm_first(call))} {q}".strip())
+        if "ask" in step:
+            db.update("calls", call["id"], control_json={**ctl, "last_asked": step["ask"]["key"]})
+        return uc, d
+    ctl["off_tree_asked"] = True
+    return "off_tree", None
 
 
 def _examples_text(card) -> str:
@@ -258,7 +328,11 @@ def _control_turn(call, d, state, eng, heard, text, lang):
     ctl = json.loads(call.get("control_json") or "{}")
     card = cards.get(call.get("card_id"))
     uc = d.get("use_case") or "unknown"
-    ref = _ticket_ref(heard)
+    if cards.scope():
+        uc, done = _outside_scope(call, d, ctl, card, uc, text, lang)
+        if done:
+            return done
+    ref = _ticket_ref(heard) if not cards.scope() else None
     if ref and (not card or not control.answered(card, d.get("slots") or {})):
         # "ticket number 782341 ka kya hua": a request already with Eko, never collected again as a new problem
         uc = next((c for c, x in cards.load().items() if any(y["key"] == "ticket_ref" and y.get("required")
@@ -275,6 +349,8 @@ def _control_turn(call, d, state, eng, heard, text, lang):
         ctl = {"history": list(ctl.get("history") or []) + ([old] if old else [])}
         if callflow.on(call) and old and uc in both:     # the caller raised both and chose this one: the first is offered later
             ctl["seen_other"] = {**{k: n for k, n in both.items() if k != uc}, old: 1}
+        elif cards.scope() and old in cards.scope() and call.get("direction") == "outbound":
+            ctl["seen_other"] = {old: 1}                 # why we called: taken up again once this is noted
     # Another use case is queued only once the brain has named it on two turns (one mention was often a false topic
     # switch: loops and duplicate tickets in round 1)
     seen = dict(ctl.get("seen_other") or {})
@@ -319,6 +395,8 @@ def _control_turn(call, d, state, eng, heard, text, lang):
         if card and control.placeholder(v) and not asked.get(k) and any(x["key"] == k for x in cards.details(card)) \
                 and not control._PLACEHOLDER.match(str(v)):
             slots.pop(k)
+    if card and card["id"] in cards.scope():
+        slots = _hear_details(card, slots, text)
     ctl = control.note_asked(ctl, slots, card, None)
     step = control.plan(card, slots, ctl)
     found = {k: v for k, v in lookups.run(call, card).items() if k not in (ctl.get("spoken") or [])}
@@ -352,6 +430,15 @@ def _control_turn(call, d, state, eng, heard, text, lang):
             kept = i18n.t("ack_sorry" if _SORRY.search(kept) else "ack_ok", lang)
         d["reply"] = control.fallback(step, lang, kept or i18n.t("ack_ok", lang))
         d["control"]["card_wording"] = True
+    lead = next((x for y in cards.details(card) if y.get("then") and slots.get(y["key"]) and not (call.get("slots") or {}).get(y["key"])
+                 and (x := cards.line_for(y["then"], slots))), "") if card and lang != "en" else ""
+    if lead:                                             # the playbook's own words for this answer
+        d["lead"] = lead
+        if "ask" in step:
+            d["reply"] = control.fallback(step, lang, lead)
+    elif card and "ask" in step and card["id"] in cards.scope() and not _ASKS.search(heard):
+        again = (asked.get(step["ask"]["key"]) or 0) >= 1
+        d["reply"] = control.fallback(step, lang, i18n.t("say_again" if again else "ack_sorry" if _SORRY.search(d.get("reply", "")) else "ack_ok", lang))
     if card and "ask" in step and not control.questions(d.get("reply", "")):
         # the brain's question was dropped (or it asked none): the card's own question, no second brain call
         d["reply"] = control.fallback(step, lang, d.get("reply") or i18n.t("ack_ok", lang))
@@ -446,8 +533,10 @@ def _brain_input(call, text, lang) -> tuple[dict, str]:
 
 _ECHO_WORDS = set("wallet वॉलेट वालेट से का की के को है हैं था थी थे गया गई गए हो चुका चुकी रहा रही तो भी जी जी हाँ हां sir madam सर मैडम "
                   "पैसा पैसे paisa se ka ki ke hai tha gaya gayi ho ji haan han yes it was has been the from my".split())
+_DID = set("अभी अब तक किया कर दिया दी पाया पाई हो जाएगा जायेगा जाएंगे जाएँगे लूँगा लूंगा लूँगी लूंगी दूँगा दूंगा दूँगी दूंगी लेंगे देंगे जरूर ज़रूर ठीक मैं हम पूरा पूरे ma'am मैम "
+           "बिल्कुल इस महीने बाकी".split())
 _AMOUNT_WORDS = set("रुपये रुपए रूपये रुपया rupaye rupees rs ₹ का की के था थी थे है जी हाँ हां ji haan ka tha hai it was withdrawal top-up".split())
-_TIME_WORDS = set("आज कल परसों सुबह दोपहर शाम रात बजे को के करीब लगभग तारीख ही में था जी हाँ हां सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार "
+_TIME_WORDS = set("तक आज कल परसों सुबह दोपहर शाम रात बजे को के करीब लगभग तारीख ही में था जी हाँ हां सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार "
                   "जनवरी फरवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर aaj kal parso subah dopahar shaam raat baje ko ke karib "
                   "today yesterday morning afternoon evening night at in the am pm o'clock around about".split())
 
@@ -470,15 +559,27 @@ def _plain_answer(call, text, heard, lang) -> dict | None:
     if not words or len(words) > 8:
         return None
     value, key = None, det["key"].lower()
+    if det.get("digits") == "count":
+        heard = _count_words(heard)
+    if not _ASKS.search(heard):
+        value = next(((heard if det.get("digits") else text).strip(" ।.") if v == "=" else v for pattern, v in det.get("quick") or [] if re.search(pattern, heard, re.I)), None)
     from . import turntaking
-    if turntaking.yes_no_question(q):
+    if value is not None:
+        pass
+    elif turntaking.yes_no_question(q):
         if callflow.yes(heard) and re.match(r"\s*(हाँ|हां|जी|हाजी|हांजी|haan|han|ji|yes|सही)", heard, re.I) and not nums and \
                 all(w in _ECHO_WORDS or callflow.YES.fullmatch(w) or w in set(re.findall(r"[^\s,।.?!]+", q.lower())) - {"नहीं", "या"} for w in words):
+            value = "yes"
+        elif cards.scope() and callflow.no(heard) and len(words) <= 6 and all(
+                w in _ECHO_WORDS or callflow.NO.fullmatch(w) or callflow.YES.fullmatch(w) or w in _DID or w in set(re.findall(r"[^\s,।.?!]+", q.lower())) for w in words):
+            value = "no"
+        elif cards.scope() and re.search(r"हो (जाएगा|जायेगा|जाएंगे|जाएँगे)|कर (लूँगा|लूंगा|लूँगी|लूंगी|दूँगा|दूंगा|दूँगी|दूंगी|लेंगे|देंगे|दिया)|जरूर|ज़रूर|ठीक है", heard) and not callflow.no(heard) and \
+                all(w in _ECHO_WORDS or w in _DID or callflow.YES.fullmatch(w) or w in set(re.findall(r"[^\s,।.?!]+", q.lower())) for w in words):
             value = "yes"
     elif re.search(r"amount|रुपये|रुपए|rupee", f"{key} {q}", re.I) and re.search(r"कितन|amount|how much", q, re.I):
         if len(nums) == 1 and all(w in _AMOUNT_WORDS or w in nums for w in words) and len(nums[0].strip("₹")) >= 2:
             value = nums[0].strip("₹")
-    elif re.search(r"time|date|when|day", key) and re.search(r"कब|किस दिन|कितने बजे|when|which day|what time", q, re.I):
+    elif re.search(r"time|date|when|day|_by$", key) and re.search(r"कब|किस दिन|किस तारीख|कितने बजे|when|which day|what time", q, re.I):
         rest = [w for w in words if w not in _TIME_WORDS and not re.fullmatch(r"\d{1,2}(:\d\d)?", w)]
         if not rest and any(w not in ("जी", "हाँ", "हां", "था", "को", "के", "ही", "में") for w in words):
             value = text.strip(" ।.")
@@ -570,6 +671,9 @@ def _flow_step(call, ts, text, step, lang, conf=None):
     """Carry out what callflow.before() decided."""
     do, f, cid = step["do"], callflow.get(call), call["id"]
     if do == "continue":
+        if step.get("asked"):
+            ctl = json.loads(call.get("control_json") or "{}")
+            db.update("calls", cid, control_json=control.note_asked(ctl, call["slots"] or {}, cards.get(call.get("card_id")), step["asked"]))
         return _flow_say(call, ts, text, step["reply"])
     if do == "identify":
         f.update(phase="request")
@@ -605,11 +709,13 @@ def _flow_step(call, ts, text, step, lang, conf=None):
     if do == "topic":
         _reset_topic(call)
         card = cards.get(step["card"])
-        db.update("calls", cid, card_id=card["id"], control_json={"asked": {}, "history": []})
-        first = control.plan(card, {}, {"identified": True})
+        known = _known_before(call.get("purpose"), db.q("SELECT * FROM csps WHERE id=?", (call["csp_id"],), one=True), lang) \
+            if card["id"] == cards.for_purpose(call.get("purpose")) else {}
+        db.update("calls", cid, card_id=card["id"], control_json={"asked": {}, "history": []}, slots_json=known)
+        first = control.plan(card, known, {"identified": True})
         q = control.fallback(first, lang, "") if "ask" in first else i18n.t("tell_me", lang)
         if "ask" in first:
-            db.update("calls", cid, control_json=control.note_asked({}, {}, card, first["ask"]["key"]))
+            db.update("calls", cid, control_json=control.note_asked({}, dict(known), card, first["ask"]["key"]))
         return _flow_say(call, ts, None, f"{i18n.t('ack_ok', lang)} {q}")
     return _goodbye(call, ts)
 
@@ -631,7 +737,7 @@ def _flow_finish(call, ts, action, reply, d):
                          "escalation_reason": d.get("escalation_reason")})
         f.pop("correcting", None)
         callflow.put(call["id"], f)
-        return _flow_say(call, ts, None, f"{i18n.t('ack_ok', lang)} {i18n.t('readback', lang, details=details)}", d.get("engine"))
+        return _flow_say(call, ts, None, f"{d.get('lead') or i18n.t('ack_ok', lang)} {i18n.t('readback', lang, details=details)}", d.get("engine"))
     return _settle(call, ts, action, reply, d)
 
 
@@ -673,7 +779,7 @@ def _still_on(call, ts, said, key, angry=False):
         reply = i18n.t("still_noted", lang, rm=_rm_first(call))
     f["phase"] = "more"
     callflow.put(cid, f)
-    return _flow_say(call, ts, None, f"{reply} {i18n.t('anything_else', lang)}")
+    return _flow_say(call, ts, None, f"{reply} {callflow.more_question(call, lang)}")
 
 
 def _settle(call, ts, action, reply, d):
@@ -705,6 +811,13 @@ def _settle(call, ts, action, reply, d):
         outcome = "info_only"
         if call.get("card_id") and call["slots"]:
             f["noted"] = True
+    mine = cards.scope().get(call.get("card_id"))
+    if mine:                                             # the playbook's own closing words; what was agreed goes to the RM
+        if action == "end_call":
+            reply = i18n.t("noted_short", lang)
+            _add_open_item(cid, f"{mine['short']}: " + "; ".join(f"{k} = {v}" for k, v in (call["slots"] or {}).items() if not k.startswith("_"))[:300])
+        if lang != "en" and action in ("end_call", "create_ticket"):
+            reply = f"{reply} {cards.line_for(mine.get('end_say'), call['slots'] or {})}".strip()
     order = ["escalated", "ticket_raised", "resolved_by_agent", "info_only"]
     f["outcome"] = min([x for x in (f.get("outcome"), outcome) if x], key=order.index)
     f["done"] = list(f.get("done") or []) + [call.get("card_id")]
@@ -718,10 +831,11 @@ def _settle(call, ts, action, reply, d):
     other = next((u for u in seen if u not in f["done"] and cards.get(u)), None)
     if other:
         f.update(phase="other_topic", other=other)
-        ask = i18n.t("other_topic", lang, topic=cards.get(other).get("title") or other)
+        ours = cards.scope() and call.get("direction") == "outbound" and cards.for_purpose(call.get("purpose")) == other
+        ask = i18n.t("other_topic_out" if ours else "other_topic", lang, topic=cards.get(other).get("short") or cards.get(other).get("title") or other)
     else:
         f["phase"] = "more"
-        ask = i18n.t("anything_else", lang)
+        ask = callflow.more_question(call, lang)
     db.update("calls", cid, flow_json=f, escalation_reason=d.get("escalation_reason") or call.get("escalation_reason"),
               sentiment=d.get("sentiment") or call.get("sentiment"))
     return _flow_say(call, ts, None, f"{reply} {ask}".strip(), ticket=ticket, outcome=outcome)
