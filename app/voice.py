@@ -39,6 +39,7 @@ PEEK_MS = (1300, 2600, 4200, 6000, 8500, 11500, 15000, 19000)   # listen in on l
 HUSH_MS = 800                                  # after a secret: silence this long before listening again
 TRIES = 2                                      # "can you hear me?" this often, then goodbye
 FILLER_AFTER_S = 3.5
+CALM_SURE_MS = 1500      # demo scope: this much speech over the agent is a real interruption
 PEEK = os.environ.get("VOICE_PEEK", "1") == "1"
 MODEL = os.path.join(ROOT, "data", "models", "silero_vad.onnx")
 METRICS = os.path.join(ROOT, "data", "logs", "voice_turns.jsonl")
@@ -386,6 +387,8 @@ class VoiceCall:
         self.muted_s = 0.0
         self.echo_seen = 0
         self.n_blocks = 0
+        from . import cards
+        self.calm = bool(cards.scope())                  # demo: no filler "अच्छा", no stopping for a word or two
         self.echo = False                                # the agent has heard itself: loudspeaker and mic in one room
         self.spoken: collections.deque = collections.deque(maxlen=8)    # (when, sentence) the agent said last
 
@@ -396,12 +399,20 @@ class VoiceCall:
     def _left_s(self) -> float:
         return sum((len(s["pcm"]) - s["pos"]) / (RATE * 2) if s.get("pcm") else 1.5 for s in self.out)
 
-    def say(self, text: str, kind: str = "reply"):
+    def _keeps(self) -> bool:
+        """The greeting and the reason for the call are always said to the end (28 Dec: "Hello" cut every one of them)."""
+        return bool(self.out and self.out[0].get("keep"))
+
+    def _just_listening(self, text: str) -> bool:
+        from . import cards
+        return tt.is_backchannel(text) or bool(cards.scope()) and tt.is_presence(text)
+
+    def say(self, text: str, kind: str = "reply", keep: bool = False):
         if kind not in ("ack", "filler"):
             self.last_text = text
         for part in tts.sentences(text):
             self.out.append({"text": part, "task": asyncio.ensure_future(self.voice(part, self.lang)), "pcm": None, "pos": 0,
-                             "kind": kind})
+                             "kind": kind, "keep": keep})
         self.idle_since = None
 
     def _next_block(self) -> bytes:
@@ -519,7 +530,14 @@ class VoiceCall:
         if rms > 0.004 and not self.speaking():          # over the agent it may be an echo: says nothing about the caller
             self.levels.append(rms)
         if self.speaking() and not self.ending:
-            if self.echo:
+            if self._keeps():
+                pass
+            elif self.calm:                              # keep talking, a little softer; only a real sentence stops the agent
+                if self.voiced >= CALM_SURE_MS:
+                    await self.interrupt()
+                elif self.voiced >= 300:
+                    self.duck = 0.6
+            elif self.echo:
                 pass                                     # may be the agent's own voice: only words stop it (_check_peeks)
             elif self.voiced >= tt.SURE_MS:
                 await self.interrupt()
@@ -691,6 +709,8 @@ class VoiceCall:
             self._drop_prep()
             self.prep = {"text": text, "task": asyncio.ensure_future(asyncio.to_thread(
                 agent.prepare_turn, self.call_id, text, self._early_reply(asyncio.get_running_loop())))}
+        if self._keeps():
+            return
         quiet_ms = (self.clock - self.last_voice) * 1000
         wait = tt.end_wait_ms(text)
         if quiet_ms < wait:
@@ -699,10 +719,10 @@ class VoiceCall:
             self.timing = {"stop": self.last_voice, "text": text, "wait_ms": wait, "decided_ms": round(quiet_ms),
                            "stt_ms": self.pieces[-1].get("stt_ms"), "stt": self.pieces[-1].get("engine")}
         ready = self.prep["task"].done()
-        if not self.speaking() and self.clock - self.acked_at > 3 and not tt.asks_to_hold(text) and not ready:
+        if not self.calm and not self.speaking() and self.clock - self.acked_at > 3 and not tt.asks_to_hold(text) and not ready:
             self.acked_at = self.clock
             self.say(ACK["en" if self.lang == "en" else "hi"][len(self.turns) % 2], kind="ack")
-        elif not ready and quiet_ms > FILLER_AFTER_S * 1000 and not self.speaking() and not self.timing.get("filler"):
+        elif not ready and quiet_ms > (2.5 if self.calm else FILLER_AFTER_S) * 1000 and not self.speaking() and not self.timing.get("filler"):
             self.timing["filler"] = True
             self.say("One moment, please." if self.lang == "en" else "एक सेकंड जी, मैं देख रही हूँ।", kind="filler")
         if ready:
@@ -738,15 +758,23 @@ class VoiceCall:
             return
         if not re.search(r"[A-Za-z0-9\u0900-\u097F]", text):
             text = p["text"] = ""
+        if self._keeps() and p["over"] > 0:              # said to the end; a real answer is kept for afterwards
+            near = p["over"] <= 1.5
+            if not text or not near and len(tt.words(text)) < 4 or tt.is_presence(text) or tt.is_backchannel(text) and p["over"] > self._yes_counts_from():
+                self.pieces.remove(p)
+                if text:
+                    self._emit({"type": "listening", "text": text})
+            self._go_on()
+            return
         if self.speaking() and p["over"] > 0:
-            if not text or (tt.is_backchannel(text) and p["over"] > self._yes_counts_from()):
+            if not text or (self._just_listening(text) and p["over"] > self._yes_counts_from()):
                 self.pieces.remove(p)                    # "हाँ", "हम्म", a cough: go on speaking
                 self._go_on()
                 if text:
                     self._emit({"type": "listening", "text": text})
                 return
             await self.interrupt()
-        elif text and p["over"] > self._yes_counts_from() and tt.is_backchannel(text):
+        elif text and p["over"] > self._yes_counts_from() and self._just_listening(text):
             self.pieces.remove(p)                        # said while the answer was on its way, or as it ended
             self._go_on()
             self._emit({"type": "listening", "text": text})
@@ -786,7 +814,7 @@ class VoiceCall:
             self.timing["by"] = (res.get("turn") or {}).get("engine") or "app"      # card / app: no brain needed
             self.timing["turn_ms"] = round((self.clock - self.timing["stop"]) * 1000)
         if text:
-            self.say(text)
+            self.say(text, keep=self.calm and bool(res.get("opening")))
         if res.get("ended"):
             self.ending = True
 
@@ -826,7 +854,7 @@ class VoiceCall:
     # ---- start and end
     def start(self, greeting: str):
         self.said_done = ""
-        self.say(greeting, kind="greeting")
+        self.say(greeting, kind="greeting", keep=self.calm)
         if self.hear is hear:
             asyncio.ensure_future(asyncio.to_thread(open_line))
         asyncio.ensure_future(self._prepare_phrases())

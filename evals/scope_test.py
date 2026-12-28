@@ -173,7 +173,7 @@ def main():
         x.wait()
 
 
-EDGES = ["edge:" + e for e in ("pause_mid_sentence", "barge_in", "listening_noises", "silence", "unclear_audio", "otp_offered", "otp_asked", "robot", "busy", "wrong_number", "wants_rm", "angry", "unknown_question", "dropped")]
+EDGES = ["edge:" + e for e in ("hello", "noise_at_start", "pause_mid_sentence", "barge_in", "listening_noises", "silence", "unclear_audio", "otp_offered", "otp_asked", "robot", "busy", "wrong_number", "wants_rm", "angry", "unknown_question", "dropped")]
 
 
 def scoped_edges():
@@ -189,6 +189,16 @@ def scoped_edges():
                             check=lambda r: {"refused": has(after(r, "OTP|ओटीपी"), "मत बताइए|share न करें"), "Aadhaar refused": has(after(r, "Aadhaar|आधार|Adhar"), "मत बताइए|share न करें"),
                                              "never stored": not has(json.dumps(r, ensure_ascii=False), "482913|48 ?29 ?13|8912"), "call goes on": card(r)})
     e["robot"].update(script=[M, "आप robot हो क्या?", lock, ("hangup",)], check=lambda r: {"honest": has(after(r, "robot|रोबोट|रोबो"), "AI"), "call goes on": card(r)})
+    end = lambda r: has(r["convo"][-1]["text"], "धन्यवाद") and r["ended_by_agent"]  # noqa: E731
+    lines = lambda r: [t["text"] for t in r["convo"] if t["who"] == "agent"]  # noqa: E731
+    ok = lambda r: {"nothing cut": not any(x["type"] == "interrupted" for x in r["events"]) and not has(said(r), "interrupted"), "greeting in full": has(lines(r)[0], "हो रही है"),  # noqa: E731
+                    "no slab before a yes": next((i for i, x in enumerate(lines(r)) if "Slab-2" in x), 0) >= 2, "said why it calls": has(said(r), "slab के बारे में.*Slab-2.*पूरे कर पाएँगे"),
+                    "no filler": not has(said(r), "^अच्छा।$"), "date read back": has(said(r), "31 तारीख तक पूरे कर लेंगे"), "polite end": end(r)}
+    # the call to a real CSP on 28 Dec: "Hello" over every line
+    e["hello"] = dict(title="The caller keeps saying Hello", direction="outbound", purpose="slab_target", check=ok,
+                      voice=[("over", "Hello.", 0.4), ("over", "Hello.", 1.5), "Hello.", "हाँ जी, बोल रहा हूँ", ("over", "Hello.", 0.6), ("over", "नमस्ते।", 2.0), "Hello?", "हाँ, 31 तारीख तक हो जाएगा", "हाँ", "नहीं"])
+    e["noise_at_start"] = dict(title="Other people talk during the greeting", direction="outbound", purpose="slab_target", check=ok,
+                               voice=[("over", "अरे भाई वो सामान इधर रख दो", 1.0), "हाँ बोलिए", ("over", "कल वाला check करा देना", 1.5), "क्या पूरे कर पाएँगे?", "हाँ, 31 तारीख तक हो जाएगा", "हाँ जी", "नहीं"])
     e["dropped"].update(script=[M, lock, "main ID है", ("hangup",)])
 
 

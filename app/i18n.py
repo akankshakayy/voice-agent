@@ -193,6 +193,8 @@ PHRASES = {
     "repeat": {"hi": "मैं दोबारा बताती हूँ।", "en": "Let me say that again."},
     "who_am_i": {"hi": "मैं Eko की AI assistant हूँ, {rm} जी की तरफ़ से call कर रही हूँ। क्या मेरी बात {name} जी से हो रही है?",
                  "en": "I am Eko's AI assistant, calling on behalf of {rm}. Am I speaking with {name}?"},
+    "person_again": {"hi": "नमस्ते। क्या मेरी बात {name} जी से हो रही है?", "en": "Hello. Am I speaking with {name}?"},
+    "not_clear": {"hi": "माफ़ कीजिए, आवाज़ साफ़ नहीं आई।", "en": "Sorry, I could not hear you clearly."},
     "say_again": {"hi": "माफ़ कीजिए जी, एक बार फिर बताइए।", "en": "Sorry, please tell me once more."},
     "noted_short": {"hi": "ठीक है जी, मैंने नोट कर लिया है।", "en": "Okay, I have noted it."},
     "other_topic_out": {"hi": "अब {topic} वाली बात भी पूरी कर लें?", "en": "Shall we also finish the point about {topic}?"},

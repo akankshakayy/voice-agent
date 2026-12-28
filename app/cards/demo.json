@@ -144,7 +144,7 @@
      "key": "commitment",
      "label": "Will they complete these this month? (yes / no / how many)",
      "required": true,
-     "ask_hi": "क्या आप इस महीने ये पूरे कर पाएँगे?",
+     "ask_hi": "क्या आप इस महीने बाकी enrolment पूरे कर पाएँगे?",
      "ask_en": "Can you complete these this month?",
      "quick": [
       [

@@ -85,14 +85,14 @@ def opening(purpose: str, csp: dict | None, lang: str) -> str:
     if purpose == "slab_target":
         from . import one_real
         if not en and (told := one_real.slab_line(csp)):
-            return f"{told} क्या आप इस महीने ये पूरे कर पाएँगे?"
+            return f"मैं इस महीने के slab के बारे में call कर रही हूँ। {told} क्या आप इस महीने बाकी enrolment पूरे कर पाएँगे?"
         st = slab_status(csp["id"])
         if not st:
             return ("I am calling about this month's slab. " if en else "मैं इस महीने के slab के बारे में call कर रही हूँ। ")
         # One question only: a two-part "how many and by when" confused CSPs in the 15 Dec blind review
         ask = (" Can you complete these this month?" if en
-               else " क्या आप इस महीने ये पूरे कर पाएँगे?") if st["next_slab"] else ""
-        return slab_sentence(st, lang) + ask
+               else " क्या आप इस महीने बाकी enrolment पूरे कर पाएँगे?") if st["next_slab"] else ""
+        return ("मैं इस महीने के slab के बारे में call कर रही हूँ। " if cards.scope() and not en else "") + slab_sentence(st, lang) + ask
     if purpose == "slab_simple":
         now = datetime.now(IST)
         left = calendar.monthrange(now.year, now.month)[1] - now.day

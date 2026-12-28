@@ -60,6 +60,8 @@ _ITS_ME = re.compile(r"^[\s,।.]*((जी|हाँ|हां|मैं|मै|
 _TALKING = re.compile(r"[\s,।.]*(मेरी |आपकी |आप की |मुझसे |मुझ से )?(ही )?(बात )?(ही )?हो (रही|रहा) (है|हैं)[\s,।.]*(जी|मैडम|madam|sir|ji)?[\s,।.!]*", re.I)   # "जी हो रही है"
 _WHO = re.compile(r"(कौन|kaun|who)(?!\s*(सा|सी|से))|(कहाँ|कहां|kahan|किधर) से|किस (company|कंपनी)", re.I)
 _HOW_MANY = re.compile(r"कितन[ेाी]\s*(और|enrolment|enrollment|pmjjby|pmsby|apy|scheme)?\s*(चाहिए|बाकी|बचे|करने|करना|कम|रह)|कितना बाकी|(क्या|कौन सा|कौन सी)( \w+)? (चाहिए|बाकी|करना (है|होगा|पड़ेगा))|kitne? (chahiye|baki|baaki)", re.I)
+_SURE = re.compile(r"(?<![\w\u0900-\u0963])(हाँ|हां|हा|हाजी|हांजी|हाँजी|जी|haan|han|ji|yes|yeah|speaking|बोल रहा|बोल रही|बात कर रहा|बात कर रही|बात हो|हो रही|बोलिए|बोलो|बताइए|बताओ|कहिए|सही|ठीक)(?![\w\u0900-\u0963])", re.I)
+_WHAT_THIS = re.compile(r"क्या (पूरे|पूरा|पूरी|complete|करना|कर पा)|किस (चीज़|चीज|बारे)|क्या मतलब|मतलब क्या|कौन सा slab", re.I)
 _GO_AHEAD = re.compile(r"बताइए|बताइये|बोलिए|बोलिये|बताओ|बोलो|क्या (काम|बात|हुआ)|कैसे (call|फोन|फ़ोन|कॉल)|कौन|bataiye|boliye|tell me|go ahead|who is|what", re.I)
 _CORRECT_HINT = re.compile(r"\d")
 
@@ -300,13 +302,26 @@ def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
             return say(t("tell_me"))
         return {"text": text}
     # 8. The right person?
+    from . import turntaking
+    greeted = cards.scope() and turntaking.is_presence(text)
+    if phase == "person" and cards.scope() and name and not (_WHO.search(text) and not f.get("told_who")) and \
+            (greeted or out and not _SURE.search(text) and not yes(text)):      # "Hello" is not "yes, that is me"
+        f["asked_who"] = f.get("asked_who", 0) + 1
+        put(cid, f)
+        rm = db.q("SELECT name FROM rms WHERE id=?", (call["rm_id"],), one=True) if call["rm_id"] else None
+        rm = rm["name"].split()[0] if rm else t("rm_team")
+        if f["asked_who"] > 3:
+            return {"reply": t("unclear_bye", rm=rm), "do": "callback", "outcome": "no_response", "why": "Could not find out who was on the line"}
+        return say(t("who_am_i", rm=rm, name=name) if f["asked_who"] == 2 else t("person_again", name=name))
+    if greeted and phase in ("request", "confirm", "more", "other_topic") and f.get("last_full"):
+        return say(_ACK.sub("", f["last_full"].removeprefix(t("repeat")).strip()))       # they did not hear it: the same line again
     if phase == "person" and cards.scope() and out and name and _WHO.search(text) and not re.search(r"(रहा|रही) (हूँ|हूं)", text) and len(text.split()) <= 8:
         rm = db.q("SELECT name FROM rms WHERE id=?", (call["rm_id"],), one=True) if call["rm_id"] else None
         if rm and not f.get("told_who"):                 # nothing about their business until we know who it is
             f["told_who"] = True
             put(cid, f)
             return say(t("who_am_i", rm=rm["name"].split()[0], name=name))
-    if phase == "request" and cards.scope() and out and call.get("purpose") == "slab_target" and lang != "en" and _HOW_MANY.search(text) and len(text.split()) <= 10:
+    if phase == "request" and cards.scope() and out and call.get("purpose") == "slab_target" and lang != "en" and (_HOW_MANY.search(text) or _WHAT_THIS.search(text)) and len(text.split()) <= 10:
         from . import one_real
         from .outbound import slab_sentence, slab_status
         csp = db.q("SELECT * FROM csps WHERE id=?", (call["csp_id"],), one=True) if call["csp_id"] else None
@@ -328,7 +343,7 @@ def before(call: dict, text: str, lang: str, dry: bool = False) -> dict | None:
         if out:
             card = cards.get(cards.for_purpose(call.get("purpose"))) if cards.scope() and line else None
             first = cards.next_detail(card, json.loads(call.get("slots_json") or "{}")) if card else None
-            return say(f"{t('thanks_name', name=name)} {line or t('outbound_support_q')}", asked=first["key"] if first else None)
+            return say(f"{t('thanks_name', name=name)} {line or t('outbound_support_q')}", asked=first["key"] if first else None, opening=True)
         return say(t("how_help", name=name))
     # 9. Read-back answered
     if phase == "confirm":

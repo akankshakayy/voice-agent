@@ -43,9 +43,7 @@ def slab_line(csp: dict | None) -> str:
     from .outbound import SCHEME_NAME, _list
     s, now = cleared()["slab"], datetime.now(IST)
     left = calendar.monthrange(now.year, now.month)[1] - now.day
-    out = "पिछले महीने आपका slab नहीं बन पाया था, लेकिन इस महीने आप " + f"{s['next']} के बहुत करीब हैं। " if s.get("last_month") == "No Slab" else ""
-    if s.get("done"):
-        out += f"{_list([SCHEME_NAME[k] for k in s['done']], 'hi')} आपके पूरे हो चुके हैं। "
+    out = f"{_list([SCHEME_NAME[k] for k in s['done']], 'hi')} आपके पूरे हो चुके हैं। " if s.get("done") else ""      # short: nobody listens to 15 s
     need = _list([f"{n} {SCHEME_NAME[k]}" for k, n in s["needed"].items()], "hi")
     return out + f"{s['next']} के लिए सिर्फ़ {need} और चाहिए, {left} दिन बचे हैं।"
 

@@ -36,6 +36,15 @@ def is_backchannel(text: str) -> bool:
     return bool(w) and len(w) <= 5 and not _NOT_BACK.search(text.lower()) and all(x in _BACK for x in w)
 
 
+_PRESENT = set("hello hallo helo hi hey हेलो हैलो हलो हेल्लो नमस्ते नमस्कार namaste namaskar हाय".split())
+
+
+def is_presence(text: str) -> bool:
+    """"Hello?", "नमस्ते", "Hello, हाँ जी": people say it at the start of a call and when a line is slow. Not a turn to give way to."""
+    w = words(text)
+    return bool(w) and len(w) <= 6 and any(x in _PRESENT for x in w) and all(x in _PRESENT or x in _BACK for x in w)
+
+
 _ASKS_WHAT = re.compile(r"कब|कितन|कौन|किस|कैसे|कहाँ|कहां|कहा से|क्यों| या |when|which|what|how|where|\bor\b", re.I)
 
 

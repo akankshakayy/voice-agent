@@ -186,6 +186,7 @@ def start_call(direction="inbound", phone=None, purpose="support", ts=None, lang
     _check_testable(csp, direction, purpose)
     rm = db.q("SELECT * FROM rms WHERE id=?", (csp["rm_id"],), one=True) if csp else None
     lang = lang if lang in ("hi", "en", "ask") else "hi"
+    lang = "hi" if lang == "ask" and cards.scope() else lang      # "Hello" was taken for English on a real call
     simulated = 1 if csp and csp.get("source") == "synthetic" else 0   # test CSPs: no webhook events
     call_id = db.x("""INSERT INTO calls(direction,purpose,csp_id,rm_id,caller_phone,status,started_at,engine,slots_json,lang,
                       touched_at,simulated) VALUES(?,?,?,?,?,'ongoing',?,?,'{}',?,?,?)""",
@@ -736,7 +737,7 @@ def _flow_step(call, ts, text, step, lang, conf=None):
         if step.get("asked"):
             ctl = json.loads(call.get("control_json") or "{}")
             db.update("calls", cid, control_json=control.note_asked(ctl, call["slots"] or {}, cards.get(call.get("card_id")), step["asked"]))
-        return _flow_say(call, ts, text, step["reply"])
+        return _flow_say(call, ts, text, step["reply"], **({"opening": True} if step.get("opening") else {}))
     if do == "identify":
         f.update(phase="request")
         db.update("calls", cid, csp_id=None, rm_id=None, flow_json=f)
@@ -1078,6 +1079,10 @@ def _handle_turn(call_id, text, stt_confidence=None, ts=None):
                         model=d.get("model"))
     telemetry.record_trace(call_id, turn_id, ts, d, heard, state, error)   # what the engine saw and said
 
+    if use_cards and not error and not d.get("understood", True) and call.get("card_id") in cards.scope():
+        known = _hear_details(cards.get(call["card_id"]), call["slots"] or {}, text)
+        if known != (call["slots"] or {}):               # the brain gave up, but the playbook knows these words
+            d.update(understood=True, use_case=call["card_id"], slots=known, action="continue", reply=i18n.t("ack_ok", lang))
     if use_cards and not error and d.get("understood", True) and d.get("engine") != "rules":
         d = _control_turn(call, d, state, eng, heard, text, lang)
     db.update("calls", call_id, intent=d.get("intent"), intent_confidence=d.get("intent_confidence"),
@@ -1207,6 +1212,8 @@ def _misunderstood(call, ts, reason, reply=None):
         reply = i18n.t("not_understood_final", call.get("lang"))
         return _finish(_call(call["id"]), ts, "escalate", reply,
                        {"escalation_reason": f"Not understood: {reason}"}, outcome="not_understood")
+    if cards.scope() and callflow.on(call) and (q := callflow.last_question(call["id"])):
+        reply = f"{i18n.t('not_clear', call.get('lang'))} {q}"      # never a guess about noise ("गलत नंबर...")
     reply = reply or i18n.t("not_understood_retry", call.get("lang"))
     _log_turn(call["id"], "agent", reply, ts, engine="guard")
     return {"call_id": call["id"], "reply": reply, "ended": False, "call": public_call(call["id"])}

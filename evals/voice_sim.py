@@ -143,7 +143,7 @@ async def call(script, *, direction="inbound", purpose="support", csp="TST01004"
                 await asyncio.sleep(len(pcm) / 32000 + 0.1)
                 if len(steps) and isinstance(steps[0], tuple) and steps[0][0] == "over":
                     continue
-                if voice.tt.is_backchannel(s[1]):
+                if voice.tt.is_backchannel(s[1]) or voice.tt.is_presence(s[1]):
                     continue
             else:
                 await wait_agent()
