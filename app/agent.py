@@ -221,6 +221,15 @@ def _count_words(text: str) -> str:
     return re.sub(r"[^\s,।.]+", lambda m: str(spoken.WORDS[m[0]]) if spoken.WORDS.get(m[0], 100) < 100 else m[0], text)
 
 
+def _just_gone(value: str, today: int | None = None) -> bool:
+    """"21 तारीख" said on the 28th: misheard (31), not a promise. The 1st to 12th are next month's."""
+    if today is None:
+        from .outbound import IST
+        today = datetime.now(IST).day
+    m = re.search(r"(?<!\d)(\d{1,2})\s*(तारीख|तारिख|tarikh|date|तक|को|th|st|nd|rd)", _count_words(spoken.normalize(value)), re.I)
+    return bool(m) and 12 < int(m[1]) < today and not re.search(r"अगले|next|जनवरी|january", value, re.I)
+
+
 def _hear_details(card, slots, text) -> dict:
     """DEMO_SCOPE: details the caller already said in passing ("login password lock" = login password), figures as digits,
     and what one answer says about another (a link that does not open = not uploaded)."""
@@ -232,6 +241,8 @@ def _hear_details(card, slots, text) -> dict:
             slots[k] = _count_words(str(slots[k])) if d["digits"] == "count" else spoken.normalize(str(slots[k]))
         if d.get("valid") and not missing(k) and slots[k] != control.UNCLEAR and not re.search(d["valid"], str(slots[k]), re.I):
             slots.pop(k)                                 # "मेरे लड़के की sub ID" is not the sub-ID's number
+        if k.endswith("_by") and not missing(k) and _just_gone(str(slots[k])):
+            slots.pop(k)
         if d.get("hear") and missing(k) and (d["hear"] != "no" or cards._NOT.search(heard)):
             for pattern, v in d.get("quick") or []:
                 if re.search(pattern, heard, re.I):

@@ -72,3 +72,11 @@ def test_its_me_is_not_a_problem():
     for t in ("जी, मैं ही बोल रही हूँ", "हाँ बोल रहा हूँ जी"):
         assert callflow._ITS_ME.sub("", callflow._LEAD_YES.sub("", t)) == ""
     assert "lock" in callflow._ITS_ME.sub("", "मैं शबाना बोल रही हूँ, मेरा password lock है")
+
+
+def test_a_date_just_gone_is_asked_again(scope, monkeypatch):
+    assert agent._just_gone("21 तारीख तक", 28) and agent._just_gone("इक्कीस तारीख", 28)
+    assert not any(agent._just_gone(x, 28) for x in ("31 तारीख तक", "28 तारीख", "5 तारीख तक", "परसों तक", "अगले महीने 15 तारीख"))
+    monkeypatch.setattr(agent, "_just_gone", lambda v, today=None: "21" in v)
+    s = agent._hear_details(scope["slab_simple"], {"commitment": "yes", "commit_by": "21 तारीख"}, "21 तारीख तक")
+    assert ask(scope["slab_simple"], s) == "commit_by"
